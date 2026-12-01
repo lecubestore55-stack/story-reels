@@ -599,65 +599,66 @@ function CopyButton({ text, label = "📋 Copy prompt for ChatGPT" }: { text: st
 function FlowGuide({ story, settings, recipe }: { story: Story; settings: ProjectSettings; recipe: boolean }) {
   const [open, setOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("flow"));
   const refs = story.characters;
+  const box = { background: "var(--panel-2)", border: "1px solid var(--line)", borderRadius: 12, padding: "12px 14px" } as const;
   return (
     <div className="panel">
       <div className="row between">
-        <h2>🎬 Make it in Google Flow (with your Google AI plan)</h2>
-        <button onClick={() => setOpen(!open)}>{open ? "Hide the steps" : "Show the steps"}</button>
+        <h2>🎬 Make it in Google Flow</h2>
+        <button onClick={() => setOpen(!open)}>{open ? "Hide" : "Show the steps"}</button>
       </div>
-      <p className="muted small">
-        Your Flow credits only work inside Flow (no API), so here is the whole process with every prompt ready. You make the images and
-        videos in Flow, upload them here with &quot;Upload my image&quot; / &quot;Upload a clip I have&quot;, and the platform cuts, adds
-        the hook, subtitles, end card and sound level.
-      </p>
       {open && (
-        <ol style={{ paddingLeft: 20, display: "grid", gap: 18, marginTop: 14 }}>
-          <li>
-            <b>Open Flow</b> (labs.google/flow), create a new project, set <b>Aspect ratio 9:16</b>.
-          </li>
-          <li>
-            <b>{recipe ? "The dish" : "The characters"}: one image each</b> with <i>Nano Banana Pro</i> (Create image). Save each as an
-            ingredient/reference in Flow, then download it and upload it here on its card in section 2
-            {recipe ? " (or use “🎞 Use the dish from the reference”)" : ""}.
-            <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+        <div dir="rtl" style={{ display: "grid", gap: 16, marginTop: 10, textAlign: "right" }}>
+          <p className="muted" style={{ margin: 0 }}>
+            المنصة تعطيك النصوص، وFlow يصنع الصور والفيديوهات بالاشتراك ديالك، ثم ترجع هنا للتركيب النهائي.
+          </p>
+
+          <div style={box}>
+            <b>الخطوة 0 — مرة واحدة</b>
+            <div>افتح Flow ← مشروع جديد ← اختر <b>9:16</b> (عمودي).</div>
+          </div>
+
+          <div style={box}>
+            <b>الخطوة 1 — {recipe ? "صورة الطبق" : "صور الشخصيات"}</b>
+            <div>اضغط الزر ← الصق في Flow ← <b>Create image</b> ← حمّل الصورة ← ارفعها هنا في القسم 2 بـ «Upload my image».</div>
+            <div className="row" style={{ gap: 8, marginTop: 8, justifyContent: "flex-start" }}>
               {refs.map((c) => (
-                <div key={c.key} className="row">
-                  <span style={{ minWidth: 140 }}>{c.name}</span>
-                  <CopyButton text={chatgptCharacterPrompt(c, story)} label="📋 Image prompt" />
+                <span key={c.key} className="row" style={{ gap: 6 }}>
+                  <CopyButton text={chatgptCharacterPrompt(c, story)} label={`📋 ${c.name}`} />
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div style={box}>
+            <b>الخطوة 2 — لكل مشهد (بالترتيب)</b>
+            <ol style={{ margin: "8px 0 0", paddingRight: 20 }}>
+              <li><b>📋 صورة</b> ← الصق في Flow ← <b>Create image</b> ({recipe ? "أرفق صورة الطبق" : "أرفق صور الشخصيات"}).</li>
+              <li>في Flow افتح <b>Frames to Video</b>:
+                <div style={{ fontFamily: "ui-monospace, monospace", direction: "ltr", textAlign: "left", margin: "6px 0", fontSize: 14 }}>
+                  First frame = صورة المشهد ✅ &nbsp;&nbsp;|&nbsp;&nbsp; Last frame = فارغ ❌
+                </div>
+              </li>
+              <li><b>📋 فيديو</b> ← الصق النص ← الموديل <b>Omni</b> ← <b>Create</b>.</li>
+              <li>حمّل الفيديو ← ارفعه هنا تحت المشهد في القسم 4 بـ «Upload a clip I have».</li>
+            </ol>
+            <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+              {story.scenes.map((sc) => (
+                <div key={sc.index} className="row" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+                  <b style={{ minWidth: 70 }}>مشهد {sc.index + 1}</b>
+                  <CopyButton text={flowFramePrompt(sc, story, recipe)} label="📋 صورة" />
+                  <CopyButton text={flowClipPrompt(sc, story, { seconds: settings.clipSeconds, language: settings.language })} label="📋 فيديو" />
+                  <span className="muted small" dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }}>{sc.beat}</span>
                 </div>
               ))}
             </div>
-          </li>
-          <li>
-            <b>For each scene, in order:</b>
-            <ol type="a" style={{ paddingLeft: 18, marginTop: 6 }}>
-              <li><b>Start frame</b>: Create image with Nano Banana Pro, attach the {recipe ? "dish image" : "images of the people in the scene"}, paste the image prompt.</li>
-              <li><b>Video</b>: Frames to Video → that start frame → model <b>Gemini Omni</b> (best for keeping faces/food the same) or <b>Veo 3.1</b> → paste the video prompt → duration as shown.</li>
-              <li>Download both; here upload the image on the scene in section 3 and the video on the scene in section 4.</li>
-            </ol>
-            <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
-              {story.scenes.map((sc) => {
-                const people = refs.filter((c) => sc.characters.includes(c.key)).map((c) => c.name);
-                return (
-                  <div key={sc.index} className="card" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap" }}>
-                    <b style={{ minWidth: 80 }}>Scene {sc.index + 1}</b>
-                    <span className="muted small" style={{ flex: 1, minWidth: 200 }}>
-                      {sc.beat}{people.length ? ` — attach: ${people.join(", ")}` : ""} · {settings.clipSeconds}s
-                    </span>
-                    <div className="row" style={{ gap: 8 }}>
-                      <CopyButton text={flowFramePrompt(sc, story, recipe)} label="📋 Image prompt" />
-                      <CopyButton text={flowClipPrompt(sc, story, { seconds: settings.clipSeconds, language: settings.language })} label="📋 Video prompt" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </li>
-          <li>
-            When every scene has its video here, press <b>Render final MP4 (free)</b> in section 4. Spoken lines: Flow may pronounce
-            {" "}{settings.language} imperfectly — if so, press &quot;Redo voice&quot; on that scene (ElevenLabs voice + lip sync, about $0.25).
-          </li>
-        </ol>
+          </div>
+
+          <div style={box}>
+            <b>الخطوة 3 — الفيديو النهائي</b>
+            <div>عندما تكون كل المشاهد مرفوعة ← اضغط <b>Render final MP4</b> في القسم 4 ← حمّل الفيديو ✅</div>
+            <div className="muted small">إذا كان الكلام بـ {settings.language} سيئاً في مشهد: اضغط «Redo voice» عليه (حوالي ‎$0.25).</div>
+          </div>
+        </div>
       )}
     </div>
   );
