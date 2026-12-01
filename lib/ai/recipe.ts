@@ -133,6 +133,9 @@ Voice-over: if the reference has a narrator (see its audio/transcript), write "v
 
 Each step shows the food in its real state at that moment (raw beef browning, empty cones, filled cones without cheese,
 unbaked tray going into the oven); the finished dish appears ONLY in the shots where the reference shows it finished.
+REAL HANDS, REAL PHYSICS: anything added comes from something a hand is holding IN the start frame (a small bowl tilted
+  over the pan, a spoon, a measuring cup, a jug) — never from out of frame. Say what each hand does: one pours/stirs/cuts,
+  the other steadies the bowl or rests on the counter. Normal home amounts (a handful, not a waterfall).
 Rules: only hands, never faces. Nobody speaks on camera (dialogue and speaker null).
 title, logline, setting, character fields, beat, frame_prompt and motion_prompt in ENGLISH; hook_text, end_text and voiceover
 in the requested language. The dish is the only "character" and its look stays identical in every shot where it is finished.`;
@@ -162,6 +165,9 @@ Rules:
 - The hook (scene 0) shows the finished dish with an irresistible moment: a spoon/spatula lifting a portion with a long
   cheese pull, sauce dripping, steam, a knife cutting through layers — the frame_prompt describes the utensil touching the food.
 - Every frame is CLOSE: the food fills about 85% of the vertical frame, camera at about 45 degrees, almost no background.
+- REAL HANDS, REAL PHYSICS: anything added comes from something a hand is holding IN the start frame (a small bowl tilted
+  over the pan, a spoon, a measuring cup, a jug) — never from out of frame. Say what each hand does: one pours/stirs/cuts,
+  the other steadies the bowl or rests on the counter. Normal home amounts (a handful, not a waterfall).
 - One dish only. Its look (layers, toppings, pan, plate) must be described precisely and stay identical in every shot.
 - Make it look homemade but irresistible: real food, generous portions, natural light in a real home kitchen.
 - Each shot = one simple action that a video model can do realistically. No text, no logos, no brand packaging in the image.

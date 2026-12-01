@@ -93,6 +93,8 @@ export function flowClipPrompt(scene: StoryScene, story: Story, opts: { seconds:
     `Start exactly from the attached image (same people, place, framing and light). Vertical 9:16, about ${opts.seconds} seconds.\n` +
     `${scene.motion_prompt}${line}\n` +
     `The action starts immediately and happens at real speed. Realistic natural motion, faces and clothes stay the same. ` +
+    `Anything poured or added comes only from the container a hand is holding in the image — nothing falls from outside the frame; ` +
+    `both hands move naturally, normal home amounts. ` +
     `No text, no subtitles, no music.`
   );
 }

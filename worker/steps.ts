@@ -364,6 +364,7 @@ export function motionPrompt(scene: StoryScene, story?: Story | null, opts: { la
   if (recipe) {
     return (
       `${scene.motion_prompt} Slow, smooth and satisfying, real food physics (soft layers, crumbs, creamy texture), ` +
+      `ingredients only come from the container a hand is holding — nothing falls from outside the frame — and both hands move naturally, ` +
       `the camera stays close on the food with a gentle push-in. Only the cook's hands, no faces. No voice, no talking, ` +
       `no music; only natural kitchen sounds (utensil, plate, crunch). No on-screen text.`
     );
