@@ -46,12 +46,13 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
   const model = VIDEO_MODELS[s.videoModel];
   const set = (patch: Partial<ProjectSettings>) => setSettings((old) => ({ ...old, ...patch }));
 
-  async function create() {
+  async function create(flow = false) {
     setBusy(true);
     setMsg("");
     try {
-      const res = await postJson("/api/projects", { referenceId: id, settings: s, count });
-      if (res.ids.length === 1) window.location.href = `/projects/${res.ids[0]}`;
+      // Google Flow plan: same story/shots, but nothing is generated here (autoRun off); the guide opens on the project.
+      const res = await postJson("/api/projects", { referenceId: id, settings: flow ? { ...s, autoRun: false } : s, count: flow ? 1 : count });
+      if (res.ids.length === 1) window.location.href = `/projects/${res.ids[0]}${flow ? "?flow=1" : ""}`;
       else {
         await reload();
         setBusy(false);
@@ -272,8 +273,11 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
             </div>}
             {msg && <div className="alert bad">{msg}</div>}
             <div className="row">
-              <button className="primary" disabled={busy || data.status === "failed"} onClick={create}>
+              <button className="primary" disabled={busy || data.status === "failed"} onClick={() => create()}>
                 {busy ? "Creating…" : recipe ? (s.storyMode === "remake" ? `Make ${count} recipe remake${count === 1 ? "" : "s"}` : `Make ${count} recipe reel${count === 1 ? "" : "s"}`) : s.storyMode === "remake" ? `Make ${count} remake${count === 1 ? "" : "s"}` : `Write ${count} new stor${count === 1 ? "y" : "ies"}`}
+              </button>
+              <button disabled={busy || data.status === "failed"} onClick={() => create(true)} title="Get every prompt and step to make the images and videos yourself in Google Flow (Gemini Omni / Veo) with your Google AI plan">
+                🎬 Plan it for Google Flow
               </button>
               <span className="muted small">
                 Writing is nearly free. Video for one reel: about {money(estimateVideoCost(s))} ({s.sceneCount} clips × {s.clipSeconds}s generated{s.shotSeconds > 0 && s.shotSeconds < s.clipSeconds ? `, ${s.shotSeconds}s shown each → ${Math.round(s.sceneCount * s.shotSeconds)}s reel` : ""}), charged only when you generate.

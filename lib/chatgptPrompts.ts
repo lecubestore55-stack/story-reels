@@ -80,3 +80,27 @@ export function chatgptAll(story: Story, recipe: boolean): string {
     ...story.scenes.map((s) => `--- Scene ${s.index + 1} ---\n${chatgptFramePrompt(s, story, recipe)}`),
   ].join("\n\n");
 }
+
+/** Prompt for one clip in Google Flow (Veo / Gemini Omni): upload the scene's start frame there, paste this. */
+export function flowClipPrompt(scene: StoryScene, story: Story, opts: { seconds: number; language: string }): string {
+  const speaker = story.characters.find((c) => c.key === scene.speaker);
+  const line = scene.dialogue
+    ? speaker
+      ? ` ${speaker.name} says in ${opts.language}: "${scene.dialogue}" (only ${speaker.name} talks, the others stay silent).`
+      : ` A voice says in ${opts.language}: "${scene.dialogue}".`
+    : " Nobody speaks; only natural sound effects.";
+  return (
+    `Start exactly from the attached image (same people, place, framing and light). Vertical 9:16, about ${opts.seconds} seconds.\n` +
+    `${scene.motion_prompt}${line}\n` +
+    `The action starts immediately and happens at real speed. Realistic natural motion, faces and clothes stay the same. ` +
+    `No text, no subtitles, no music.`
+  );
+}
+
+/** Image prompt for a scene's start frame, made in Google Flow (Nano Banana Pro) with the reference images attached. */
+export function flowFramePrompt(scene: StoryScene, story: Story, recipe: boolean): string {
+  return chatgptFramePrompt(scene, story, recipe)
+    .replace("the dish of the photo I made earlier in this chat", "the dish in the attached reference image")
+    .replace("the photos I attached", "the attached reference images")
+    .replace("the previous images", "the other images of this project");
+}

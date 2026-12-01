@@ -283,3 +283,16 @@ export async function grabFrame(video: string, seconds: number, output: string):
   await mkdir(path.dirname(output), { recursive: true });
   await run("ffmpeg", ["-y", "-ss", Math.max(0, seconds).toFixed(2), "-i", video, "-frames:v", "1", "-q:v", "2", output]);
 }
+
+/** Width and height of a video's first stream. */
+export async function videoSize(file: string): Promise<{ width: number; height: number }> {
+  const out = await new Promise<string>((resolve, reject) => {
+    const p = spawn("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file]);
+    let s = "";
+    p.stdout.on("data", (d) => (s += d));
+    p.on("error", reject);
+    p.on("close", () => resolve(s.trim()));
+  });
+  const [width, height] = out.split(",").map(Number);
+  return { width: width || 0, height: height || 0 };
+}

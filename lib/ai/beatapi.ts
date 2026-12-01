@@ -11,6 +11,9 @@ function key() {
   return config.beatApiKey;
 }
 
+const create = (input: Record<string, unknown>) =>
+  call("POST", "/v1/videos/tasks", input, { "Idempotency-Key": `sr_${Date.now()}_${Math.random().toString(36).slice(2)}` });
+
 async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const res = await fetch(BASE + path, {
     method,
@@ -30,7 +33,20 @@ async function call(method: string, path: string, body?: unknown, headers: Recor
 }
 
 export async function beatSubmit(input: Record<string, unknown>): Promise<string> {
-  const r = await call("POST", "/v1/videos/tasks", input, { "Idempotency-Key": `sr_${Date.now()}_${Math.random().toString(36).slice(2)}` });
+  let r: any;
+  try {
+    r = await create(input);
+  } catch (e: any) {
+    // First-frame mode may refuse aspect_ratio. Then send the frame as a reference image instead, which does
+    // accept 9:16, and tell the model to start the video on it.
+    if (!input.images || !input.aspect_ratio || !/aspect|400|422/i.test(String(e?.message))) throw e;
+    const { images, ...rest } = input as any;
+    r = await create({
+      ...rest,
+      reference_images: images,
+      prompt: `@image1 is the exact first frame of the video: start on it with the same people, place, framing and light. ${rest.prompt}`.slice(0, 5000),
+    });
+  }
   const id = r?.data?.id;
   if (!id) throw new Error(`BeatAPI did not return a task id: ${JSON.stringify(r).slice(0, 300)}`);
   return id;

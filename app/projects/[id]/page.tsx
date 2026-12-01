@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import { ALL_VOICES, IMAGE_TIERS, LIPSYNC_PRICE_PER_SECOND, VIDEO_MODELS, useDub, type ProjectSettings } from "@/lib/config";
 import { voiceMap, voiceNote } from "@/lib/voices";
-import { chatgptAll, chatgptCharacterPrompt, chatgptFramePrompt } from "@/lib/chatgptPrompts";
+import { chatgptAll, chatgptCharacterPrompt, chatgptFramePrompt, flowClipPrompt, flowFramePrompt } from "@/lib/chatgptPrompts";
 import type { Story, StoryScene } from "@/lib/types";
 import { Badge, api, money, postJson, usePolling } from "../../ui";
 
@@ -123,6 +123,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       )}
 
       <StoryPanel data={data} busy={busy} run={run} reload={reload} setMsg={setMsg} />
+
+      {story && <FlowGuide story={story} settings={s} recipe={recipe} />}
 
       {story && (
         <div className="panel">
@@ -274,6 +276,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   <button disabled={busy} onClick={() => {
                     if (confirm(`Regenerate clip ${sc.index + 1}? About ${money(clipCost)}.`)) run("clips", { only: sc.index });
                   }}>Regenerate clip</button>
+                  <CopyButton text={flowClipPrompt(sc, story, { seconds: s.clipSeconds, language: s.language })} label="📋 Copy prompt for Google Flow" />
                   <UploadButton projectId={data.id} kind="clip" refKey={String(sc.index)} disabled={busy} onDone={reload} />
                   {dubbing && sc.dialogue && a?.status === "ready" && (
                     <button disabled={busy} onClick={() => run("voice", { only: sc.index })}>Redo voice (~{money(s.clipSeconds * LIPSYNC_PRICE_PER_SECOND + 0.01)})</button>
@@ -585,5 +588,77 @@ function CopyButton({ text, label = "📋 Copy prompt for ChatGPT" }: { text: st
       setDone(true);
       setTimeout(() => setDone(false), 1500);
     }}>{done ? "✓ Copied" : label}</button>
+  );
+}
+
+
+/**
+ * Step-by-step plan to make this reel yourself in Google Flow (Gemini Omni / Veo, paid by your Google AI plan):
+ * every prompt ready to copy, then upload the images and clips here and the platform builds the final reel.
+ */
+function FlowGuide({ story, settings, recipe }: { story: Story; settings: ProjectSettings; recipe: boolean }) {
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("flow"));
+  const refs = story.characters;
+  return (
+    <div className="panel">
+      <div className="row between">
+        <h2>🎬 Make it in Google Flow (with your Google AI plan)</h2>
+        <button onClick={() => setOpen(!open)}>{open ? "Hide the steps" : "Show the steps"}</button>
+      </div>
+      <p className="muted small">
+        Your Flow credits only work inside Flow (no API), so here is the whole process with every prompt ready. You make the images and
+        videos in Flow, upload them here with &quot;Upload my image&quot; / &quot;Upload a clip I have&quot;, and the platform cuts, adds
+        the hook, subtitles, end card and sound level.
+      </p>
+      {open && (
+        <ol style={{ paddingLeft: 20, display: "grid", gap: 18, marginTop: 14 }}>
+          <li>
+            <b>Open Flow</b> (labs.google/flow), create a new project, set <b>Aspect ratio 9:16</b>.
+          </li>
+          <li>
+            <b>{recipe ? "The dish" : "The characters"}: one image each</b> with <i>Nano Banana Pro</i> (Create image). Save each as an
+            ingredient/reference in Flow, then download it and upload it here on its card in section 2
+            {recipe ? " (or use “🎞 Use the dish from the reference”)" : ""}.
+            <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+              {refs.map((c) => (
+                <div key={c.key} className="row">
+                  <span style={{ minWidth: 140 }}>{c.name}</span>
+                  <CopyButton text={chatgptCharacterPrompt(c, story)} label="📋 Image prompt" />
+                </div>
+              ))}
+            </div>
+          </li>
+          <li>
+            <b>For each scene, in order:</b>
+            <ol type="a" style={{ paddingLeft: 18, marginTop: 6 }}>
+              <li><b>Start frame</b>: Create image with Nano Banana Pro, attach the {recipe ? "dish image" : "images of the people in the scene"}, paste the image prompt.</li>
+              <li><b>Video</b>: Frames to Video → that start frame → model <b>Gemini Omni</b> (best for keeping faces/food the same) or <b>Veo 3.1</b> → paste the video prompt → duration as shown.</li>
+              <li>Download both; here upload the image on the scene in section 3 and the video on the scene in section 4.</li>
+            </ol>
+            <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
+              {story.scenes.map((sc) => {
+                const people = refs.filter((c) => sc.characters.includes(c.key)).map((c) => c.name);
+                return (
+                  <div key={sc.index} className="card" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap" }}>
+                    <b style={{ minWidth: 80 }}>Scene {sc.index + 1}</b>
+                    <span className="muted small" style={{ flex: 1, minWidth: 200 }}>
+                      {sc.beat}{people.length ? ` — attach: ${people.join(", ")}` : ""} · {settings.clipSeconds}s
+                    </span>
+                    <div className="row" style={{ gap: 8 }}>
+                      <CopyButton text={flowFramePrompt(sc, story, recipe)} label="📋 Image prompt" />
+                      <CopyButton text={flowClipPrompt(sc, story, { seconds: settings.clipSeconds, language: settings.language })} label="📋 Video prompt" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </li>
+          <li>
+            When every scene has its video here, press <b>Render final MP4 (free)</b> in section 4. Spoken lines: Flow may pronounce
+            {" "}{settings.language} imperfectly — if so, press &quot;Redo voice&quot; on that scene (ElevenLabs voice + lip sync, about $0.25).
+          </li>
+        </ol>
+      )}
+    </div>
   );
 }

@@ -169,11 +169,13 @@ export const VIDEO_MODELS: Record<VideoModelId, VideoModel> = {
     maxSeconds: 30,
     supportsAudio: true,
     snapSeconds: (s) => Math.min(30, Math.max(4, Math.round(s))),
-    // Output takes the shape of the start frame (9:16), so no aspect_ratio with "images".
+    // MAGI-2 returns 16:9 by default even from a vertical start frame, so ask for 9:16 explicitly
+    // (lib/ai/beatapi.ts falls back to reference mode if the API refuses aspect_ratio with a first frame).
     buildInput: ({ prompt, imageUrl, seconds, audio }) => ({
       model: "magi-2",
       prompt: prompt.slice(0, 5000),
       images: [imageUrl],
+      aspect_ratio: "9:16",
       duration: Math.min(30, Math.max(4, Math.round(seconds))),
       resolution: "1080p",
       generate_audio: audio,

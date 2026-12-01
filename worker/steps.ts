@@ -11,7 +11,7 @@ import { enqueue } from "../lib/jobs";
 import { analyzeReference } from "../lib/ai/gemini";
 import { ensureEnglish, needsEnglish, softenLine, writeStory } from "../lib/ai/claude";
 import { falError, firstImageUrl, run, submit, uploadLocal, videoUrl, waitFor } from "../lib/ai/fal";
-import { extractAudio, fitVoice, mixAudio, probe, renderReel, replaceAudio } from "../lib/ffmpeg";
+import { extractAudio, fitVoice, mixAudio, probe, renderReel, replaceAudio, videoSize } from "../lib/ffmpeg";
 import { detectShots } from "../lib/shots";
 import { childPitch, voiceMap } from "../lib/voices";
 import type { Analysis, Story, StoryCharacter, StoryScene } from "../lib/types";
@@ -582,6 +582,14 @@ export async function clipsStep(projectId: string, payload: { only?: number }) {
       const url = videoUrl(out);
       const rel = `projects/${projectId}/clips/scene${scene.index}_${stamp()}.mp4`;
       await downloadTo(url, rel);
+      const size = await videoSize(abs(rel)).catch(() => null);
+      if (size && size.width > size.height * 1.05) {
+        // A horizontal clip would be cropped hard to fit 9:16 (and look blurry).
+        console.warn(`Scene ${scene.index + 1}: ${endpoint} returned a horizontal video (${size.width}x${size.height})`);
+        await upsertAsset(projectId, "clip", ref, {
+          error: `This model returned a horizontal video (${size.width}×${size.height}); it is cropped to vertical. Try another model for this scene.`,
+        });
+      }
       if (!dub && !(recipe && audio)) {
         await upsertAsset(projectId, "clip", ref, { status: "ready", path: rel, remote_url: url, fal_request_id: null });
         return;
