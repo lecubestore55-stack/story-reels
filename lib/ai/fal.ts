@@ -4,6 +4,7 @@ import { createFalClient } from "@fal-ai/client";
 import { config } from "../config";
 import { abs } from "../storage";
 import { isMock } from "../mock";
+import { beatSubmit, beatWait } from "./beatapi";
 
 const mockRequests = new Map<string, any>();
 
@@ -28,7 +29,7 @@ export async function uploadLocal(rel: string): Promise<string> {
 export async function submit(endpoint: string, input: Record<string, unknown>): Promise<string> {
   if (isMock()) {
     const id = `mock_${Math.random().toString(36).slice(2)}`;
-    const isVideo = /video|veo|kling|lipsync/.test(endpoint);
+    const isVideo = /video|veo|kling|lipsync|magi|beatapi/.test(endpoint);
     if (/demucs/.test(endpoint)) {
       mockRequests.set(id, { vocals: { url: "mock://audio/6" }, drums: { url: "mock://audio/6" }, other: { url: "mock://audio/6" } });
       return id;
@@ -44,6 +45,7 @@ export async function submit(endpoint: string, input: Record<string, unknown>): 
       : { images: [{ url: `mock://image/${portrait ? "768x1024" : "720x1280"}/${portrait ? "teal" : "navy"}` }] });
     return id;
   }
+  if (endpoint.startsWith("beatapi:")) return beatSubmit(input);
   const res = await fal().queue.submit(endpoint, { input });
   return res.request_id;
 }
@@ -56,6 +58,7 @@ export async function waitFor<T = any>(endpoint: string, requestId: string, time
     if (!out) throw new Error(`mock request ${requestId} lost (worker restarted)`);
     return out as T;
   }
+  if (endpoint.startsWith("beatapi:")) return beatWait(requestId, timeoutMs) as Promise<T>;
   const start = Date.now();
   let delay = 3000;
   while (Date.now() - start < timeoutMs) {

@@ -16,7 +16,7 @@ export const POST = route(async (req: Request, { params }: Ctx) => {
   const kind = String(form.get("kind"));
   const ref = String(form.get("ref") || "");
   const file = form.get("image");
-  if (kind !== "character" && kind !== "frame") return fail("Bad kind");
+  if (kind !== "character" && kind !== "frame" && kind !== "clip") return fail("Bad kind");
   if (!ref || !/^[\w-]{1,64}$/.test(ref)) return fail("Bad ref");
 
   // Take a frame of the reference video instead of a file (e.g. the finished dish of a recipe remake).
@@ -31,11 +31,18 @@ export const POST = route(async (req: Request, { params }: Ctx) => {
     await upsertAsset(id, kind, ref, { status: "ready", path: rel, remote_url: null, prompt: `Frame at ${t.toFixed(1)}s of the reference`, fal_endpoint: null, fal_request_id: null, error: null });
     return json({ ok: true });
   }
-  if (!(file instanceof File) || file.size === 0) return fail("Choose an image");
-  if (file.size > 20 * 1024 * 1024) return fail("Image is larger than 20 MB");
+  if (!(file instanceof File) || file.size === 0) return fail(kind === "clip" ? "Choose a video" : "Choose an image");
   const ext = path.extname(file.name).toLowerCase();
-  if (![".jpg", ".jpeg", ".png", ".webp"].includes(ext)) return fail("Upload a JPG, PNG or WEBP image");
-  const rel = `projects/${id}/${kind === "character" ? "characters" : "frames"}/${ref}_upload_${Date.now().toString(36)}${ext}`;
+  if (kind === "clip") {
+    // Put back a clip you already paid for (downloaded earlier) instead of generating a new one.
+    if (file.size > 300 * 1024 * 1024) return fail("Video is larger than 300 MB");
+    if (![".mp4", ".mov", ".webm"].includes(ext)) return fail("Upload an MP4, MOV or WEBM video");
+  } else {
+    if (file.size > 20 * 1024 * 1024) return fail("Image is larger than 20 MB");
+    if (![".jpg", ".jpeg", ".png", ".webp"].includes(ext)) return fail("Upload a JPG, PNG or WEBP image");
+  }
+  const folder = kind === "character" ? "characters" : kind === "frame" ? "frames" : "clips";
+  const rel = `projects/${id}/${folder}/${ref}_upload_${Date.now().toString(36)}${ext}`;
   await saveBuffer(rel, Buffer.from(await file.arrayBuffer()));
   await upsertAsset(id, kind, ref, { status: "ready", path: rel, remote_url: null, prompt: "Uploaded image", fal_endpoint: null, fal_request_id: null, error: null });
   return json({ ok: true });

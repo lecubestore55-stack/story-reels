@@ -103,11 +103,19 @@ async function renderAt(opts: RenderOpts, width: number, threads: number) {
     const c = cutOf(i);
     return c && raw[i].duration - c > 0.6 ? Math.min(0.4, raw[i].duration - c - 0.2) : 0;
   };
+  // Copying a reference shot by shot: when a clip holds more action than the shot's length (models act slowly),
+  // play it faster (up to 1.3×) instead of cutting the end — the reference's fast, punchy movement, nothing lost.
+  const speedOf = (i: number) => {
+    if (opts.shotList?.length !== opts.clips.length || !cutOf(i)) return 1;
+    const sp = (raw[i].duration - 0.2) / cutOf(i);
+    return sp > 1.05 ? Math.min(1.3, sp) : 1;
+  };
   const infos = raw.map((info, i) => (cutOf(i) ? { ...info, duration: Math.min(info.duration - startOf(i), cutOf(i)) } : info));
   const args: string[] = ["-y", "-hide_banner", "-loglevel", "error", "-filter_complex_threads", "1"];
-  opts.clips.forEach((c, i) =>
-    args.push(...(startOf(i) ? ["-ss", startOf(i).toFixed(2)] : []), ...(cutOf(i) ? ["-t", cutOf(i).toFixed(2)] : []), "-i", c),
-  );
+  opts.clips.forEach((c, i) => {
+    if (speedOf(i) > 1) args.push("-ss", "0.2", "-i", c);
+    else args.push(...(startOf(i) ? ["-ss", startOf(i).toFixed(2)] : []), ...(cutOf(i) ? ["-t", cutOf(i).toFixed(2)] : []), "-i", c);
+  });
   const musicIndex = opts.music ? opts.clips.length : -1;
   if (opts.music) args.push("-stream_loop", "-1", "-i", opts.music);
   const voIndex = opts.voiceover ? opts.clips.length + (opts.music ? 1 : 0) : -1;
@@ -116,8 +124,11 @@ async function renderAt(opts: RenderOpts, width: number, threads: number) {
   const f: string[] = [];
   const concatInputs: string[] = [];
   infos.forEach((info, i) => {
-    f.push(`[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=30,setsar=1,format=yuv420p[v${i}]`);
-    if (info.hasAudio) f.push(`[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`);
+    const sp = speedOf(i);
+    const vfast = sp > 1 ? `setpts=(PTS-STARTPTS)/${sp.toFixed(3)},trim=duration=${info.duration.toFixed(3)},setpts=PTS-STARTPTS,` : "";
+    const afast = sp > 1 ? `atempo=${sp.toFixed(3)},atrim=duration=${info.duration.toFixed(3)},asetpts=PTS-STARTPTS,` : "";
+    f.push(`[${i}:v]${vfast}scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=30,setsar=1,format=yuv420p[v${i}]`);
+    if (info.hasAudio) f.push(`[${i}:a]${afast}aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur=${info.duration.toFixed(3)}[a${i}]`);
     else f.push(`aevalsrc=0:channel_layout=stereo:sample_rate=44100:d=${info.duration.toFixed(3)},aformat=sample_fmts=fltp[a${i}]`);
     concatInputs.push(`[v${i}][a${i}]`);
   });

@@ -274,6 +274,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   <button disabled={busy} onClick={() => {
                     if (confirm(`Regenerate clip ${sc.index + 1}? About ${money(clipCost)}.`)) run("clips", { only: sc.index });
                   }}>Regenerate clip</button>
+                  <UploadButton projectId={data.id} kind="clip" refKey={String(sc.index)} disabled={busy} onDone={reload} />
                   {dubbing && sc.dialogue && a?.status === "ready" && (
                     <button disabled={busy} onClick={() => run("voice", { only: sc.index })}>Redo voice (~{money(s.clipSeconds * LIPSYNC_PRICE_PER_SECOND + 0.01)})</button>
                   )}
@@ -542,12 +543,12 @@ function AssetStatus({ a }: { a?: Asset }) {
 
 
 /** Use your own image (made in ChatGPT, a photo…) instead of generating one. */
-function UploadButton(props: { projectId: string; kind: "character" | "frame"; refKey: string; disabled?: boolean; onDone: () => void }) {
+function UploadButton(props: { projectId: string; kind: "character" | "frame" | "clip"; refKey: string; disabled?: boolean; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <label className="btn" style={{ justifyContent: "center", cursor: "pointer", opacity: props.disabled || busy ? 0.5 : 1 }}>
-      {busy ? "Uploading…" : "Upload my image (free)"}
-      <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }} disabled={props.disabled || busy}
+      {busy ? "Uploading…" : props.kind === "clip" ? "Upload a clip I have (free)" : "Upload my image (free)"}
+      <input type="file" accept={props.kind === "clip" ? "video/mp4,video/quicktime,video/webm" : "image/jpeg,image/png,image/webp"} style={{ display: "none" }} disabled={props.disabled || busy}
         onChange={async (e) => {
           const f = e.target.files?.[0];
           if (!f) return;

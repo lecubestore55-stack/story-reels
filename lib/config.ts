@@ -4,6 +4,7 @@
 export const config = {
   dataDir: process.env.DATA_DIR || "./data",
   falKey: process.env.FAL_KEY || "",
+  beatApiKey: process.env.BEATAPI_API_KEY || "",
   geminiKey: process.env.GEMINI_API_KEY || "",
   anthropicKey: process.env.ANTHROPIC_API_KEY || "",
   geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
@@ -139,7 +140,7 @@ export const IMAGE_TIERS: Record<ImageTierId, ImageTier> = {
 };
 
 // ---------------------------------------------------------------- video
-export type VideoModelId = "veo3.1-lite" | "kling-2.5-turbo" | "kling-v3-turbo" | "kling-v3-pro" | "veo3.1" | "seedance-2-fast" | "happy-horse";
+export type VideoModelId = "veo3.1-lite" | "kling-2.5-turbo" | "kling-v3-turbo" | "kling-v3-pro" | "veo3.1" | "seedance-2-fast" | "happy-horse" | "magi-2";
 
 export interface VideoModel {
   id: VideoModelId;
@@ -160,6 +161,25 @@ const NEG = "blur, distort, low quality, text, subtitles, watermark, extra finge
 
 // Prices are fal.ai list prices per second of output (720p) at the time of writing.
 export const VIDEO_MODELS: Record<VideoModelId, VideoModel> = {
+  "magi-2": {
+    id: "magi-2",
+    label: "MAGI-2 (BeatAPI) — #1 image-to-video, 1080p + sound ($0.088/s)",
+    endpoint: "beatapi:magi-2",
+    minSeconds: 4,
+    maxSeconds: 30,
+    supportsAudio: true,
+    snapSeconds: (s) => Math.min(30, Math.max(4, Math.round(s))),
+    // Output takes the shape of the start frame (9:16), so no aspect_ratio with "images".
+    buildInput: ({ prompt, imageUrl, seconds, audio }) => ({
+      model: "magi-2",
+      prompt: prompt.slice(0, 5000),
+      images: [imageUrl],
+      duration: Math.min(30, Math.max(4, Math.round(seconds))),
+      resolution: "1080p",
+      generate_audio: audio,
+    }),
+    pricePerSecond: () => 0.088,
+  },
   "happy-horse": {
     id: "happy-horse",
     label: "Happy Horse 1.0 — top quality, sound always on ($0.14/s)",
