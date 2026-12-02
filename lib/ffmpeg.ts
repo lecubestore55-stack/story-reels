@@ -71,6 +71,7 @@ type RenderOpts = {
   shotList?: number[] | null; // per-clip length (copies a reference's rhythm); overrides shotSeconds
   endText?: string | null;  // curiosity card shown over the last seconds ("Full story in the comments 👇")
   voiceover?: string | null; // absolute path: narration over the whole reel (scene sound is lowered under it)
+  voiceoverText?: string | null; // its words, shown as captions in short chunks (most people watch muted)
 };
 
 /**
@@ -176,6 +177,35 @@ async function renderAt(opts: RenderOpts, width: number, threads: number) {
       }
     }
     t0 += d;
+  }
+
+  // Voice-over captions: short chunks timed by word count over the narration's length.
+  if (opts.voiceoverText && opts.voiceover && !opts.subtitles?.some((x) => x?.trim())) {
+    const words = opts.voiceoverText.replace(/\s+/g, " ").trim().split(" ");
+    const chunks: string[] = [];
+    let cur: string[] = [];
+    for (const w of words) {
+      cur.push(w);
+      if (cur.length >= 6 || /[.!?…]$/.test(w)) { chunks.push(cur.join(" ")); cur = []; }
+    }
+    if (cur.length) chunks.push(cur.join(" "));
+    const voLen = Math.max(1, (await probe(opts.voiceover)).duration);
+    const startAt = 0.3, stopAt = Math.min(startAt + voLen, endDur ? endAt : total);
+    const perWord = (stopAt - startAt) / Math.max(1, words.length);
+    let t = startAt;
+    for (const ch of chunks) {
+      const len = ch.split(" ").length * perWord;
+      const sub = wrapText(ch, 26, 2);
+      const base = Math.round(1330 * k) - (sub.length - 1) * Math.round(70 * k);
+      for (let i = 0; i < sub.length; i++) {
+        chain.push(
+          `drawtext=${font}:${await textFile(sub[i])}:fontsize=${Math.round(54 * k)}:fontcolor=white:` +
+            `borderw=${Math.round(5 * k)}:bordercolor=black@0.9:` +
+            `x=(w-text_w)/2:y=${base + i * Math.round(72 * k)}:${when(t, Math.min(t + len, stopAt))}`,
+        );
+      }
+      t += len;
+    }
   }
 
   // End card: darken the last seconds and ask viewers to continue the story on the website.

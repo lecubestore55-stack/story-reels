@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { DEFAULT_SETTINGS, IMAGE_TIERS, LOOKS, MARKETS, VIDEO_MODELS, recommendTiming, estimateVideoCost, normalizeSettings, type ProjectSettings } from "@/lib/config";
+import { groupShots, DEFAULT_SETTINGS, IMAGE_TIERS, LOOKS, MARKETS, VIDEO_MODELS, recommendTiming, estimateVideoCost, normalizeSettings, type ProjectSettings } from "@/lib/config";
 import type { Analysis } from "@/lib/types";
 import { Badge, api, money, postJson, usePolling } from "../../ui";
 
@@ -26,6 +26,12 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
     (d) => RUNNING.has(d.status) || d.projects.some((p) => RUNNING.has(p.status)),
   );
   const [settings, setSettings] = useState<ProjectSettings>(DEFAULT_SETTINGS);
+  const [flowMax, setFlowMax] = useState(15); // Gemini Omni 1.2 Flash: up to 15 s per video; Veo 3.1: 8 s
+  // Recipe reels: voice-over ("recipe in the first comment") and music on by default.
+  const kindLoaded = data?.kind;
+  useEffect(() => {
+    if (kindLoaded === "recipe") setSettings((x) => ({ ...x, narration: true, autoMusic: true, subtitles: true }));
+  }, [kindLoaded]);
   const [autoTiming, setAutoTiming] = useState(true);
   const shots = data?.analysis?.shots;
   // Match the reference's rhythm automatically (re-computed when the video model changes).
@@ -51,7 +57,12 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
     setMsg("");
     try {
       // Google Flow plan: same story/shots, but nothing is generated here (autoRun off); the guide opens on the project.
-      const res = await postJson("/api/projects", { referenceId: id, settings: flow ? { ...s, autoRun: false } : s, count: flow ? 1 : count });
+      // Flow makes ≤ 8 s per video: group the reference's shots into clips of ≤ 8 s (each clip = several timed cuts).
+      const segs = flow && shots?.durations?.length ? groupShots(shots.durations, flowMax) : null;
+      const flowSettings = segs
+        ? { ...s, autoRun: false, segments: segs, sceneCount: segs.length, matchShots: false, clipSeconds: flowMax, shotSeconds: 0 }
+        : { ...s, autoRun: false };
+      const res = await postJson("/api/projects", { referenceId: id, settings: flow ? flowSettings : s, count: flow ? 1 : count });
       if (res.ids.length === 1) window.location.href = `/projects/${res.ids[0]}${flow ? "?flow=1" : ""}`;
       else {
         await reload();
@@ -261,6 +272,12 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
                 {model.supportsAudio
                   ? <label className="check"><input type="checkbox" checked={settings.audio} onChange={(e) => set({ audio: e.target.checked })} /> AI sound (ambience, short lines)</label>
                   : <p className="muted small">This model makes silent clips — add music on the final step.</p>}
+                {recipe && (
+                  <>
+                    <label className="check"><input type="checkbox" checked={settings.narration} onChange={(e) => set({ narration: e.target.checked })} /> Voice-over (ends with “recipe in the first comment”)</label>
+                    <label className="check"><input type="checkbox" checked={settings.autoMusic} onChange={(e) => set({ autoMusic: e.target.checked })} /> Background music</label>
+                  </>
+                )}
                 <label className="check"><input type="checkbox" checked={settings.hookText} onChange={(e) => set({ hookText: e.target.checked })} /> Hook text on top</label>
                 <label className="check"><input type="checkbox" checked={s.subtitles} onChange={(e) => set({ subtitles: e.target.checked })} /> Subtitles (dialogue)</label>
                 <label className="check"><input type="checkbox" checked={s.endCard} onChange={(e) => set({ endCard: e.target.checked })} /> Cliffhanger card at the end → website</label>
@@ -279,6 +296,16 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
               <button disabled={busy || data.status === "failed"} onClick={() => create(true)} title="Get every prompt and step to make the images and videos yourself in Google Flow (Gemini Omni / Veo) with your Google AI plan">
                 🎬 Plan it for Google Flow
               </button>
+              <select style={{ width: "auto" }} value={flowMax} onChange={(e) => setFlowMax(Number(e.target.value))} title="Longest video your Flow model makes">
+                <option value={15}>Flow: Omni 1.2 (up to 15 s)</option>
+                <option value={10}>Flow: up to 10 s</option>
+                <option value={8}>Flow: Veo 3.1 / older Omni (8 s)</option>
+              </select>
+              {shots?.durations?.length ? (
+                <span className="muted small">
+                  → {groupShots(shots.durations, flowMax).length} video{groupShots(shots.durations, flowMax).length === 1 ? "" : "s"} in Flow ({groupShots(shots.durations, flowMax).map((g) => g.reduce((x, y) => x + y, 0).toFixed(1) + " s").join(" + ")})
+                </span>
+              ) : null}
               <span className="muted small">
                 Writing is nearly free. Video for one reel: about {money(estimateVideoCost(s))} ({s.sceneCount} clips × {s.clipSeconds}s generated{s.shotSeconds > 0 && s.shotSeconds < s.clipSeconds ? `, ${s.shotSeconds}s shown each → ${Math.round(s.sceneCount * s.shotSeconds)}s reel` : ""}), charged only when you generate.
               </span>

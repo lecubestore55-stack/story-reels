@@ -316,6 +316,9 @@ export interface ProjectSettings {
   subtitles: boolean;      // burn each scene's dialogue as subtitles
   endCard: boolean;        // curiosity card over the last seconds, pointing to the full story
   autoRun: boolean;        // run every step without stopping for review
+  segments: number[][] | null; // Google Flow plan: reference shots grouped into clips of ≤ maxSegment s (one clip = several cuts)
+  narration: boolean;      // write a voice-over and read it with ElevenLabs over the whole reel
+  autoMusic: boolean;      // generate background music for the reel (ElevenLabs Music) when none is uploaded
   language: string;        // language of the hook text and any dialogue
   country: string;         // target market: names, homes, clothes and situations are adapted to it ("" = no adaptation)
   instructions: string;    // extra direction for the writer (audience, country, tone…)
@@ -408,6 +411,9 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   subtitles: true,
   endCard: true,
   autoRun: false,
+  narration: false,
+  autoMusic: false,
+  segments: null,
   language: "English",
   country: "United States",
   instructions: "",
@@ -435,6 +441,11 @@ export function normalizeSettings(input: Partial<ProjectSettings> | null | undef
     subtitles: s.subtitles === undefined ? true : Boolean(s.subtitles),
     endCard: s.endCard === undefined ? true : Boolean(s.endCard),
     autoRun: Boolean(s.autoRun),
+    narration: Boolean(s.narration),
+    segments: Array.isArray(s.segments) && s.segments.every((x: unknown) => Array.isArray(x))
+      ? (s.segments as unknown[][]).slice(0, 16).map((g) => g.map(Number).filter((n) => n > 0).slice(0, 12)).filter((g) => g.length)
+      : null,
+    autoMusic: Boolean(s.autoMusic),
     language: String(s.language || "English").slice(0, 40),
     country: String(s.country ?? "").slice(0, 60),
     instructions: String(s.instructions || "").slice(0, 8000),
@@ -496,6 +507,23 @@ export function recommendTiming(
   }
   if (shotSeconds >= clipSeconds) shotSeconds = 0;
   return { sceneCount, clipSeconds, shotSeconds, matchShots: false };
+}
+
+/**
+ * Google Flow makes at most ~8 s per video. Group the reference's consecutive shots into clips of ≤ max seconds:
+ * each clip is generated once and contains its cuts (timed in the prompt).
+ */
+export function groupShots(durations: number[], max = 8): number[][] {
+  const out: number[][] = [];
+  let cur: number[] = [];
+  let sum = 0;
+  for (const d of durations) {
+    if (cur.length && sum + d > max) { out.push(cur); cur = []; sum = 0; }
+    cur.push(d);
+    sum += d;
+  }
+  if (cur.length) out.push(cur);
+  return out;
 }
 
 /** Generated length of scene i when copying the reference shot by shot: long enough for that shot (+0.3 s margin). */

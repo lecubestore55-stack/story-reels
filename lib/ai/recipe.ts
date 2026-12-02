@@ -44,7 +44,7 @@ const recipeTool = () => ({
       },
       end_text: {
         type: "string",
-        description: "Card over the last 2-3 seconds, max 70 characters, in the requested language, sending viewers to the full recipe, e.g. 'Full recipe in the comments 👇'.",
+        description: "Card over the last 2-3 seconds, max 70 characters, in the requested language, sending viewers to the full recipe in the FIRST comment, e.g. 'Full recipe in the first comment 👇'.",
       },
       setting: {
         type: "string",
@@ -151,8 +151,8 @@ that sends viewers to the full recipe on the blog.
   vessel, layers, colors, toppings). ['dish'] only on shots where the finished dish is visible.
 - Only the cook's hands, never faces; nobody speaks (dialogue/speaker null). Each shot = one simple realistic action.
 - Mention the cooking sound in each motion_prompt (sizzle, knife on board, whisk, crunch, oven door).
-- hook_text and end_text in the requested language; end_text sends people to the full recipe (comments / link).
-- voiceover: null unless the page owner asks for narration.
+- hook_text and end_text in the requested language; end_text sends people to the full recipe in the FIRST COMMENT.
+- voiceover: follow the requirements (written only when narration is on).
 - title, logline, setting, character fields, beat, frame_prompt and motion_prompt in ENGLISH.`;
 
 const SYSTEM = `You plan short vertical RECIPE reels for a Facebook food page that sends viewers to recipes on its website.
@@ -204,11 +204,28 @@ export async function writeRecipe(args: {
         ? `\n- Audience: ${settings.country}. Choose a dish people there love or crave (or a local twist), kitchen and tableware that feel local.`
         : "") +
       `\n- dialogue and speaker are always null.` +
+      (settings.segments?.length === settings.sceneCount
+        ? `\nCLIPS OF SEVERAL SHOTS (the video tool makes one clip per scene, up to ${Math.max(8, settings.clipSeconds)} s): scene i covers these consecutive reference shots — ` +
+          settings.segments.map((g, i) => {
+            const first = settings.segments!.slice(0, i).reduce((n, x) => n + x.length, 0);
+            return `scene ${i + 1} = shots ${first + 1}–${first + g.length} (${g.map((d) => d.toFixed(1)).join(" s, ")} s)`;
+          }).join("; ") +
+          `. In each scene's motion_prompt write every shot with its time inside the clip and a HARD CUT between them, e.g. ` +
+          `"[0.0–1.7 s] close-up: ... CUT. [1.7–2.8 s] wide: ... CUT. [2.8–4.1 s] ...", copying the reference shots in order. ` +
+          `frame_prompt = the first frame of the scene's first shot. Dialogue = the words spoken in those shots.`
+        : "") +
       (remake && analysis.shots && analysis.shots.count === settings.sceneCount
         ? `\n- Follow the reference shots one by one: scene i = reference shot i (lengths ${analysis.shots.durations.join(", ")}s).`
         : "") +
       `\n- The final reel is about ${Math.round(total)} seconds: a voiceover (if any) must be at most ${Math.round(total * 2.3)} words.` +
-      (remake ? "" : `\n- voiceover: null unless the page owner asks for narration.`),
+      (settings.narration
+        ? `\n- VOICE-OVER ON: write "voiceover" in ${settings.language}: a warm, natural home-cook narration over the whole reel ` +
+          `(first sentence = a hook that makes people want it, then the key steps in order with the main ingredients, last sentence ` +
+          `is the call to action: the full recipe is in the FIRST COMMENT, e.g. "Full recipe in the first comment!"). ` +
+          `Spoken style, short sentences, at most ${Math.round(total * 2.3)} words; the call to action must fit before the end.`
+        : remake
+          ? ""
+          : `\n- voiceover: null.`),
     settings.instructions.trim()
       ? `${own ? "THE RECIPE (from the page owner's blog)" : "Page owner's direction (the recipe to show, from their blog — follow it exactly)"}:\n${settings.instructions.trim()}`
       : "",

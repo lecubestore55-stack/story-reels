@@ -708,10 +708,33 @@ async function voiceoverFile(projectId: string, p: ProjectRow, story: Story): Pr
 
 /** Shot lengths measured on the reference video (used when the reel copies its rhythm shot by shot). */
 async function referenceShots(p: ProjectRow): Promise<number[] | null> {
+  // Flow segments: each scene is one ≤8 s clip made of several reference shots.
+  const seg = p.settings.segments;
+  if (seg?.length === p.settings.sceneCount) return seg.map((g) => g.reduce((a, b) => a + b, 0));
   if (!p.settings.matchShots) return null;
   const r = await one(`SELECT analysis FROM story_references WHERE id=$1`, [p.reference_id]);
   const d = r?.analysis?.shots?.durations;
   return Array.isArray(d) && d.length === p.settings.sceneCount ? d.map(Number) : null;
+}
+
+/** Background music made for this reel (ElevenLabs Music, instrumental), about the reel's length. */
+async function generateMusic(projectId: string, p: ProjectRow, story: Story): Promise<string | null> {
+  const shots = await referenceShots(p);
+  const total = shots ? shots.reduce((a, b) => a + b, 0) : story.scenes.length * (p.settings.shotSeconds || p.settings.clipSeconds);
+  const seconds = Math.min(90, Math.max(10, Math.ceil(total) + 2));
+  const recipe = p.settings.kind === "recipe";
+  const prompt = recipe
+    ? "Cozy, upbeat and warm acoustic cooking background music for a short food video: light acoustic guitar, soft hand claps " +
+      "and gentle percussion, happy and appetizing mood, steady groove, no vocals, loops smoothly."
+    : "Emotional, tense TV-drama underscore for a short family drama video: soft piano, low strings and a subtle pulse that " +
+      "builds suspense, cinematic, no vocals.";
+  const out = await run("fal-ai/elevenlabs/music", { prompt, music_length_ms: seconds * 1000, force_instrumental: true });
+  await addCost(projectId, (seconds / 60) * 0.8);
+  const url = out?.audio?.url || out?.audio_file?.url || out?.url;
+  if (!url) return null;
+  const rel = `projects/${projectId}/music_auto_${stamp()}.mp3`;
+  await downloadTo(url, rel);
+  return rel;
 }
 
 export async function renderStep(projectId: string) {
@@ -723,9 +746,20 @@ export async function renderStep(projectId: string) {
 
   await setProject(projectId, { status: "rendering", error: null });
   const vo = await voiceoverFile(projectId, p, story);
+  if (p.settings.autoMusic && !p.music_path) {
+    const music = await generateMusic(projectId, p, story).catch((e) => {
+      console.warn("music generation failed:", falError(e).slice(0, 200));
+      return null;
+    });
+    if (music) {
+      await setProject(projectId, { music_path: music });
+      p.music_path = music;
+    }
+  }
   const rel = `projects/${projectId}/final_${stamp()}.mp4`;
   await renderReel({
     voiceover: vo ? abs(vo) : null,
+    voiceoverText: vo && p.settings.subtitles ? story.voiceover ?? null : null,
     clips: story.scenes.map((s) => abs(clips.get(String(s.index))!.path!)),
     output: abs(rel),
     hookText: p.settings.hookText ? story.hook_text : null,

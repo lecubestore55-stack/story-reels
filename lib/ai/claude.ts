@@ -230,6 +230,16 @@ export async function writeStory(args: {
       : `Reference breakdown (competitor video, for inspiration only):\n${JSON.stringify(analysis, null, 2)}`,
     analysis.shots
       ? `Reference rhythm (measured): ${analysis.shots.duration}s long, ${analysis.shots.count} shots, shot lengths in seconds: ${analysis.shots.durations.join(", ")}. Match this pacing with your scenes.` +
+(settings.segments?.length === settings.sceneCount
+        ? `\nCLIPS OF SEVERAL SHOTS (the video tool makes one clip per scene, up to ${Math.max(8, settings.clipSeconds)} s): scene i covers these consecutive reference shots — ` +
+          settings.segments.map((g, i) => {
+            const first = settings.segments!.slice(0, i).reduce((n, x) => n + x.length, 0);
+            return `scene ${i + 1} = shots ${first + 1}–${first + g.length} (${g.map((d) => d.toFixed(1)).join(" s, ")} s)`;
+          }).join("; ") +
+          `. In each scene's motion_prompt write every shot with its time inside the clip and a HARD CUT between them, e.g. ` +
+          `"[0.0–1.7 s] close-up: ... CUT. [1.7–2.8 s] wide: ... CUT. [2.8–4.1 s] ...", copying the reference shots in order. ` +
+          `frame_prompt = the first frame of the scene's first shot. Dialogue = the words spoken in those shots.`
+        : "") +
         (settings.matchShots && analysis.shots.count === settings.sceneCount
           ? (remake
               ? `\nEXACT REMAKE, SHOT BY SHOT: the reference "beats" list its ${analysis.shots.count} shots in order. Scene i copies beat i ` +

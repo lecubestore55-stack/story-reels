@@ -90,7 +90,8 @@ export function flowClipPrompt(scene: StoryScene, story: Story, opts: { seconds:
       : ` A voice says in ${opts.language}: "${scene.dialogue}".`
     : " Nobody speaks; only natural sound effects.";
   return (
-    `Start exactly from the attached image (same people, place, framing and light). Vertical 9:16, about ${opts.seconds} seconds.\n` +
+    `Start exactly from the attached image (same people, place, framing and light). Vertical 9:16, ${opts.seconds} seconds. ` +
+    `If the description has timed shots ([0.0–1.7 s] … CUT …), make those hard cuts at those times, keeping the same people and place.\n` +
     `${scene.motion_prompt}${line}\n` +
     `The action starts immediately and happens at real speed. Realistic natural motion, faces and clothes stay the same. ` +
     `Anything poured or added comes only from the container a hand is holding in the image — nothing falls from outside the frame; ` +

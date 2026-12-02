@@ -599,6 +599,10 @@ function CopyButton({ text, label = "📋 Copy prompt for ChatGPT" }: { text: st
 function FlowGuide({ story, settings, recipe }: { story: Story; settings: ProjectSettings; recipe: boolean }) {
   const [open, setOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("flow"));
   const refs = story.characters;
+  const segSeconds = (i: number) => {
+    const g = settings.segments?.length === story.scenes.length ? settings.segments[i] : null;
+    return g ? Math.min(Math.max(8, settings.clipSeconds), Math.ceil(g.reduce((a, b) => a + b, 0))) : settings.clipSeconds;
+  };
   const box = { background: "var(--panel-2)", border: "1px solid var(--line)", borderRadius: 12, padding: "12px 14px" } as const;
   return (
     <div className="panel">
@@ -620,6 +624,7 @@ function FlowGuide({ story, settings, recipe }: { story: Story; settings: Projec
           <div style={box}>
             <b>الخطوة 1 — {recipe ? "صورة الطبق" : "صور الشخصيات"}</b>
             <div>اضغط الزر ← الصق في Flow ← <b>Create image</b> ← حمّل الصورة ← ارفعها هنا في القسم 2 بـ «Upload my image».</div>
+            {recipe && <div className="muted small">وصفة من مدونتك؟ اضغط «Generate dish photo» في القسم 2 فتُستعمل صورة المدونة مجاناً.</div>}
             <div className="row" style={{ gap: 8, marginTop: 8, justifyContent: "flex-start" }}>
               {refs.map((c) => (
                 <span key={c.key} className="row" style={{ gap: 6 }}>
@@ -646,7 +651,8 @@ function FlowGuide({ story, settings, recipe }: { story: Story; settings: Projec
                 <div key={sc.index} className="row" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
                   <b style={{ minWidth: 70 }}>مشهد {sc.index + 1}</b>
                   <CopyButton text={flowFramePrompt(sc, story, recipe)} label="📋 صورة" />
-                  <CopyButton text={flowClipPrompt(sc, story, { seconds: settings.clipSeconds, language: settings.language })} label="📋 فيديو" />
+                  <CopyButton text={flowClipPrompt(sc, story, { seconds: segSeconds(sc.index), language: settings.language })} label="📋 فيديو" />
+                  <span className="badge">{segSeconds(sc.index)} s</span>
                   <span className="muted small" dir="ltr" style={{ flex: 1, minWidth: 180, textAlign: "left" }}>{sc.beat}</span>
                 </div>
               ))}

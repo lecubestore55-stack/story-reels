@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Badge, api, usePolling } from "../../ui";
-import { IMAGE_TIERS, MARKETS, VIDEO_MODELS } from "@/lib/config";
+import { ALL_VOICES, IMAGE_TIERS, MARKETS, VIDEO_MODELS } from "@/lib/config";
 
 interface Source {
   id: string;
@@ -20,6 +20,11 @@ export default function MyRecipesPage() {
   const [videoModel, setVideoModel] = useState("happy-horse");
   const [imageTier, setImageTier] = useState("seedream-pro");
   const [scenes, setScenes] = useState(6);
+  const [narration, setNarration] = useState(true);
+  const [music, setMusic] = useState(true);
+  const [auto, setAuto] = useState(true);
+  const [maker, setMaker] = useState<"platform" | "flow">("platform");
+  const [narrator, setNarrator] = useState("Jessica");
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -40,14 +45,18 @@ export default function MyRecipesPage() {
         audio: true,
         hookText: true,
         endCard: true,
-        subtitles: false,
+        subtitles: true,
+        narration,
+        narrator,
+        autoMusic: music,
+        autoRun: maker === "flow" ? false : auto,
       }),
     );
     setBusy(true);
     setMsg("Reading the recipe…");
     try {
       const r = await api<{ ids: string[] }>("/api/sources", { method: "POST", body: fd });
-      window.location.href = `/projects/${r.ids[0]}`;
+      window.location.href = `/projects/${r.ids[0]}${maker === "flow" ? "?flow=1" : ""}`;
     } catch (err: any) {
       setMsg(err.message);
       setBusy(false);
@@ -55,7 +64,8 @@ export default function MyRecipesPage() {
   }
 
   const model = VIDEO_MODELS[videoModel as keyof typeof VIDEO_MODELS];
-  const estimate = scenes * model.minSeconds * model.pricePerSecond(true) + (scenes + 1) * (IMAGE_TIERS[imageTier as keyof typeof IMAGE_TIERS]?.priceUsd ?? 0.08);
+  const estimate = (maker === "flow" ? 0.05 : scenes * model.minSeconds * model.pricePerSecond(true) + (scenes + 1) * (IMAGE_TIERS[imageTier as keyof typeof IMAGE_TIERS]?.priceUsd ?? 0.08))
+    + (music ? 0.25 : 0) + (narration ? 0.02 : 0);
 
   return (
     <main>
@@ -108,6 +118,34 @@ export default function MyRecipesPage() {
               {Object.values(IMAGE_TIERS).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
           </div>
+        </div>
+        <div className="field">
+          <label>Who makes the images and videos?</label>
+          <select value={maker} onChange={(e) => setMaker(e.target.value as any)}>
+            <option value="platform">The platform (pay per use with fal / BeatAPI)</option>
+            <option value="flow">Me, in Google Flow with my Google AI plan (the platform gives me every prompt)</option>
+          </select>
+          {maker === "flow" && (
+            <p className="muted small" style={{ marginTop: 6 }}>
+              The platform writes the scenes, then shows the Google Flow steps with every prompt. You upload the images and videos you
+              make in Flow; voice-over, captions, music and editing are still added here automatically at the end.
+            </p>
+          )}
+        </div>
+        <div className="field">
+          <label className="check"><input type="checkbox" checked={narration} onChange={(e) => setNarration(e.target.checked)} /> Voice-over: a narrator tells the recipe in the market language (with captions)</label>
+          {narration && (
+            <div className="row" style={{ marginLeft: 28, gap: 8 }}>
+              <span className="muted small">Narrator voice</span>
+              <select style={{ width: "auto" }} value={narrator} onChange={(e) => setNarrator(e.target.value)}>
+                {ALL_VOICES.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </div>
+          )}
+          <label className="check"><input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} /> Background music made for the reel (~$0.25)</label>
+          {maker === "platform" && (
+            <label className="check"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Make everything automatically (images → videos → final MP4, no stops)</label>
+          )}
         </div>
         <div className="row">
           <button className="primary" disabled={busy}>{busy ? "Working…" : `Make the reel (~$${estimate.toFixed(2)})`}</button>
