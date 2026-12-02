@@ -136,6 +136,10 @@ unbaked tray going into the oven); the finished dish appears ONLY in the shots w
 REAL HANDS, REAL PHYSICS: anything added comes from something a hand is holding IN the start frame (a small bowl tilted
   over the pan, a spoon, a measuring cup, a jug) — never from out of frame. Say what each hand does: one pours/stirs/cuts,
   the other steadies the bowl or rests on the counter. Normal home amounts (a handful, not a waterfall).
+TEMPERATURE & CONTAINERS: steam ONLY on food that is really hot (just out of the oven/pan). Cold or chilled dishes
+  (trifle, icebox cake, cheesecake, pudding, salad, no-bake desserts) NEVER steam — show cold signs instead (condensation,
+  firm set layers). A glass dish stays whole: the spoon goes in from the TOP, never through the glass side; a cut-away
+  side view only for food that stands on its own (cake slice, lasagna square on a plate).
 Rules: only hands, never faces. Nobody speaks on camera (dialogue and speaker null).
 title, logline, setting, character fields, beat, frame_prompt and motion_prompt in ENGLISH; hook_text, end_text and voiceover
 in the requested language. The dish is the only "character" and its look stays identical in every shot where it is finished.`;
@@ -163,7 +167,11 @@ Rules:
 - Cooking STEPS show the food in its real state at that moment (raw, browning, unfilled, unbaked); the finished dish
   appears ONLY in the money shots (usually the first and last). Steps follow the real order of the recipe.
 - The hook (scene 0) shows the finished dish with an irresistible moment: a spoon/spatula lifting a portion with a long
-  cheese pull, sauce dripping, steam, a knife cutting through layers — the frame_prompt describes the utensil touching the food.
+  cheese pull, sauce dripping, steam (hot dishes only), a knife cutting through layers — the frame_prompt describes the utensil touching the food.
+- TEMPERATURE & CONTAINERS: steam ONLY on food that is really hot (just out of the oven/pan). Cold or chilled dishes
+  (trifle, icebox cake, cheesecake, pudding, salad, no-bake desserts) NEVER steam — show cold signs instead (condensation,
+  firm set layers). A glass dish stays whole: the spoon goes in from the TOP, never through the glass side; a cut-away
+  side view only for food that stands on its own (cake slice, lasagna square on a plate).
 - Every frame is CLOSE: the food fills about 85% of the vertical frame, camera at about 45 degrees, almost no background.
 - REAL HANDS, REAL PHYSICS: anything added comes from something a hand is holding IN the start frame (a small bowl tilted
   over the pan, a spoon, a measuring cup, a jug) — never from out of frame. Say what each hand does: one pours/stirs/cuts,

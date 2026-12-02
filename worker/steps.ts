@@ -239,7 +239,7 @@ function framePrompt(p: ProjectRow, scene: StoryScene, refs: StoryCharacter[]) {
         `the moment just before the action.\nKitchen: ${story.setting}\nShot: ${scene.frame_prompt}\n` +
         `This is a preparation step: show ONLY the ingredients and cookware in their state at this step (raw, cooking or ` +
         `unbaked as described). The finished, plated dish is NOT in this image — no plate of finished food anywhere. ` +
-        `CLOSE framing: the food fills 85% of the vertical frame, camera at 45 degrees, almost no background. Real textures, ` +
+        `CLOSE framing: the food fills 85% of the vertical frame, camera at 45 degrees, almost no background. Steam only if the food is really hot; a cold or chilled dish never steams. A glass dish stays whole and any spoon enters from the top, never through the glass side. Real textures, ` +
         `soft natural light, shallow depth of field. Only hands may appear, no faces. ` +
         `No text, no captions, no logo, no brand packaging, no watermark.`
       );
@@ -249,7 +249,7 @@ function framePrompt(p: ProjectRow, scene: StoryScene, refs: StoryCharacter[]) {
       `the moment just before the action (the utensil is resting or just touching the food, nothing is lifted yet).\n` +
       `Kitchen: ${story.setting}\nShot: ${scene.frame_prompt}\n` +
       (dish ? `The dish must look exactly like the reference image: ${dish.visual}\n` : "") +
-      `CLOSE framing: the food fills 85% of the vertical frame, camera at 45 degrees, almost no background. ` +
+      `CLOSE framing: the food fills 85% of the vertical frame, camera at 45 degrees, almost no background. Steam only if the food is really hot; a cold or chilled dish never steams. A glass dish stays whole and any spoon enters from the top, never through the glass side. ` +
       `Every item keeps its real recognizable shape. Appetizing real textures, slightly messy homemade look, soft natural light, ` +
       `shallow depth of field. Only hands may appear, no faces. No text, no captions, no logo, no brand packaging, no watermark.`
     );

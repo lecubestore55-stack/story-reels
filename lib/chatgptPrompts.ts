@@ -21,7 +21,7 @@ export function chatgptCharacterPrompt(c: StoryCharacter, story: Story): string 
       `Dish: ${c.name}. ${c.visual}\n` +
       `Every item keeps its real, instantly recognizable shape.\n` +
       `${CLOSE}\n` +
-      `One portion already scooped out so the inside and the sauce are visible, a little steam rising.\n` +
+      `One portion already scooped out so the inside and the sauce are visible, a little steam rising only if the dish is served hot (a cold or chilled dish never steams; a glass dish stays whole, spoon from the top).\n` +
       `Kitchen: ${story.setting}\n` +
       `${FOOD_LOOK} No people. ${NO_TEXT}`
     );
