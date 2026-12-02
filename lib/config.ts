@@ -140,7 +140,7 @@ export const IMAGE_TIERS: Record<ImageTierId, ImageTier> = {
 };
 
 // ---------------------------------------------------------------- video
-export type VideoModelId = "veo3.1-lite" | "kling-2.5-turbo" | "kling-v3-turbo" | "kling-v3-pro" | "veo3.1" | "seedance-2-fast" | "happy-horse" | "magi-2";
+export type VideoModelId = "veo3.1-lite" | "kling-2.5-turbo" | "kling-v3-turbo" | "kling-v3-pro" | "veo3.1" | "seedance-2-fast" | "happy-horse" | "magi-2" | "omni-flash-360" | "omni-flash-720" | "omni-flash-1080" | "omni-flash-4k" | "fal-omni-360" | "fal-omni-720" | "fal-omni-1080" | "fal-omni-4k";
 
 export interface VideoModel {
   id: VideoModelId;
@@ -159,8 +159,54 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, M
 const veoSeconds = (s: number) => (s <= 5 ? 4 : s <= 7 ? 6 : 8);
 const NEG = "blur, distort, low quality, text, subtitles, watermark, extra fingers";
 
+// Gemini Omni 1.2 Flash through the Gemini API (GEMINI_API_KEY, billing on). Not the Flow subscription.
+const omni = (id: VideoModelId, resolution: string, price: number, label: string): VideoModel => ({
+  id,
+  label,
+  endpoint: "omni:gemini-omni-1.2-flash",
+  minSeconds: 3,
+  maxSeconds: 15,
+  supportsAudio: true,
+  snapSeconds: (s) => clamp(s, 3, 15),
+  buildInput: ({ prompt, imageUrl, seconds }) => ({
+    model: "gemini-omni-1.2-flash",
+    prompt: `The attached image is the exact first frame of the video: start on it with the same people, place, framing and light. ${prompt}`.slice(0, 6000),
+    images: [imageUrl],
+    duration: clamp(seconds, 3, 15),
+    resolution,
+  }),
+  pricePerSecond: () => price,
+});
+
+// Same Gemini Omni 1.2 Flash, but through fal.ai (paid from the FAL_KEY balance, no Google billing needed).
+const falOmni = (id: VideoModelId, resolution: string, price: number, label: string): VideoModel => ({
+  id,
+  label,
+  endpoint: "google/gemini-omni-flash/v1.2/image-to-video",
+  minSeconds: 3,
+  maxSeconds: 15,
+  supportsAudio: true,
+  snapSeconds: (s) => clamp(s, 3, 15),
+  buildInput: ({ prompt, imageUrl, seconds }) => ({
+    prompt: prompt.slice(0, 6000),
+    image_url: imageUrl,
+    duration: clamp(seconds, 3, 15),
+    aspect_ratio: "9:16",
+    resolution,
+  }),
+  pricePerSecond: () => price,
+});
+
 // Prices are fal.ai list prices per second of output (720p) at the time of writing.
 export const VIDEO_MODELS: Record<VideoModelId, VideoModel> = {
+  "fal-omni-720": falOmni("fal-omni-720", "720p", 0.0819, "Gemini Omni 1.2 Flash 720p (fal) — up to 15 s, sound ($0.082/s)"),
+  "fal-omni-1080": falOmni("fal-omni-1080", "1080p", 0.1229, "Gemini Omni 1.2 Flash 1080p (fal) — sharper ($0.123/s)"),
+  "fal-omni-4k": falOmni("fal-omni-4k", "4k", 0.2457, "Gemini Omni 1.2 Flash 4K (fal) — best detail ($0.246/s)"),
+  "fal-omni-360": falOmni("fal-omni-360", "360p", 0.0273, "Gemini Omni 1.2 Flash 360p (fal) — cheap test ($0.027/s)"),
+  "omni-flash-720": omni("omni-flash-720", "720p", 0.07, "Gemini Omni 1.2 Flash 720p (Google API) — up to 15 s, sound ($0.07/s)"),
+  "omni-flash-1080": omni("omni-flash-1080", "1080p", 0.104, "Gemini Omni 1.2 Flash 1080p (Google API) — sharper ($0.104/s)"),
+  "omni-flash-4k": omni("omni-flash-4k", "4k", 0.209, "Gemini Omni 1.2 Flash 4K (Google API) — best detail ($0.209/s)"),
+  "omni-flash-360": omni("omni-flash-360", "360p", 0.023, "Gemini Omni 1.2 Flash 360p (Google API) — cheap test ($0.023/s)"),
   "magi-2": {
     id: "magi-2",
     label: "MAGI-2 (BeatAPI) — #1 image-to-video, 1080p + sound ($0.088/s)",

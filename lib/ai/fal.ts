@@ -5,6 +5,7 @@ import { config } from "../config";
 import { abs } from "../storage";
 import { isMock } from "../mock";
 import { beatSubmit, beatWait } from "./beatapi";
+import { omniSubmit, omniWait } from "./omni";
 
 const mockRequests = new Map<string, any>();
 
@@ -29,7 +30,7 @@ export async function uploadLocal(rel: string): Promise<string> {
 export async function submit(endpoint: string, input: Record<string, unknown>): Promise<string> {
   if (isMock()) {
     const id = `mock_${Math.random().toString(36).slice(2)}`;
-    const isVideo = /video|veo|kling|lipsync|magi|beatapi/.test(endpoint);
+    const isVideo = /video|veo|kling|lipsync|magi|beatapi|omni/.test(endpoint);
     if (/demucs/.test(endpoint)) {
       mockRequests.set(id, { vocals: { url: "mock://audio/6" }, drums: { url: "mock://audio/6" }, other: { url: "mock://audio/6" } });
       return id;
@@ -46,6 +47,7 @@ export async function submit(endpoint: string, input: Record<string, unknown>): 
     return id;
   }
   if (endpoint.startsWith("beatapi:")) return beatSubmit(input);
+  if (endpoint.startsWith("omni:")) return omniSubmit(input);
   const res = await fal().queue.submit(endpoint, { input });
   return res.request_id;
 }
@@ -59,6 +61,12 @@ export async function waitFor<T = any>(endpoint: string, requestId: string, time
     return out as T;
   }
   if (endpoint.startsWith("beatapi:")) return beatWait(requestId, timeoutMs) as Promise<T>;
+  if (endpoint.startsWith("omni:")) {
+    // Omni returns the mp4 bytes; put them on fal storage so the rest of the pipeline gets a normal URL.
+    const buf = await omniWait(requestId);
+    const url = await fal().storage.upload(new Blob([new Uint8Array(buf)], { type: "video/mp4" }));
+    return { video: { url } } as T;
+  }
   const start = Date.now();
   let delay = 3000;
   while (Date.now() - start < timeoutMs) {

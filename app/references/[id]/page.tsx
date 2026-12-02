@@ -26,7 +26,7 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
     (d) => RUNNING.has(d.status) || d.projects.some((p) => RUNNING.has(p.status)),
   );
   const [settings, setSettings] = useState<ProjectSettings>(DEFAULT_SETTINGS);
-  const [flowMax, setFlowMax] = useState(15); // Gemini Omni 1.2 Flash: up to 15 s per video; Veo 3.1: 8 s
+  const [flowMax, setFlowMax] = useState(8); // Google Flow (Omni 1.2 Flash / Veo 3.1): 4, 6 or 8 s per video
   // Recipe reels: voice-over ("recipe in the first comment") and music on by default.
   const kindLoaded = data?.kind;
   useEffect(() => {
@@ -297,9 +297,9 @@ export default function ReferencePage({ params }: { params: Promise<{ id: string
                 🎬 Plan it for Google Flow
               </button>
               <select style={{ width: "auto" }} value={flowMax} onChange={(e) => setFlowMax(Number(e.target.value))} title="Longest video your Flow model makes">
-                <option value={15}>Flow: Omni 1.2 (up to 15 s)</option>
                 <option value={10}>Flow: up to 10 s</option>
-                <option value={8}>Flow: Veo 3.1 / older Omni (8 s)</option>
+                <option value={8}>Flow: Omni 1.2 Flash / Veo (8 s)</option>
+                <option value={15}>Flow: up to 15 s</option>
               </select>
               {shots?.durations?.length ? (
                 <span className="muted small">
