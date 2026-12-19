@@ -1,16 +1,44 @@
-// Muse remake pipeline: analyze (Claude plans the remake) -> reference image -> video -> review.
+// Muse remake pipeline: plan (Claude) -> reference image -> video -> review + caption.
 import path from "node:path";
 import { getIntegrations } from "../lib/settings";
 import { abs, downloadTo } from "../lib/storage";
 import { publicFileUrl } from "../lib/publicFiles";
 import { submitGen, waitGen, type ProviderTask } from "../lib/ai/gen";
 import { brainJson } from "../lib/remake/brain";
-import { duration, frames, silences, trimStart } from "../lib/remake/media";
-import { MARKETS, REMAKE_REVIEW_SYSTEM, REMAKE_SYSTEM, RemakePlanSchema, RemakeReviewSchema } from "../lib/remake/skill";
-import { getRemake, setRemake } from "../lib/remake/store";
+import { duration, frameGrids, silences, trimStart } from "../lib/remake/media";
+import {
+  MARKETS, REMAKE_CAPTION_SYSTEM, REMAKE_REVIEW_SYSTEM, REMAKE_SYSTEM,
+  RemakeCaptionSchema, RemakePlanSchema, RemakeReviewSchema,
+} from "../lib/remake/skill";
+import { getRemake, setRemake, type RemakeRow } from "../lib/remake/store";
 import { enqueueRemake } from "../lib/jobs";
+import { logUsage } from "../lib/remake/usage";
+import { fetchRecipe } from "../lib/recipeSource";
 
 const tmp = (id: string, name: string) => path.join(abs(`remakes/${id}`), `tmp_${name}_${Date.now()}`);
+
+/** The original recipe as text for the brain: pasted description + what the recipe website says. */
+async function recipeContext(r: RemakeRow): Promise<string> {
+  let source = r.recipe_source;
+  if (r.recipe_url && (!source || source.url !== r.recipe_url)) {
+    try {
+      const rec = await fetchRecipe(r.recipe_url);
+      source = { url: r.recipe_url, text: rec.text.slice(0, 12000) };
+    } catch (e: any) {
+      source = { url: r.recipe_url, error: e?.message || String(e) };
+    }
+    await setRemake(r.id, { recipe_source: source });
+  }
+  const parts = [
+    r.recipe_text ? `ORIGINAL RECIPE DESCRIPTION (pasted by the user):\n${r.recipe_text.slice(0, 8000)}` : "",
+    source?.text ? `ORIGINAL RECIPE FROM THE WEBSITE (${source.url}):\n${source.text}` : "",
+    source?.error ? `(The recipe website could not be read: ${source.error})` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join("\n\n") : "No original recipe was given: use realistic suggested quantities and say they are suggestions.";
+}
+
+/** A random-looking file name as title gets replaced by the dish name. */
+const looksLikeFileName = (t: string) => t.length > 40 && !/\s/.test(t);
 
 export async function remakeAnalyze(id: string) {
   const r = await getRemake(id);
@@ -21,7 +49,7 @@ export async function remakeAnalyze(id: string) {
   const m = MARKETS[r.market] || MARKETS.pl;
   const target = Math.min(30, Math.max(3, r.target_seconds || Math.round(dur)));
   const words = Math.round(target * m.wordsPerSecond);
-  const shots = await frames(src, dur > 20 ? 24 : 16, tmp(id, "src"));
+  const grids = await frameGrids(src, dur > 20 ? 24 : 16, tmp(id, "src"));
   const intro = [
     `Original video duration: ${dur.toFixed(1)} s. Audio: ${await silences(src)}.`,
     `Target market: ${m.label}. Target language for voice, Facebook text and website recipe: ${m.language}.`,
@@ -29,11 +57,13 @@ export async function remakeAnalyze(id: string) {
     `voice_mode: ${r.voice_mode}. Voice script word budget: about ${words} words in total (${m.language}).`,
     `Secret CTA to end the voice with (or close to it): "${m.cta}"`,
     r.notes ? `Notes from the user: ${r.notes}` : "",
-    "Frames of the ORIGINAL video follow, in time order.",
-  ].filter(Boolean).join("\n");
-  const plan = await brainJson(s, { system: REMAKE_SYSTEM, intro, groups: [{ label: "ORIGINAL video frames:", frames: shots }], parse: (d) => RemakePlanSchema.parse(d) });
+    await recipeContext(r),
+    "Frames of the ORIGINAL video follow, as grids.",
+  ].filter(Boolean).join("\n\n");
+  const { data: plan, usage } = await brainJson(s, { system: REMAKE_SYSTEM, intro, groups: [{ label: "ORIGINAL video", grids }], parse: (d) => RemakePlanSchema.parse(d) });
   plan.target_seconds = target;
-  await setRemake(id, { plan, status: "plan_ready" });
+  await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
+  await setRemake(id, { plan, status: "plan_ready", ...(looksLikeFileName(r.title) ? { title: plan.dish.slice(0, 120) } : {}) });
 }
 
 /** Submit (or resume after a worker restart) one provider task, wait, download. */
@@ -50,14 +80,15 @@ async function generate(id: string, role: "image" | "video", attempt: number, va
   const url = await waitGen(s, task, timeoutMs);
   await downloadTo(url, outRel);
   await setRemake(id, { provider_task: null });
-  return outRel;
+  return { rel: outRel, provider: task.provider, model: s[role].model, prices: s.prices };
 }
 
 export async function remakeImage(id: string) {
   const r = await getRemake(id);
   if (!r.plan) throw new Error("Analyze the video first");
-  const rel = await generate(id, "image", r.image_attempt, { prompt: r.plan.reference_image_prompt }, `remakes/${id}/reference_${r.image_attempt}.png`, 10 * 60_000);
-  await setRemake(id, { reference_path: rel, status: "image_ready" });
+  const g = await generate(id, "image", r.image_attempt, { prompt: r.plan.reference_image_prompt }, `remakes/${id}/reference_${r.image_attempt}.png`, 10 * 60_000);
+  await logUsage({ userId: r.owner_id, remakeId: id, kind: "image", provider: g.provider, model: g.model, costUsd: g.prices.imageUsd });
+  await setRemake(id, { reference_path: g.rel, status: "image_ready" });
 }
 
 export async function remakeVideo(id: string) {
@@ -65,12 +96,16 @@ export async function remakeVideo(id: string) {
   if (!r.plan) throw new Error("Analyze the video first");
   if (!r.reference_path) throw new Error("Make or upload the reference image first");
   const s = await getIntegrations();
-  const rel = await generate(
+  const secs = r.plan.target_seconds;
+  const g = await generate(
     id, "video", r.video_attempt,
-    { prompt: r.plan.video_prompt, image_url: publicFileUrl(s.publicBaseUrl, r.reference_path), duration: r.plan.target_seconds },
+    { prompt: r.plan.video_prompt, image_url: publicFileUrl(s.publicBaseUrl, r.reference_path), duration: secs },
     `remakes/${id}/video_${r.video_attempt}.mp4`, 30 * 60_000,
   );
-  await setRemake(id, { video_path: rel, review: null, status: "video_ready" });
+  await logUsage({ userId: r.owner_id, remakeId: id, kind: "video", provider: g.provider, model: g.model, units: secs, costUsd: secs * g.prices.videoPerSecondUsd });
+  await setRemake(id, { video_path: g.rel, review: null, status: "video_ready" });
+  // Text for Facebook first (cheap, needed to post), then the visual review.
+  await enqueueRemake("remake_caption", id);
   await enqueueRemake("remake_review", id);
 }
 
@@ -81,18 +116,19 @@ export async function remakeReview(id: string) {
   const s = await getIntegrations();
   const file = abs(r.video_path);
   const dur = await duration(file);
-  const main = await frames(file, dur > 20 ? 20 : 14, tmp(id, "rev"));
-  const start = await frames(file, 6, tmp(id, "start"), 0, Math.min(0.5, dur));
+  const main = await frameGrids(file, dur > 20 ? 20 : 12, tmp(id, "rev"));
+  const start = await frameGrids(file, 4, tmp(id, "start"), 12, 0, Math.min(0.5, dur));
   const intro = [
     `Generated video duration: ${dur.toFixed(1)} s (planned ${r.plan.target_seconds} s).`,
     `Plan scene map: ${JSON.stringify(r.plan.scene_map)}`,
     `Video prompt that was used:\n${r.plan.video_prompt}`,
   ].join("\n\n");
-  const review = await brainJson(s, {
+  const { data: review, usage } = await brainJson(s, {
     system: REMAKE_REVIEW_SYSTEM, intro, maxTokens: 8000,
-    groups: [{ label: "GENERATED video frames:", frames: main }, { label: "FIRST HALF SECOND of the generated video:", frames: start }],
+    groups: [{ label: "GENERATED video", grids: main }, { label: "FIRST HALF SECOND of the generated video", grids: start }],
     parse: (d) => RemakeReviewSchema.parse(d),
   });
+  await logUsage({ userId: r.owner_id, remakeId: id, kind: "review", provider: "brain", model: usage.model, costUsd: usage.costUsd });
   let videoPath = r.video_path;
   let trimmedFrom: string | undefined;
   if (review.first_frames_jump && review.trim_start_seconds > 0 && review.trim_start_seconds <= 1.5) {
@@ -102,4 +138,20 @@ export async function remakeReview(id: string) {
     videoPath = out;
   }
   await setRemake(id, { review: { ...review, trimmed_from: trimmedFrom }, video_path: videoPath, status: "reviewed" });
+}
+
+/** Short Facebook description (no emoji) + first comment with the ingredients. */
+export async function remakeCaption(id: string) {
+  const r = await getRemake(id);
+  if (!r.plan) throw new Error("Analyze the video first");
+  const s = await getIntegrations();
+  const m = MARKETS[r.market] || MARKETS.pl;
+  const intro = [
+    `Target market: ${m.label}. Language: ${m.language}.`,
+    `Remake plan: ${JSON.stringify({ dish: r.plan.dish, secret: r.plan.secret, hook: r.plan.hook, scene_map: r.plan.scene_map, voice: r.plan.voice_text, ingredients_from_plan: r.plan.facebook.ingredients })}`,
+    await recipeContext(r),
+  ].join("\n\n");
+  const { data: caption, usage } = await brainJson(s, { system: REMAKE_CAPTION_SYSTEM, intro, groups: [], maxTokens: 3000, parse: (d) => RemakeCaptionSchema.parse(d) });
+  await logUsage({ userId: r.owner_id, remakeId: id, kind: "caption", provider: "brain", model: usage.model, costUsd: usage.costUsd });
+  await setRemake(id, { caption });
 }

@@ -2,13 +2,16 @@ import path from "node:path";
 import { fail, json, route } from "@/lib/http";
 import { saveBuffer } from "@/lib/storage";
 import { getRemake, setRemake } from "@/lib/remake/store";
+import { canSee, currentUser } from "@/lib/currentUser";
 
 export const runtime = "nodejs";
 
 // Use your own reference image (e.g. made in ChatGPT) instead of generating one.
 export const POST = route(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
+  const u = await currentUser(req);
   const r = await getRemake(id);
+  if (!canSee(u, r.owner_id)) return fail("Not found", 404);
   const form = await req.formData();
   const img = form.get("image");
   if (!(img instanceof File) || img.size === 0) return fail("Choose an image");

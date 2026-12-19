@@ -7,6 +7,8 @@ type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
+  brainFallbackModels: string;
+  prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
 function RoleBox({ name, help, value, onChange }: { name: string; help: string; value: Role; onChange: (r: Role) => void }) {
@@ -112,6 +114,28 @@ export default function SettingsPage() {
             <label>Model</label>
             <input type="text" value={s.brainModel} onChange={(e) => setS({ ...s, brainModel: e.target.value })} />
           </div>
+        </div>
+        <div className="field">
+          <label>Fallback models (comma separated, used when the main model keeps failing)</label>
+          <input type="text" value={s.brainFallbackModels} onChange={(e) => setS({ ...s, brainFallbackModels: e.target.value })} />
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Prices (for the usage counter per agent)</h2>
+        <p className="muted small">Estimates only. Put the prices from your kie.ai and yir.ai dashboards.</p>
+        <div className="grid g4">
+          {([
+            ["brainInputPerM", "Brain input $ / 1M tokens"],
+            ["brainOutputPerM", "Brain output $ / 1M tokens"],
+            ["imageUsd", "Image $ each"],
+            ["videoPerSecondUsd", "Video $ / second"],
+          ] as const).map(([k, label]) => (
+            <div className="field" key={k}>
+              <label>{label}</label>
+              <input type="number" step="0.001" value={s.prices[k]} onChange={(e) => setS({ ...s, prices: { ...s.prices, [k]: Number(e.target.value) } })} />
+            </div>
+          ))}
         </div>
       </div>
 

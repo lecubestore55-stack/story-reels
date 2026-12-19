@@ -1,5 +1,5 @@
 import { one, q } from "../db";
-import type { RemakePlan, RemakeReview, Market } from "./skill";
+import type { RemakeCaption, RemakePlan, RemakeReview, Market } from "./skill";
 import type { ProviderTask } from "../ai/gen";
 
 export interface RemakeRow {
@@ -19,6 +19,11 @@ export interface RemakeRow {
   video_attempt: number;
   image_attempt: number;
   provider_task: (ProviderTask & { attempt: number }) | null;
+  owner_id: string;
+  recipe_text: string | null;
+  recipe_url: string | null;
+  recipe_source: { text?: string; error?: string; url?: string } | null;
+  caption: RemakeCaption | null;
   created_at: string;
 }
 

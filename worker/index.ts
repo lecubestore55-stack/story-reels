@@ -6,7 +6,7 @@ import { config } from "../lib/config";
 import { migrate } from "../scripts/migrate";
 import { RetryLater, setProject } from "./shared";
 import { analyzeStep, charactersStep, clipsStep, framesStep, renderStep, voiceStep, writeStep } from "./steps";
-import { remakeAnalyze, remakeImage, remakeReview, remakeVideo } from "./remakeSteps";
+import { remakeAnalyze, remakeCaption, remakeImage, remakeReview, remakeVideo } from "./remakeSteps";
 import { setRemake } from "../lib/remake/store";
 
 let stopping = false;
@@ -34,6 +34,7 @@ async function handle(job: any) {
     case "remake_image": return remakeImage(job.remake_id);
     case "remake_video": return remakeVideo(job.remake_id);
     case "remake_review": return remakeReview(job.remake_id);
+    case "remake_caption": return remakeCaption(job.remake_id);
     default: throw new Error(`Unknown job type ${job.type}`);
   }
 }

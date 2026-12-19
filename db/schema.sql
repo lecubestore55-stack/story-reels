@@ -102,3 +102,37 @@ CREATE TABLE IF NOT EXISTS remakes (
   updated_at      timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS remake_id uuid REFERENCES remakes(id) ON DELETE CASCADE;
+
+-- ---------------------------------------------------------------- agents + usage
+-- Team members who log in with their own username and can only use Muse remakes.
+CREATE TABLE IF NOT EXISTS users (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  username       text NOT NULL UNIQUE,
+  name           text NOT NULL DEFAULT '',
+  password_hash  text NOT NULL,
+  role           text NOT NULL DEFAULT 'agent',   -- agent | admin
+  active         boolean NOT NULL DEFAULT true,
+  last_login_at  timestamptz,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+
+-- Every paid step, for the usage page (cost is an estimate from the prices on the Settings page).
+CREATE TABLE IF NOT EXISTS usage_events (
+  id          bigserial PRIMARY KEY,
+  user_id     text NOT NULL,                 -- users.id, or 'admin'
+  remake_id   uuid REFERENCES remakes(id) ON DELETE SET NULL,
+  kind        text NOT NULL,                 -- plan | image | video | review | caption
+  provider    text,
+  model       text,
+  units       numeric(10,2) NOT NULL DEFAULT 1,   -- video: seconds, brain: 1 call
+  cost_usd    numeric(10,4) NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS usage_user_idx ON usage_events(user_id, created_at);
+
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS owner_id text NOT NULL DEFAULT 'admin';
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS recipe_text text;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS recipe_url text;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS recipe_source jsonb;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS caption jsonb;
+CREATE INDEX IF NOT EXISTS remakes_owner_idx ON remakes(owner_id, created_at);

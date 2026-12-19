@@ -23,6 +23,9 @@ export interface Integrations {
   image: GenRole;
   video: GenRole;
   publicBaseUrl: string;  // e.g. https://reels.example.com, used to give providers a link to the reference image
+  brainFallbackModels: string; // comma separated, tried when the main model keeps failing
+  /** Estimated prices, only used for the usage/cost counters per agent. */
+  prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
 export const DEFAULTS: Integrations = {
@@ -49,6 +52,8 @@ export const DEFAULTS: Integrations = {
     ),
   },
   publicBaseUrl: process.env.PUBLIC_BASE_URL || "",
+  brainFallbackModels: "claude-sonnet-5-5",
+  prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
 
 const KEY = "integrations";
@@ -61,6 +66,7 @@ export async function getIntegrations(): Promise<Integrations> {
     ...v,
     image: { ...DEFAULTS.image, ...(v.image || {}) },
     video: { ...DEFAULTS.video, ...(v.video || {}) },
+    prices: { ...DEFAULTS.prices, ...(v.prices || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
     yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
     publicBaseUrl: (v.publicBaseUrl || DEFAULTS.publicBaseUrl || "").replace(/\/+$/, ""),
@@ -93,6 +99,7 @@ export async function saveIntegrations(input: Partial<Integrations>) {
     ...input,
     image: { ...DEFAULTS.image, ...(old.image || {}), ...(input.image || {}) },
     video: { ...DEFAULTS.video, ...(old.video || {}), ...(input.video || {}) },
+    prices: { ...DEFAULTS.prices, ...(old.prices || {}), ...(input.prices || {}) },
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
     yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
   };

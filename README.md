@@ -105,6 +105,13 @@ A third workflow, next to story and recipe reels: **remake a proven food video a
 2. **🎬 Muse remakes:** upload the video, pick Poland/USA, the length and the voice mode. Claude watches the frames and writes the plan: scene map, secret, reference image prompt, video prompt (with the timed voice), Facebook text, first comment (bold, built in code) and the website recipe.
 3. On the remake page: edit any prompt, **Generate image** (or upload your own from ChatGPT), **Generate video**. Claude then reviews the clip, cuts a background jump at the start, and offers a corrected prompt.
 
+### Agents (team members)
+
+- **👥 Agents** (admin only): create an agent with a username and password, give a new password, disable or enable. The page shows usage per agent (remakes, plans, images, videos, video seconds, captions) and an estimated cost for today / 7 days / 30 days / all time. Set the prices on the Settings page.
+- Agents log in with their username and only see **🎬 Muse remakes**, and only their own remakes. The admin logs in with an empty username and `ADMIN_PASSWORD`, and sees everything.
+- On each remake, paste the **recipe description** (the original caption) and/or the **recipe website link**: Claude uses those exact ingredients and quantities.
+- When the video is ready, the app writes the **reel description** (short, no emoji) and the **first comment with the ingredients** and your article link, ready to copy.
+
 Paid tasks are resumed after a worker restart (same task id / Idempotency-Key), not paid twice. Files are downloaded to your volume right away (providers delete them after 7 to 14 days).
 
 ## Changing models

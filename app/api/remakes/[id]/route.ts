@@ -4,12 +4,21 @@ import { fileUrl } from "@/lib/storage";
 import { rm } from "node:fs/promises";
 import { abs } from "@/lib/storage";
 import { getRemake, setRemake } from "@/lib/remake/store";
-import { description, firstComment } from "@/lib/remake/comment";
+import { captionComment, captionDescription, description, firstComment } from "@/lib/remake/comment";
+import { canSee, currentUser } from "@/lib/currentUser";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
+
+async function load(req: Request, id: string) {
+  if (!isUuid(id)) throw Object.assign(new Error("Not found"), { status: 404 });
+  const u = await currentUser(req);
+  const r = await getRemake(id).catch(() => null);
+  if (!r || !canSee(u, r.owner_id)) throw Object.assign(new Error("Not found"), { status: 404 });
+  return r;
+}
 
 async function view(id: string) {
   const r = await getRemake(id);
@@ -23,19 +32,22 @@ async function view(id: string) {
     jobs,
     facebook_text: r.plan ? description(r.plan.facebook, r.market) : null,
     first_comment: r.plan ? firstComment(r.market, r.plan.facebook.comment_tease, articleUrl) : null,
+    // Written after the video is generated: short description + first comment with ingredients.
+    reel_description: r.caption ? captionDescription(r.caption) : null,
+    reel_comment: r.caption ? captionComment(r.market, r.caption, articleUrl) : null,
   };
 }
 
-export const GET = route(async (_req: Request, { params }: Ctx) => {
+export const GET = route(async (req: Request, { params }: Ctx) => {
   const { id } = await params;
-  if (!isUuid(id)) return fail("Not found", 404);
+  await load(req, id);
   return json(await view(id));
 });
 
 // Edit settings of the remake, or any text of the plan before generating.
 export const PATCH = route(async (req: Request, { params }: Ctx) => {
   const { id } = await params;
-  const r = await getRemake(id);
+  const r = await load(req, id);
   const b = await req.json();
   const fields: Record<string, unknown> = {};
   if (typeof b.title === "string") fields.title = b.title.slice(0, 120);
@@ -43,6 +55,12 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.voice_mode === "in_model" || b.voice_mode === "elevenlabs") fields.voice_mode = b.voice_mode;
   if (b.target_seconds !== undefined) fields.target_seconds = b.target_seconds ? Math.min(30, Math.max(3, Number(b.target_seconds))) : null;
   if (typeof b.notes === "string") fields.notes = b.notes;
+  if (typeof b.recipe_text === "string") fields.recipe_text = b.recipe_text.trim() || null;
+  if (typeof b.recipe_url === "string") {
+    const url = b.recipe_url.trim();
+    if (url && !/^https?:\/\//i.test(url)) return fail("The recipe link must start with http:// or https://");
+    fields.recipe_url = url || null;
+  }
   if (r.plan) {
     const plan: any = { ...r.plan };
     for (const k of ["reference_image_prompt", "video_prompt", "voice_text", "secret", "article_url"]) if (typeof b[k] === "string") plan[k] = b[k];
@@ -55,9 +73,9 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   return json(await view(id));
 });
 
-export const DELETE = route(async (_req: Request, { params }: Ctx) => {
+export const DELETE = route(async (req: Request, { params }: Ctx) => {
   const { id } = await params;
-  if (!isUuid(id)) return fail("Not found", 404);
+  await load(req, id);
   await q(`DELETE FROM remakes WHERE id=$1`, [id]);
   await rm(abs(`remakes/${id}`), { recursive: true, force: true }).catch(() => {});
   return json({ ok: true });

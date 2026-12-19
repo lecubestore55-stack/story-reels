@@ -1,13 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, safeEqual, sessionToken } from "./lib/auth";
+import { SESSION_COOKIE, readSession } from "./lib/auth";
+
+const PUBLIC = (p: string) => p === "/login" || p === "/api/login" || p === "/api/health" || p.startsWith("/api/pub/");
+// What an agent may open: Muse remakes only (plus its files and own account info).
+const AGENT_OK = (p: string) =>
+  p === "/remakes" || p.startsWith("/remakes/") || p.startsWith("/api/remakes") || p.startsWith("/api/files/") ||
+  p === "/api/me" || p === "/api/logout";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname === "/login" || pathname === "/api/login" || pathname === "/api/health" || pathname.startsWith("/api/pub/")) return NextResponse.next();
+  if (PUBLIC(pathname)) return NextResponse.next();
 
-  const cookie = req.cookies.get(SESSION_COOKIE)?.value || "";
-  if (process.env.ADMIN_PASSWORD && safeEqual(cookie, await sessionToken())) return NextResponse.next();
+  const s = await readSession(req.cookies.get(SESSION_COOKIE)?.value || "");
+  if (s && (s.role === "admin" || AGENT_OK(pathname))) return NextResponse.next();
 
+  if (s && s.role === "agent") {
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Not allowed for agents" }, { status: 403 });
+    const url = req.nextUrl.clone();
+    url.pathname = "/remakes";
+    return NextResponse.redirect(url);
+  }
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = "/login";

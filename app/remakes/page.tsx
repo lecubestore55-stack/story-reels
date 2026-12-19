@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Badge, api, usePolling } from "../ui";
 
-interface Row { id: string; title: string; status: string; error: string | null; market: string; dish: string | null; source_url: string; video_url: string | null; reference_url: string | null }
+interface Row { id: string; title: string; status: string; error: string | null; market: string; dish: string | null; owner: string | null; source_url: string; video_url: string | null; reference_url: string | null }
 
 const RUNNING = ["uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
 
@@ -37,7 +37,11 @@ export default function RemakesPage() {
               <div className="field"><label>Voice</label><select name="voice_mode" defaultValue="in_model"><option value="in_model">In the video model</option><option value="elevenlabs">Sounds only + ElevenLabs script</option></select></div>
             </div>
           </div>
-          <div className="field"><label>Notes (optional): caption, recipe name, the original narration</label><textarea name="notes" rows={7} /></div>
+          <div>
+            <div className="field"><label>Recipe description (paste the original caption: ingredients, quantities, steps)</label><textarea name="recipe_text" rows={6} placeholder={"Caramel Cheesecake\nFor the crust:\n- 2½ cups graham cracker crumbs\n- ½ cup butter, melted\n…"} /></div>
+            <div className="field"><label>Recipe website link (optional, read automatically)</label><input type="url" name="recipe_url" placeholder="https://…/caramel-cheesecake/" /></div>
+            <div className="field"><label>Notes (optional): the original narration, what to change</label><textarea name="notes" rows={2} /></div>
+          </div>
         </div>
         {msg && <div className="alert bad">{msg}</div>}
         <button className="primary" disabled={busy}>{busy ? "Uploading…" : "Upload and plan"}</button>
@@ -52,7 +56,7 @@ export default function RemakesPage() {
               : r.reference_url ? <img className="media vert" src={r.reference_url} alt="" />
               : <video className="media vert" src={r.source_url} preload="metadata" muted />}
             <a className="title" href={`/remakes/${r.id}`}>{r.title}</a>
-            <div className="row between"><Badge status={r.status} /><span className="muted small">{r.market.toUpperCase()}</span></div>
+            <div className="row between"><Badge status={r.status} /><span className="muted small">{r.market.toUpperCase()}{r.owner ? ` · ${r.owner}` : ""}</span></div>
             {r.dish && <p className="muted small">{r.dish}</p>}
             {r.error && <p className="small" style={{ color: "var(--bad)" }}>{r.error}</p>}
           </div>

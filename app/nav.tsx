@@ -8,14 +8,23 @@ const TABS = [
   { href: "/recipes", label: "🍰 Recipe reels", match: (p: string) => p === "/recipes" },
   { href: "/recipes/mine", label: "🔗 From my recipe", match: (p: string) => p.startsWith("/recipes/mine") },
   { href: "/remakes", label: "🎬 Muse remakes", match: (p: string) => p.startsWith("/remakes") },
+  { href: "/agents", label: "👥 Agents", match: (p: string) => p.startsWith("/agents") },
   { href: "/settings", label: "⚙️ Settings", match: (p: string) => p.startsWith("/settings") },
 ];
+const AGENT_TABS = new Set(["/remakes"]);
 
 export function Tabs() {
   const path = usePathname() || "/";
+  const [role, setRole] = useState<string | null>(null);
+  useEffect(() => {
+    if (path === "/login") return;
+    fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => setRole(d?.role || null)).catch(() => {});
+  }, [path]);
+  if (path === "/login") return <nav className="tabs" />;
+  const tabs = role === "admin" ? TABS : role === "agent" ? TABS.filter((t) => AGENT_TABS.has(t.href)) : [];
   return (
     <nav className="tabs">
-      {TABS.map((t) => (
+      {tabs.map((t) => (
         <a key={t.href} href={t.href} className={t.match(path) ? "active" : ""}>{t.label}</a>
       ))}
     </nav>

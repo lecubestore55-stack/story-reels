@@ -26,6 +26,23 @@ function Block({ title, text, edit, onSave }: { title: string; text: string; edi
   );
 }
 
+function RecipeBox({ r, busy, onSave, onReplan }: { r: any; busy: boolean; onSave: (b: object) => Promise<void>; onReplan: () => void }) {
+  const [text, setText] = useState(r.recipe_text || "");
+  const [url, setUrl] = useState(r.recipe_url || "");
+  const changed = text !== (r.recipe_text || "") || url !== (r.recipe_url || "");
+  return (
+    <div className="panel">
+      <h2>Original recipe</h2>
+      <p className="muted small">Claude uses these exact ingredients and quantities for the plan, the website recipe and the first comment.</p>
+      <div className="field"><label>Recipe description</label><textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} /></div>
+      <div className="field"><label>Recipe website link</label><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></div>
+      {r.recipe_source?.error && <p className="small" style={{ color: "var(--bad)" }}>Could not read the website: {r.recipe_source.error}</p>}
+      {r.recipe_source?.text && <details><summary className="small">What was read from the website</summary><pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{r.recipe_source.text}</pre></details>}
+      {changed && <button disabled={busy} onClick={async () => { await onSave({ recipe_text: text, recipe_url: url }); onReplan(); }}>Save and re-plan</button>}
+    </div>
+  );
+}
+
 export default function RemakePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0);
@@ -87,6 +104,30 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
         </div>
       </div>
 
+      {r.video_url && (
+        <div className="panel" style={{ borderColor: "var(--accent)" }}>
+          <div className="row between">
+            <h2>Ready to post on Facebook</h2>
+            <button className="link small" disabled={busy} onClick={() => run("caption")}>{r.reel_description ? "Write again" : "Write now"}</button>
+          </div>
+          {!r.reel_description && <p className="muted">{busy ? "Writing the description and the first comment…" : "Not written yet."}</p>}
+          {r.reel_description && (
+            <div className="grid g2">
+              <div>
+                <div className="row between"><b>Reel description</b><Copy text={r.reel_description} /></div>
+                <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{r.reel_description}</pre>
+              </div>
+              <div>
+                <div className="row between"><b>First comment (with ingredients)</b><Copy text={r.reel_comment} /></div>
+                <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{r.reel_comment}</pre>
+                {r.caption && !r.caption.quantities_from_source && <p className="small" style={{ color: "var(--warn, #b7791f)" }}>Quantities are suggestions (no recipe was given). Check them before posting.</p>}
+                {!p?.article_url && <p className="muted small">Add the article link below so it appears in the comment.</p>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {r.review && (
         <div className="panel">
           <div className="row between"><h2>Review: {r.review.verdict}</h2>{r.review.trimmed_from && <span className="muted small">First {r.review.trim_start_seconds}s cut (background jump)</span>}</div>
@@ -121,12 +162,13 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
             </tbody></table>
             {p.voice_translation_en && <p className="muted small" style={{ marginTop: 8 }}>EN: {p.voice_translation_en}</p>}
           </div>
+          <RecipeBox r={r} busy={busy} onSave={patch} onReplan={() => run("analyze")} />
           <div className="panel">
             <h2>Article link (for the first comment)</h2>
             <input type="url" placeholder="https://your-site.com/recipe-slug/" defaultValue={p.article_url || ""} onBlur={(e) => patch({ article_url: e.target.value.trim() })} />
           </div>
-          <Block title="Facebook description" text={r.facebook_text} />
-          <Block title="First comment" text={r.first_comment} />
+          {!r.reel_description && <Block title="Facebook description (draft from the plan)" text={r.facebook_text} />}
+          {!r.reel_comment && <Block title="First comment (draft from the plan)" text={r.first_comment} />}
           <div className="panel">
             <div className="row between"><h2>Website recipe: {p.website_recipe.title}</h2><Copy text={p.website_recipe.html} label="Copy HTML" /></div>
             <div className="kv small" style={{ marginBottom: 12 }}>

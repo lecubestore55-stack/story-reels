@@ -11,6 +11,7 @@ export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response>
       await ensureSchema();
       return await fn(...args);
     } catch (e: any) {
+      if (e?.status === 401 || e?.status === 403 || e?.status === 404) return fail(e.message, e.status);
       console.error(e);
       return fail(e?.message || "Server error", 500);
     }

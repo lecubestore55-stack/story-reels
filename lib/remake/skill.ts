@@ -31,6 +31,8 @@ Facebook (target language, no emoji, simple): title, 1-2 sentences repeating the
 
 Website recipe (target language): full recipe article in simple HTML (h2, p, ul, ol), with ingredients and quantities, steps, times, servings, tips, storage, FAQ, and a section that explains the secret. Quantities are suggestions, not verified. Plus SEO title, meta description (max 155 chars), slug.
 
+Original recipe: when the user gives the recipe (pasted caption/description and/or text read from the recipe website), it is the source of truth. Use its exact ingredients and quantities in the website recipe and in the Facebook ingredients, follow its method in the scene map and the voice, and pick the secret from it when it has one. Never invent different quantities; only fill gaps the source leaves, and say so in the website recipe.
+
 Reply with ONLY one JSON object, no markdown, exactly this shape:
 {
  "dish": string,
@@ -104,3 +106,29 @@ export const RemakeReviewSchema = z.object({
   fixed_video_prompt: z.string(),
 });
 export type RemakeReview = z.infer<typeof RemakeReviewSchema>;
+
+// After the video is generated: the short Facebook description and the first comment with the ingredients.
+export const REMAKE_CAPTION_SYSTEM = `You write the Facebook Reel text for a food page. Target language and market are given. You receive the remake plan (dish, secret, scene map, voice) and the original recipe when available.
+
+Write:
+- description: a SHORT reel description, 2 or 3 short sentences, NO emoji, simple words: what it is and why it's irresistible, tease the secret WITHOUT revealing it, end with one question that invites comments.
+- cta: one line, e.g. "The secret and full recipe are in the first comment!" / Polish "Sekret i pelny przepis w pierwszym komentarzu!" (write it in the target language with its normal accents).
+- hashtags: 5 to 7 hashtags for the target country, no emoji.
+- comment_tease: one short curiosity question about the secret for the first comment (target language).
+- ingredients_title: "Ingredients" in the target language.
+- ingredient_groups: the full ingredient list with quantities, grouped like the recipe (e.g. "For the crust", "For the filling"; one group with an empty title if there are no parts). Use the ORIGINAL recipe's exact quantities when given. When no recipe is given, use realistic suggested quantities and set quantities_from_source to false.
+- quantities_from_source: true only if the quantities come from the given recipe.
+
+Reply with ONLY one JSON object:
+{"description": string, "cta": string, "hashtags": [string], "comment_tease": string, "ingredients_title": string, "ingredient_groups": [{"title": string, "items": [string]}], "quantities_from_source": boolean}`;
+
+export const RemakeCaptionSchema = z.object({
+  description: z.string(),
+  cta: z.string(),
+  hashtags: z.array(z.string()).default([]),
+  comment_tease: z.string(),
+  ingredients_title: z.string().default("Ingredients"),
+  ingredient_groups: z.array(z.object({ title: z.string().default(""), items: z.array(z.string()) })).min(1),
+  quantities_from_source: z.coerce.boolean().default(false),
+});
+export type RemakeCaption = z.infer<typeof RemakeCaptionSchema>;

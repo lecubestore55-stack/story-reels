@@ -2,6 +2,7 @@ import { fail, json, route } from "@/lib/http";
 import { enqueueRemake } from "@/lib/jobs";
 import { getRemake, setRemake } from "@/lib/remake/store";
 import { getIntegrations } from "@/lib/settings";
+import { canSee, currentUser } from "@/lib/currentUser";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,9 @@ export const dynamic = "force-dynamic";
 export const POST = route(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   const { step } = await req.json();
+  const u = await currentUser(req);
   const r = await getRemake(id);
+  if (!canSee(u, r.owner_id)) return fail("Not found", 404);
   const s = await getIntegrations();
   if (step === "analyze") {
     await setRemake(id, { status: "analyzing", error: null });
@@ -27,6 +30,9 @@ export const POST = route(async (req: Request, { params }: { params: Promise<{ i
     if (s[s.video.provider === "kie" ? "kieApiKey" : "yirApiKey"] === "") return fail(`Add your ${s.video.provider} key on the Settings page`);
     await setRemake(id, { status: "video_generating", error: null, video_attempt: r.video_attempt + 1, provider_task: null });
     await enqueueRemake("remake_video", id);
+  } else if (step === "caption") {
+    if (!r.plan) return fail("Analyze the video first");
+    await enqueueRemake("remake_caption", id);
   } else if (step === "review") {
     if (!r.video_path) return fail("Generate the video first");
     await enqueueRemake("remake_review", id);

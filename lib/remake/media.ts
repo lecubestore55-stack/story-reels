@@ -33,6 +33,39 @@ export async function frames(file: string, count: number, workDir: string, fromS
   return out;
 }
 
+/**
+ * Frames packed into grid images (4 columns, read left to right, top to bottom), with their timestamps.
+ * One or two grids are far lighter for the brain than 20+ separate images.
+ */
+export async function frameGrids(file: string, count: number, workDir: string, perGrid = 12, fromSec = 0, toSec?: number) {
+  const d = toSec ?? (await duration(file));
+  await mkdir(workDir, { recursive: true });
+  const times = Array.from({ length: count }, (_, i) => Number((fromSec + ((d - fromSec) * (i + 0.5)) / count).toFixed(2)));
+  const grids: { times: number[]; b64: string }[] = [];
+  for (let g = 0; g * perGrid < count; g++) {
+    const ts = times.slice(g * perGrid, (g + 1) * perGrid);
+    const cells: string[] = [];
+    for (const [i, t] of ts.entries()) {
+      const f = path.join(workDir, `g${g}_${i}.jpg`);
+      await run("ffmpeg", ["-y", "-ss", t.toFixed(2), "-i", file, "-frames:v", "1", "-vf", "scale=300:534:force_original_aspect_ratio=decrease,pad=300:534:(ow-iw)/2:(oh-ih)/2", "-q:v", "4", f]);
+      cells.push(f);
+    }
+    const rows = Math.ceil(cells.length / 4);
+    const out = path.join(workDir, `grid${g}.jpg`);
+    const inputs = cells.flatMap((c) => ["-i", c]);
+    const layout = cells.map((_, i) => `${(i % 4) * 300}_${Math.floor(i / 4) * 534}`).join("|");
+    await run("ffmpeg", ["-y", ...inputs, "-filter_complex", `xstack=inputs=${cells.length}:layout=${layout}:fill=black`, "-q:v", "4", out].map(String))
+      .catch(async () => {
+        // xstack needs 2+ inputs: a single cell is its own grid.
+        await run("ffmpeg", ["-y", "-i", cells[0], "-q:v", "4", out]);
+      });
+    grids.push({ times: ts, b64: (await readFile(out)).toString("base64") });
+    void rows;
+  }
+  await rm(workDir, { recursive: true, force: true });
+  return grids;
+}
+
 /** Silence ranges, a cheap hint of whether the original has continuous voice/music. */
 export async function silences(file: string): Promise<string> {
   const { err } = await run("ffmpeg", ["-i", file, "-af", "silencedetect=n=-35dB:d=0.4", "-f", "null", "-"]).catch((e) => ({ err: String(e), out: "" }));
