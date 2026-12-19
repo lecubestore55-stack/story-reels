@@ -23,6 +23,26 @@ const retryable = (e: any) => {
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * The reply text, whatever shape the gateway answers in: Anthropic ({content:[{type:"text"}]}),
+ * OpenAI-style ({choices:[{message:{content}}]}), or kie.ai's own wrapper ({code, msg, data}).
+ * A kie error sent with HTTP 200 (no credits, unknown model…) is turned into a real error.
+ */
+function replyText(msg: any): string {
+  const m = msg?.data && !msg?.content ? msg.data : msg;
+  if (Array.isArray(m?.content)) return m.content.filter((b: any) => b?.type === "text" || typeof b?.text === "string").map((b: any) => b.text).join("\n");
+  if (typeof m?.content === "string") return m.content;
+  const choice = m?.choices?.[0];
+  if (choice) return typeof choice.message?.content === "string" ? choice.message.content : String(choice.text || "");
+  if (typeof m?.output_text === "string") return m.output_text;
+  const code = msg?.code ?? msg?.error?.code ?? msg?.status;
+  const why = msg?.msg || msg?.message || msg?.error?.message || msg?.error;
+  throw Object.assign(
+    new Error(`Gateway answered without text${code ? ` (code ${code})` : ""}: ${why ? String(typeof why === "string" ? why : JSON.stringify(why)) : JSON.stringify(msg).slice(0, 400)}`),
+    { status: Number(code) >= 500 ? Number(code) : 400 },
+  );
+}
+
 /** One call with retries (5xx / overloaded), then the next fallback model. */
 async function create(s: Integrations, params: { system?: string; content: any[]; maxTokens: number }) {
   const { c, models } = client(s);
@@ -36,7 +56,8 @@ async function create(s: Integrations, params: { system?: string; content: any[]
           ...(params.system ? { system: params.system } : {}),
           messages: [{ role: "user", content: params.content }],
         }, { timeout: 240_000 });
-        return { msg, model };
+        const text = replyText(msg);
+        return { msg, model, text };
       } catch (e: any) {
         last = e;
         if (!retryable(e)) break; // wrong model name, bad request, auth: try the next model
@@ -48,8 +69,9 @@ async function create(s: Integrations, params: { system?: string; content: any[]
 }
 
 function usageOf(s: Integrations, model: string, msg: any): BrainUsage {
-  const inputTokens = Number(msg?.usage?.input_tokens || 0);
-  const outputTokens = Number(msg?.usage?.output_tokens || 0);
+  const u = msg?.usage || msg?.data?.usage || {};
+  const inputTokens = Number(u.input_tokens ?? u.prompt_tokens ?? 0);
+  const outputTokens = Number(u.output_tokens ?? u.completion_tokens ?? 0);
   const costUsd = (inputTokens * Number(s.prices.brainInputPerM || 0) + outputTokens * Number(s.prices.brainOutputPerM || 0)) / 1e6;
   return { model, inputTokens, outputTokens, costUsd };
 }
@@ -73,10 +95,9 @@ export async function brainJson<T>(s: Integrations, opts: {
   let lastErr = "";
   const total: BrainUsage = { model: "", inputTokens: 0, outputTokens: 0, costUsd: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { msg, model } = await create(s, { system: opts.system, content: extra ? [...content, { type: "text", text: extra }] : content, maxTokens: opts.maxTokens ?? 8000 });
+    const { msg, model, text } = await create(s, { system: opts.system, content: extra ? [...content, { type: "text", text: extra }] : content, maxTokens: opts.maxTokens ?? 8000 });
     const u = usageOf(s, model, msg);
     total.model = model; total.inputTokens += u.inputTokens; total.outputTokens += u.outputTokens; total.costUsd += u.costUsd;
-    const text = (msg.content as any[]).filter((b) => b.type === "text").map((b) => b.text).join("\n");
     try {
       return { data: opts.parse(extractJson(text)), usage: total };
     } catch (e: any) {
@@ -88,6 +109,6 @@ export async function brainJson<T>(s: Integrations, opts: {
 }
 
 export async function brainTest(s: Integrations) {
-  const { msg, model } = await create(s, { content: [{ type: "text", text: "Reply with: ok" }], maxTokens: 20 });
-  return { model, reply: (msg.content as any[]).map((b: any) => b.text || "").join("").slice(0, 40) };
+  const { model, text } = await create(s, { content: [{ type: "text", text: "Reply with: ok" }], maxTokens: 20 });
+  return { model, reply: text.slice(0, 40) };
 }
