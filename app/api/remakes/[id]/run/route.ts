@@ -30,6 +30,9 @@ export const POST = route(async (req: Request, { params }: { params: Promise<{ i
     if (s[s.video.provider === "kie" ? "kieApiKey" : "yirApiKey"] === "") return fail(`Add your ${s.video.provider} key on the Settings page`);
     await setRemake(id, { status: "video_generating", error: null, video_attempt: r.video_attempt + 1, provider_task: null });
     await enqueueRemake("remake_video", id);
+  } else if (step === "recipe") {
+    if (!r.plan) return fail("Analyze the video first");
+    await enqueueRemake("remake_recipe", id);
   } else if (step === "caption") {
     if (!r.plan) return fail("Analyze the video first");
     await enqueueRemake("remake_caption", id);

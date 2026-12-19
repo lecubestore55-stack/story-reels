@@ -8,7 +8,7 @@ import { brainJson } from "../lib/remake/brain";
 import { duration, frameGrids, silences, trimStart } from "../lib/remake/media";
 import {
   MARKETS, REMAKE_CAPTION_SYSTEM, REMAKE_REVIEW_SYSTEM, REMAKE_SYSTEM,
-  RemakeCaptionSchema, RemakePlanSchema, RemakeReviewSchema,
+  RemakeCaptionSchema, RemakePlanSchema, RemakeReviewSchema, REMAKE_RECIPE_SYSTEM, WebsiteRecipeSchema,
 } from "../lib/remake/skill";
 import { getRemake, setRemake, type RemakeRow } from "../lib/remake/store";
 import { enqueueRemake } from "../lib/jobs";
@@ -64,6 +64,25 @@ export async function remakeAnalyze(id: string) {
   plan.target_seconds = target;
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
   await setRemake(id, { plan, status: "plan_ready", ...(looksLikeFileName(r.title) ? { title: plan.dish.slice(0, 120) } : {}) });
+  // The long website article is written in the background, so the plan shows up fast.
+  await enqueueRemake("remake_recipe", id);
+}
+
+/** Full website recipe article (separate call: long output, not needed to start the video). */
+export async function remakeRecipe(id: string) {
+  const r = await getRemake(id);
+  if (!r.plan) throw new Error("Analyze the video first");
+  const s = await getIntegrations();
+  const m = MARKETS[r.market] || MARKETS.pl;
+  const intro = [
+    `Target market: ${m.label}. Language: ${m.language}.`,
+    `Remake plan: ${JSON.stringify({ dish: r.plan.dish, secret: r.plan.secret, summary: r.plan.summary, scene_map: r.plan.scene_map, ingredients_from_plan: r.plan.facebook.ingredients })}`,
+    await recipeContext(r),
+  ].join("\n\n");
+  const { data, usage } = await brainJson(s, { system: REMAKE_RECIPE_SYSTEM, intro, groups: [], maxTokens: 8000, parse: (d) => WebsiteRecipeSchema.parse(d) });
+  await logUsage({ userId: r.owner_id, remakeId: id, kind: "caption", provider: "brain", model: usage.model, costUsd: usage.costUsd });
+  const fresh = await getRemake(id);
+  if (fresh.plan) await setRemake(id, { plan: { ...fresh.plan, website_recipe: data } });
 }
 
 /** Submit (or resume after a worker restart) one provider task, wait, download. */

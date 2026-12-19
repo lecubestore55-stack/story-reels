@@ -22,7 +22,7 @@ async function load(req: Request, id: string) {
 
 async function view(id: string) {
   const r = await getRemake(id);
-  const jobs = await q(`SELECT type, status, error FROM jobs WHERE remake_id=$1 AND status IN ('queued','running') ORDER BY id`, [id]);
+  const jobs = await q(`SELECT type, status, error, started_at, created_at, now() AS now FROM jobs WHERE remake_id=$1 AND status IN ('queued','running') ORDER BY id`, [id]);
   const articleUrl = (r.plan as any)?.article_url || "";
   return {
     ...r,

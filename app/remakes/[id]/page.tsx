@@ -51,6 +51,9 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
   if (!r) return <p className="muted">Loading…</p>;
   const p = r.plan;
   const busy = RUNNING.includes(r.status) || r.jobs?.length > 0;
+  const since = (j: any) => Math.max(0, Math.round((new Date(j.now).getTime() - new Date(j.started_at || j.created_at).getTime()) / 1000));
+  const fmt = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
+  const STEP: Record<string, string> = { remake_analyze: "planning (usually 30-90 s)", remake_image: "making the image (about 1 min)", remake_video: "making the video (3-10 min)", remake_review: "reviewing the video", remake_caption: "writing the Facebook text", remake_recipe: "writing the website recipe" };
 
   const patch = async (body: object) => { try { setData(await postJson(`/api/remakes/${id}`, body, "PATCH")); } catch (e: any) { setMsg(e.message); } };
   const run = async (step: string) => {
@@ -71,7 +74,12 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
       </div>
       {r.error && <div className="alert bad">{r.error}</div>}
       {msg && <div className="alert bad">{msg}</div>}
-      {busy && <div className="alert run">Working: {r.jobs?.map((j: any) => j.type.replace("remake_", "")).join(", ") || r.status}… this page refreshes by itself.</div>}
+      {busy && (
+        <div className="alert run">
+          {r.jobs?.length ? r.jobs.map((j: any) => <div key={j.type}>{STEP[j.type] || j.type}: {j.status === "running" ? `running for ${fmt(since(j))}` : "waiting in line"}{j.error ? ` (retrying: ${String(j.error).slice(0, 120)})` : ""}</div>) : r.status}
+          <div className="small muted">This page refreshes by itself.</div>
+        </div>
+      )}
 
       <div className="grid g3">
         <div className="panel">
@@ -169,7 +177,13 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
           </div>
           {!r.reel_description && <Block title="Facebook description (draft from the plan)" text={r.facebook_text} />}
           {!r.reel_comment && <Block title="First comment (draft from the plan)" text={r.first_comment} />}
-          <div className="panel">
+          {!p.website_recipe && (
+            <div className="panel">
+              <div className="row between"><h2>Website recipe</h2><button disabled={busy} onClick={() => run("recipe")}>Write it now</button></div>
+              <p className="muted">{r.jobs?.some((j: any) => j.type === "remake_recipe") ? "Being written in the background…" : "Not written yet."}</p>
+            </div>
+          )}
+          {p.website_recipe && <div className="panel">
             <div className="row between"><h2>Website recipe: {p.website_recipe.title}</h2><Copy text={p.website_recipe.html} label="Copy HTML" /></div>
             <div className="kv small" style={{ marginBottom: 12 }}>
               <div>SEO title</div><div>{p.website_recipe.seo_title} <Copy text={p.website_recipe.seo_title} /></div>
@@ -178,7 +192,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
             </div>
             <div style={{ maxHeight: 480, overflow: "auto", borderTop: "1px solid var(--line)", paddingTop: 10 }} dangerouslySetInnerHTML={{ __html: p.website_recipe.html }} />
             <p className="muted small">Quantities and times are suggestions from the video, not a tested recipe. Check them before publishing.</p>
-          </div>
+          </div>}
         </>
       )}
       <button className="danger" style={{ marginTop: 12 }} onClick={async () => { if (confirm("Delete this remake and its files?")) { await api(`/api/remakes/${id}`, { method: "DELETE" }); window.location.href = "/remakes"; } }}>Delete remake</button>

@@ -29,7 +29,7 @@ The secret: pick ONE real, genuine tip (technique, ingredient, ratio, temperatur
 
 Facebook (target language, no emoji, simple): title, 1-2 sentences repeating the tease without revealing it + one question, main ingredients without quantities (use local names the market expects, e.g. Polish "twaróg sernikowy", "masa krówkowa"), CTA line, 5-7 hashtags for the target country. Also a short comment_tease question (target language) for the first comment.
 
-Website recipe (target language): full recipe article in simple HTML (h2, p, ul, ol), with ingredients and quantities, steps, times, servings, tips, storage, FAQ, and a section that explains the secret. Quantities are suggestions, not verified. Plus SEO title, meta description (max 155 chars), slug.
+Keep every field short and to the point (the website recipe is written later, separately).
 
 Original recipe: when the user gives the recipe (pasted caption/description and/or text read from the recipe website), it is the source of truth. Use its exact ingredients and quantities in the website recipe and in the Facebook ingredients, follow its method in the scene map and the voice, and pick the secret from it when it has one. Never invent different quantities; only fill gaps the source leaves, and say so in the website recipe.
 
@@ -49,8 +49,7 @@ Reply with ONLY one JSON object, no markdown, exactly this shape:
  "voice_script": [{"start": number, "end": number, "on_screen": string, "text": string}],
  "voice_text": string,
  "voice_translation_en": string,
- "facebook": {"title": string, "body": string, "ingredients": [string], "cta": string, "hashtags": [string], "comment_tease": string},
- "website_recipe": {"title": string, "seo_title": string, "meta_description": string, "slug": string, "html": string}
+ "facebook": {"title": string, "body": string, "ingredients": [string], "cta": string, "hashtags": [string], "comment_tease": string}
 }`;
 
 export const REMAKE_REVIEW_SYSTEM = `You check an AI-generated food video against its plan. You receive the plan (scene map + video prompt) and frames of the GENERATED video in time order, plus frames of its first half second. Check: every beat present and in order; state chain correct (nothing whole after crushing, melted when it should be, coverage complete, no magic appearances or skipped steps); dish, container, hands and background identical through the whole clip; background jump in the first frames; no text or watermark; finished food shown at the end. Be concrete and short. Then write a corrected full video prompt that fixes the problems (stronger state/coverage/texture wording, simpler beats where something failed, expanded Avoid line). Keep the same Audio line style as the plan.
@@ -65,6 +64,16 @@ Reply with ONLY one JSON object:
 }`;
 
 const num = z.coerce.number();
+export const WebsiteRecipeSchema = z.object({
+  title: z.string(),
+  seo_title: z.string(),
+  meta_description: z.string(),
+  slug: z.string(),
+  html: z.string(),
+});
+
+export const REMAKE_RECIPE_SYSTEM = `You write the full recipe article for a food website, in the target language, from a remake plan and the original recipe (when given, it is the source of truth: same ingredients and quantities). Simple HTML only (h2, h3, p, ul, ol, li, strong). Include: short appetizing intro, ingredients with quantities (grouped if the recipe has parts), numbered steps, prep/cook/chill/total times, servings, a section that clearly explains THE SECRET (given in the plan), tips, storage, 3-4 FAQ. If quantities are not from a given recipe, say they are suggestions. Plus SEO title, meta description (max 155 characters), URL slug.
+Reply with ONLY one JSON object: {"title": string, "seo_title": string, "meta_description": string, "slug": string, "html": string}`;
 export const RemakePlanSchema = z.object({
   dish: z.string(),
   original_seconds: num,
@@ -88,13 +97,7 @@ export const RemakePlanSchema = z.object({
     hashtags: z.array(z.string()),
     comment_tease: z.string(),
   }),
-  website_recipe: z.object({
-    title: z.string(),
-    seo_title: z.string(),
-    meta_description: z.string(),
-    slug: z.string(),
-    html: z.string(),
-  }),
+  website_recipe: WebsiteRecipeSchema.optional(),
 });
 export type RemakePlan = z.infer<typeof RemakePlanSchema>;
 

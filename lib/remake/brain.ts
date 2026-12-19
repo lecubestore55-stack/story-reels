@@ -28,19 +28,19 @@ async function create(s: Integrations, params: { system?: string; content: any[]
   const { c, models } = client(s);
   let last: any;
   for (const model of models) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const msg = await c.messages.create({
           model,
           max_tokens: params.maxTokens,
           ...(params.system ? { system: params.system } : {}),
           messages: [{ role: "user", content: params.content }],
-        });
+        }, { timeout: 240_000 });
         return { msg, model };
       } catch (e: any) {
         last = e;
         if (!retryable(e)) break; // wrong model name, bad request, auth: try the next model
-        await sleep([4000, 12000, 25000][attempt]);
+        await sleep([3000, 8000, 15000][attempt]);
       }
     }
   }
@@ -73,7 +73,7 @@ export async function brainJson<T>(s: Integrations, opts: {
   let lastErr = "";
   const total: BrainUsage = { model: "", inputTokens: 0, outputTokens: 0, costUsd: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { msg, model } = await create(s, { system: opts.system, content: extra ? [...content, { type: "text", text: extra }] : content, maxTokens: opts.maxTokens ?? 12000 });
+    const { msg, model } = await create(s, { system: opts.system, content: extra ? [...content, { type: "text", text: extra }] : content, maxTokens: opts.maxTokens ?? 8000 });
     const u = usageOf(s, model, msg);
     total.model = model; total.inputTokens += u.inputTokens; total.outputTokens += u.outputTokens; total.costUsd += u.costUsd;
     const text = (msg.content as any[]).filter((b) => b.type === "text").map((b) => b.text).join("\n");
