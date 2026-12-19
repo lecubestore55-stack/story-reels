@@ -18,6 +18,9 @@ export interface GenRole {
 export interface Integrations {
   kieApiKey: string;
   yirApiKey: string;
+  /** Who runs Claude: "fal" (your FAL_KEY, OpenRouter on fal) or "kie" (kie.ai's Anthropic-compatible endpoint). */
+  brainProvider: "fal" | "kie";
+  falBrainModel: string;  // OpenRouter model name on fal, e.g. anthropic/claude-sonnet-5
   brainBaseUrl: string;   // Anthropic-compatible endpoint (kie: https://api.kie.ai/claude)
   brainModel: string;
   image: GenRole;
@@ -31,6 +34,8 @@ export interface Integrations {
 export const DEFAULTS: Integrations = {
   kieApiKey: "",
   yirApiKey: "",
+  brainProvider: "fal",
+  falBrainModel: process.env.FAL_LLM_MODEL || "anthropic/claude-sonnet-5",
   brainBaseUrl: "https://api.kie.ai/claude",
   brainModel: "claude-opus-5-5",
   image: {

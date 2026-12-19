@@ -2,6 +2,7 @@
 // when Settings has no kie key but ANTHROPIC_API_KEY is set.
 import Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config";
+import { fal, falError, run } from "../ai/fal";
 import { extractJson } from "../ai/router";
 import type { Integrations } from "../settings";
 
@@ -9,7 +10,7 @@ export type Grid = { times: number[]; b64: string };
 export interface BrainUsage { model: string; inputTokens: number; outputTokens: number; costUsd: number }
 
 function client(s: Integrations) {
-  if (s.kieApiKey) {
+  if (s.kieApiKey && s.brainProvider === "kie") {
     const models = [s.brainModel, ...String(s.brainFallbackModels || "").split(",").map((m) => m.trim())].filter(Boolean);
     return { c: new Anthropic({ apiKey: null, authToken: s.kieApiKey, baseURL: s.brainBaseUrl, maxRetries: 0 }), models };
   }
@@ -43,8 +44,52 @@ function replyText(msg: any): string {
   );
 }
 
+/**
+ * Claude through fal.ai (OpenRouter router). Images are uploaded to fal storage and sent as image_urls;
+ * in the prompt each one is marked [Image N] where it belongs.
+ */
+async function createFal(s: Integrations, params: { system?: string; content: any[]; maxTokens: number }) {
+  if (!config.falKey) throw new Error("FAL_KEY is not set (Railway → Variables), or choose kie.ai as the brain on the Settings page.");
+  const images: string[] = [];
+  const parts: string[] = [];
+  for (const c of params.content) {
+    if (c.type === "image") {
+      const buf = Buffer.from(c.source.data, "base64");
+      images.push(await fal().storage.upload(new Blob([new Uint8Array(buf)], { type: c.source.media_type || "image/jpeg" })));
+      parts.push(`[Image ${images.length}]`);
+    } else parts.push(String(c.text || ""));
+  }
+  // Fallbacks written like kie names ("claude-sonnet-5-5") are skipped: fal needs OpenRouter names ("anthropic/…").
+  const models = [s.falBrainModel, ...String(s.brainFallbackModels || "").split(",").map((m) => m.trim()).filter((m) => m.includes("/"))].filter(Boolean);
+  let last = "";
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const out: any = await run(images.length ? "openrouter/router/vision" : "openrouter/router", {
+          model,
+          prompt: parts.join("\n"),
+          ...(params.system ? { system_prompt: params.system } : {}),
+          ...(images.length ? { image_urls: images } : {}),
+          max_tokens: params.maxTokens,
+          temperature: 0.4,
+        });
+        if (out?.error) throw new Error(String(out.error));
+        const text = String(out?.output || "");
+        if (!text) throw new Error("fal returned an empty reply");
+        return { msg: { usage: { cost: Number(out?.usage?.cost || 0), input_tokens: out?.usage?.prompt_tokens, output_tokens: out?.usage?.completion_tokens } }, model, text };
+      } catch (e) {
+        last = falError(e);
+        if (/not.*(found|valid|exist)|invalid model|422|400/i.test(last)) break; // wrong model name: next model
+        await sleep([3000, 8000][attempt]);
+      }
+    }
+  }
+  throw new Error(`Brain (fal.ai) failed (${models.join(" → ")}): ${last.slice(0, 500)}`);
+}
+
 /** One call with retries (5xx / overloaded), then the next fallback model. */
 async function create(s: Integrations, params: { system?: string; content: any[]; maxTokens: number }) {
+  if (s.brainProvider !== "kie") return createFal(s, params);
   const { c, models } = client(s);
   let last: any;
   for (const model of models) {
@@ -70,6 +115,8 @@ async function create(s: Integrations, params: { system?: string; content: any[]
 
 function usageOf(s: Integrations, model: string, msg: any): BrainUsage {
   const u = msg?.usage || msg?.data?.usage || {};
+  // fal tells the real cost of the call.
+  if (u.cost) return { model, inputTokens: Number(u.input_tokens || 0), outputTokens: Number(u.output_tokens || 0), costUsd: Number(u.cost) };
   const inputTokens = Number(u.input_tokens ?? u.prompt_tokens ?? 0);
   const outputTokens = Number(u.output_tokens ?? u.completion_tokens ?? 0);
   const costUsd = (inputTokens * Number(s.prices.brainInputPerM || 0) + outputTokens * Number(s.prices.brainOutputPerM || 0)) / 1e6;

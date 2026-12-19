@@ -7,7 +7,7 @@ type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
-  brainFallbackModels: string;
+  brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
@@ -107,16 +107,29 @@ export default function SettingsPage() {
         <h2>Brain: watches the video and writes the plan</h2>
         <div className="grid g2">
           <div className="field">
-            <label>Anthropic-compatible base URL</label>
+            <label>Provider</label>
+            <select value={s.brainProvider} onChange={(e) => setS({ ...s, brainProvider: e.target.value as S["brainProvider"] })}>
+              <option value="fal">fal.ai (uses your FAL_KEY)</option>
+              <option value="kie">kie.ai</option>
+            </select>
+          </div>
+          <div className="field">
+            <label>fal.ai model (OpenRouter name)</label>
+            <input type="text" value={s.falBrainModel} disabled={s.brainProvider !== "fal"} onChange={(e) => setS({ ...s, falBrainModel: e.target.value })} placeholder="anthropic/claude-sonnet-5" />
+          </div>
+        </div>
+        <div className="grid g2" style={{ opacity: s.brainProvider === "kie" ? 1 : 0.5 }}>
+          <div className="field">
+            <label>kie.ai Anthropic-compatible base URL</label>
             <input type="text" value={s.brainBaseUrl} onChange={(e) => setS({ ...s, brainBaseUrl: e.target.value })} />
           </div>
           <div className="field">
-            <label>Model</label>
+            <label>kie.ai model</label>
             <input type="text" value={s.brainModel} onChange={(e) => setS({ ...s, brainModel: e.target.value })} />
           </div>
         </div>
         <div className="field">
-          <label>Fallback models (comma separated, used when the main model keeps failing)</label>
+          <label>Fallback models (comma separated, used when the main model keeps failing; for fal use names like anthropic/claude-haiku-5)</label>
           <input type="text" value={s.brainFallbackModels} onChange={(e) => setS({ ...s, brainFallbackModels: e.target.value })} />
         </div>
       </div>
