@@ -69,3 +69,36 @@ CREATE INDEX IF NOT EXISTS jobs_queue_idx ON jobs(status, run_after, id);
 
 -- Two sides of the studio: "story" reels and "recipe" reels.
 ALTER TABLE story_references ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'story';
+
+-- ---------------------------------------------------------------- Muse remakes + integrations
+-- Integration settings edited on the Settings page. API keys are stored encrypted (lib/secrets.ts).
+CREATE TABLE IF NOT EXISTS app_settings (
+  key         text PRIMARY KEY,
+  value       jsonb NOT NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- One proven video remade as a single Muse (or other model) clip: plan, reference image, video, review.
+CREATE TABLE IF NOT EXISTS remakes (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title           text NOT NULL,
+  source_path     text NOT NULL,
+  notes           text,
+  market          text NOT NULL DEFAULT 'pl',      -- pl | us
+  target_seconds  int,                             -- null = same as the original (max 30)
+  voice_mode      text NOT NULL DEFAULT 'in_model',-- in_model | elevenlabs
+  status          text NOT NULL DEFAULT 'uploaded',
+  -- uploaded | analyzing | plan_ready | image_generating | image_ready | video_generating
+  -- | video_ready | reviewing | reviewed | failed
+  error           text,
+  plan            jsonb,
+  reference_path  text,
+  video_path      text,
+  review          jsonb,
+  video_attempt   int NOT NULL DEFAULT 0,
+  image_attempt   int NOT NULL DEFAULT 0,
+  provider_task   jsonb,                            -- {role, provider, id} of the task being waited on
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS remake_id uuid REFERENCES remakes(id) ON DELETE CASCADE;

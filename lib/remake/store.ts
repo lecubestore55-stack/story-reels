@@ -1,0 +1,39 @@
+import { one, q } from "../db";
+import type { RemakePlan, RemakeReview, Market } from "./skill";
+import type { ProviderTask } from "../ai/gen";
+
+export interface RemakeRow {
+  id: string;
+  title: string;
+  source_path: string;
+  notes: string | null;
+  market: Market;
+  target_seconds: number | null;
+  voice_mode: "in_model" | "elevenlabs";
+  status: string;
+  error: string | null;
+  plan: RemakePlan | null;
+  reference_path: string | null;
+  video_path: string | null;
+  review: (RemakeReview & { trimmed_from?: string }) | null;
+  video_attempt: number;
+  image_attempt: number;
+  provider_task: (ProviderTask & { attempt: number }) | null;
+  created_at: string;
+}
+
+export async function getRemake(id: string): Promise<RemakeRow> {
+  const r = await one<RemakeRow>(`SELECT * FROM remakes WHERE id=$1`, [id]);
+  if (!r) throw new Error(`Remake ${id} not found`);
+  return r;
+}
+
+export async function setRemake(id: string, fields: Record<string, unknown>) {
+  const keys = Object.keys(fields);
+  const sets = keys.map((k, i) => `${k}=$${i + 2}`).join(", ");
+  const values = keys.map((k) => {
+    const v = fields[k];
+    return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
+  });
+  await q(`UPDATE remakes SET ${sets}, updated_at=now() WHERE id=$1`, [id, ...values]);
+}

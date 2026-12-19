@@ -7,6 +7,8 @@ const TABS = [
   { href: "/", label: "📖 Stories", match: (p: string) => p === "/" || p.startsWith("/references") },
   { href: "/recipes", label: "🍰 Recipe reels", match: (p: string) => p === "/recipes" },
   { href: "/recipes/mine", label: "🔗 From my recipe", match: (p: string) => p.startsWith("/recipes/mine") },
+  { href: "/remakes", label: "🎬 Muse remakes", match: (p: string) => p.startsWith("/remakes") },
+  { href: "/settings", label: "⚙️ Settings", match: (p: string) => p.startsWith("/settings") },
 ];
 
 export function Tabs() {

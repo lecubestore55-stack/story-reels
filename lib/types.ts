@@ -75,7 +75,8 @@ export type Story = z.infer<typeof StorySchema>;
 export type StoryCharacter = z.infer<typeof CharacterSchema>;
 export type StoryScene = z.infer<typeof SceneSchema>;
 
-export type JobType = "analyze" | "write" | "characters" | "frames" | "clips" | "voice" | "render";
+export type JobType = "analyze" | "write" | "characters" | "frames" | "clips" | "voice" | "render"
+  | "remake_analyze" | "remake_image" | "remake_video" | "remake_review";
 
 export interface AssetRow {
   id: number;

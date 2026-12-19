@@ -62,11 +62,15 @@ const STATUS_STYLE: Record<string, string> = {
   ready: "ok", done: "ok", story_review: "warn", characters_review: "warn", frames_review: "warn",
   failed: "bad", uploaded: "run", analyzing: "run", writing: "run", characters: "run",
   frames: "run", clips: "run", rendering: "run", generating: "run", pending: "",
+  plan_ready: "warn", image_ready: "warn", video_ready: "ok", reviewed: "ok",
+  image_generating: "run", video_generating: "run", reviewing: "run",
 };
 const STATUS_LABEL: Record<string, string> = {
   story_review: "story ready — review", characters_review: "characters ready — review",
   frames_review: "frames ready — review", clips: "generating video", rendering: "rendering MP4",
   writing: "writing story", characters: "making characters", frames: "making frames",
+  plan_ready: "plan ready — review", image_ready: "image ready", video_ready: "video ready",
+  image_generating: "making image", video_generating: "making video", reviewing: "reviewing",
 };
 
 export function Badge({ status }: { status: string }) {

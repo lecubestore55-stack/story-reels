@@ -1,0 +1,119 @@
+import { one, q } from "./db";
+import { decrypt, encrypt, mask } from "./secrets";
+
+export type ProviderId = "kie" | "yir";
+
+/** How one generation role (reference image or video) is sent to a provider. */
+export interface GenRole {
+  provider: ProviderId;
+  model: string;
+  /**
+   * JSON body/input template. Strings equal to "{{prompt}}", "{{image_url}}", "{{duration}}", "{{model}}"
+   * are replaced with the real value (numbers stay numbers). kie: this is the `input` object.
+   * yir: this is the whole request body.
+   */
+  template: string;
+}
+
+export interface Integrations {
+  kieApiKey: string;
+  yirApiKey: string;
+  brainBaseUrl: string;   // Anthropic-compatible endpoint (kie: https://api.kie.ai/claude)
+  brainModel: string;
+  image: GenRole;
+  video: GenRole;
+  publicBaseUrl: string;  // e.g. https://reels.example.com, used to give providers a link to the reference image
+}
+
+export const DEFAULTS: Integrations = {
+  kieApiKey: "",
+  yirApiKey: "",
+  brainBaseUrl: "https://api.kie.ai/claude",
+  brainModel: "claude-opus-5-5",
+  image: {
+    provider: "kie",
+    model: "gpt-image-2.6",
+    template: JSON.stringify({ prompt: "{{prompt}}", aspect_ratio: "9:16" }, null, 2),
+  },
+  video: {
+    provider: "yir",
+    model: "muse/muse-video-2",
+    template: JSON.stringify(
+      {
+        model: "{{model}}",
+        input: { type: "image", prompt: "{{prompt}}", image_url: "{{image_url}}" },
+        parameters: { duration: "{{duration}}", aspect_ratio: "9:16" },
+      },
+      null,
+      2,
+    ),
+  },
+  publicBaseUrl: process.env.PUBLIC_BASE_URL || "",
+};
+
+const KEY = "integrations";
+
+export async function getIntegrations(): Promise<Integrations> {
+  const row = await one<{ value: any }>(`SELECT value FROM app_settings WHERE key=$1`, [KEY]);
+  const v = row?.value || {};
+  return {
+    ...DEFAULTS,
+    ...v,
+    image: { ...DEFAULTS.image, ...(v.image || {}) },
+    video: { ...DEFAULTS.video, ...(v.video || {}) },
+    kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
+    yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
+    publicBaseUrl: (v.publicBaseUrl || DEFAULTS.publicBaseUrl || "").replace(/\/+$/, ""),
+  };
+}
+
+/** Settings as shown in the browser: keys are masked, never sent back in full. */
+export async function getIntegrationsPublic() {
+  const s = await getIntegrations();
+  return { ...s, kieApiKey: mask(s.kieApiKey), yirApiKey: mask(s.yirApiKey), hasKie: !!s.kieApiKey, hasYir: !!s.yirApiKey };
+}
+
+/** Save from the Settings page. An empty key field keeps the saved key; "-" clears it. */
+export async function saveIntegrations(input: Partial<Integrations>) {
+  const row = await one<{ value: any }>(`SELECT value FROM app_settings WHERE key=$1`, [KEY]);
+  const old = row?.value || {};
+  const keyField = (incoming: string | undefined, prev: string | undefined) => {
+    if (incoming === undefined || incoming === "" || incoming.includes("…")) return prev || "";
+    if (incoming.trim() === "-") return "";
+    return encrypt(incoming.trim());
+  };
+  for (const role of ["image", "video"] as const) {
+    const t = input[role]?.template;
+    if (t !== undefined) {
+      try { JSON.parse(t); } catch { throw new Error(`The ${role} template is not valid JSON`); }
+    }
+  }
+  const value = {
+    ...old,
+    ...input,
+    image: { ...DEFAULTS.image, ...(old.image || {}), ...(input.image || {}) },
+    video: { ...DEFAULTS.video, ...(old.video || {}), ...(input.video || {}) },
+    kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
+    yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
+  };
+  await q(
+    `INSERT INTO app_settings(key, value) VALUES ($1,$2)
+     ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+    [KEY, JSON.stringify(value)],
+  );
+}
+
+/** Fill a JSON template: whole-string placeholders keep the value's type, others are replaced inside text. */
+export function fillTemplate(template: string, vars: Record<string, string | number>): any {
+  const walk = (v: any): any => {
+    if (typeof v === "string") {
+      const whole = v.match(/^\{\{(\w+)\}\}$/);
+      if (whole && whole[1] in vars) return vars[whole[1]];
+      return v.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+    }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  return walk(JSON.parse(template));
+}

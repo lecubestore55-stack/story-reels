@@ -94,6 +94,19 @@ Ways to spend less:
 - Write 3–5 stories per reference (writing costs cents) and only make video for the best one.
 - For cheaper writing, set `CLAUDE_MODEL=claude-haiku-5-5`. For cheaper analysis, set `GEMINI_MODEL` to a Flash-Lite model.
 
+## Muse remakes (kie.ai + yir.ai)
+
+A third workflow, next to story and recipe reels: **remake a proven food video as one clip (max 30 s)**, following the muse-video-remake rules.
+
+1. **⚙️ Settings:** paste your kie.ai and yir.ai keys (stored encrypted), check the public app URL, press the Test buttons. Defaults:
+   - Brain: Claude through kie.ai (`https://api.kie.ai/claude`, model `claude-opus-5-5`).
+   - Reference image: kie.ai `gpt-image-2.6`.
+   - Video: yir.ai Muse Video 2. Press **Load yir.ai models** to pick the exact model id and open its parameters, then adjust the JSON template if the fields differ.
+2. **🎬 Muse remakes:** upload the video, pick Poland/USA, the length and the voice mode. Claude watches the frames and writes the plan: scene map, secret, reference image prompt, video prompt (with the timed voice), Facebook text, first comment (bold, built in code) and the website recipe.
+3. On the remake page: edit any prompt, **Generate image** (or upload your own from ChatGPT), **Generate video**. Claude then reviews the clip, cuts a background jump at the start, and offers a corrected prompt.
+
+Paid tasks are resumed after a worker restart (same task id / Idempotency-Key), not paid twice. Files are downloaded to your volume right away (providers delete them after 7 to 14 days).
+
 ## Changing models
 
 All model IDs live in `.env` (`GEMINI_MODEL`, `CLAUDE_MODEL`, `FAL_*`). To add another fal video model, add an entry to `VIDEO_MODELS` in `lib/config.ts` with its endpoint, input fields and price. You can switch the video model per reel on the Video clips step.
@@ -114,7 +127,9 @@ app/                Next.js pages + API routes
 lib/ai/             gemini.ts (analysis), claude.ts (story), fal.ts (images/video)
 lib/ffmpeg.ts       final reel assembly
 worker/             background job runner (npm run worker)
-db/schema.sql       tables: story_references, projects, assets, jobs
+db/schema.sql       tables: story_references, projects, assets, jobs, app_settings, remakes
+lib/remake/         Muse remake rules (skill.ts), brain, media helpers, first comment builder
+worker/remakeSteps  remake pipeline: plan → reference image → video → review
 ```
 
 `scripts/start-all.mjs` runs web + worker in one container (cloud). The worker is restart-safe. Interrupted jobs go back in the queue, and video requests already sent to fal are resumed rather than paid for twice.

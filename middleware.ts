@@ -3,7 +3,7 @@ import { SESSION_COOKIE, safeEqual, sessionToken } from "./lib/auth";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname === "/login" || pathname === "/api/login" || pathname === "/api/health") return NextResponse.next();
+  if (pathname === "/login" || pathname === "/api/login" || pathname === "/api/health" || pathname.startsWith("/api/pub/")) return NextResponse.next();
 
   const cookie = req.cookies.get(SESSION_COOKIE)?.value || "";
   if (process.env.ADMIN_PASSWORD && safeEqual(cookie, await sessionToken())) return NextResponse.next();

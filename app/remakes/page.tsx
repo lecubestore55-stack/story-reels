@@ -1,0 +1,63 @@
+"use client";
+
+import { useState } from "react";
+import { Badge, api, usePolling } from "../ui";
+
+interface Row { id: string; title: string; status: string; error: string | null; market: string; dish: string | null; source_url: string; video_url: string | null; reference_url: string | null }
+
+const RUNNING = ["uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
+
+export default function RemakesPage() {
+  const { data, error } = usePolling<Row[]>("/api/remakes", (d) => d.some((r) => RUNNING.includes(r.status)));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function upload(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true); setMsg("");
+    try {
+      const r = await api<{ id: string }>("/api/remakes", { method: "POST", body: new FormData(e.currentTarget) });
+      window.location.href = `/remakes/${r.id}`;
+    } catch (err: any) { setMsg(err.message); setBusy(false); }
+  }
+
+  return (
+    <>
+      <h1>Muse remakes</h1>
+      <p className="muted">Upload a proven food video. Claude studies it with the muse-video-remake rules and writes the reference image prompt, the video prompt (one clip, max 30 s), the voice, the Facebook text, the first comment and the website recipe. Then generate the image and the video with the models chosen in Settings.</p>
+      <form className="panel" onSubmit={upload}>
+        <h2>New remake</h2>
+        <div className="grid g2">
+          <div>
+            <div className="field"><label>Video (MP4, MOV, WEBM, up to 300 MB)</label><input type="file" name="video" accept="video/mp4,video/quicktime,video/webm,.m4v" required /></div>
+            <div className="field"><label>Name (optional)</label><input type="text" name="title" placeholder="e.g. Caramel cheesecake bars" /></div>
+            <div className="grid g3">
+              <div className="field"><label>Market</label><select name="market" defaultValue="pl"><option value="pl">Poland (Polish)</option><option value="us">USA (English)</option></select></div>
+              <div className="field"><label>Length (s, max 30)</label><input type="number" name="target_seconds" min={3} max={30} placeholder="same" /></div>
+              <div className="field"><label>Voice</label><select name="voice_mode" defaultValue="in_model"><option value="in_model">In the video model</option><option value="elevenlabs">Sounds only + ElevenLabs script</option></select></div>
+            </div>
+          </div>
+          <div className="field"><label>Notes (optional): caption, recipe name, the original narration</label><textarea name="notes" rows={7} /></div>
+        </div>
+        {msg && <div className="alert bad">{msg}</div>}
+        <button className="primary" disabled={busy}>{busy ? "Uploading…" : "Upload and plan"}</button>
+      </form>
+
+      {error && <div className="alert bad">{error}</div>}
+      {data && data.length === 0 && <p className="muted">No remakes yet.</p>}
+      <div className="grid g4">
+        {data?.map((r) => (
+          <div className="card" key={r.id}>
+            {r.video_url ? <video className="media vert" src={r.video_url} preload="metadata" muted />
+              : r.reference_url ? <img className="media vert" src={r.reference_url} alt="" />
+              : <video className="media vert" src={r.source_url} preload="metadata" muted />}
+            <a className="title" href={`/remakes/${r.id}`}>{r.title}</a>
+            <div className="row between"><Badge status={r.status} /><span className="muted small">{r.market.toUpperCase()}</span></div>
+            {r.dish && <p className="muted small">{r.dish}</p>}
+            {r.error && <p className="small" style={{ color: "var(--bad)" }}>{r.error}</p>}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

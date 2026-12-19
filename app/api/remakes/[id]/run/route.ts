@@ -1,0 +1,35 @@
+import { fail, json, route } from "@/lib/http";
+import { enqueueRemake } from "@/lib/jobs";
+import { getRemake, setRemake } from "@/lib/remake/store";
+import { getIntegrations } from "@/lib/settings";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// Start one step. Each new image/video attempt gets its own number, so a worker restart resumes
+// the same paid task instead of starting (and paying for) another one.
+export const POST = route(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
+  const { id } = await params;
+  const { step } = await req.json();
+  const r = await getRemake(id);
+  const s = await getIntegrations();
+  if (step === "analyze") {
+    await setRemake(id, { status: "analyzing", error: null });
+    await enqueueRemake("remake_analyze", id);
+  } else if (step === "image") {
+    if (!r.plan) return fail("Analyze the video first");
+    if (s[s.image.provider === "kie" ? "kieApiKey" : "yirApiKey"] === "") return fail(`Add your ${s.image.provider} key on the Settings page`);
+    await setRemake(id, { status: "image_generating", error: null, image_attempt: r.image_attempt + 1, provider_task: null });
+    await enqueueRemake("remake_image", id);
+  } else if (step === "video") {
+    if (!r.reference_path) return fail("Make or upload the reference image first");
+    if (!s.publicBaseUrl) return fail("Set the public app URL on the Settings page first");
+    if (s[s.video.provider === "kie" ? "kieApiKey" : "yirApiKey"] === "") return fail(`Add your ${s.video.provider} key on the Settings page`);
+    await setRemake(id, { status: "video_generating", error: null, video_attempt: r.video_attempt + 1, provider_task: null });
+    await enqueueRemake("remake_video", id);
+  } else if (step === "review") {
+    if (!r.video_path) return fail("Generate the video first");
+    await enqueueRemake("remake_review", id);
+  } else return fail("Unknown step");
+  return json({ ok: true });
+});

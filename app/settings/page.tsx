@@ -1,0 +1,144 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, postJson } from "../ui";
+
+type Role = { provider: "kie" | "yir"; model: string; template: string };
+interface S {
+  kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
+  brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
+}
+
+function RoleBox({ name, help, value, onChange }: { name: string; help: string; value: Role; onChange: (r: Role) => void }) {
+  return (
+    <div className="panel">
+      <h2>{name}</h2>
+      <p className="muted small">{help}</p>
+      <div className="grid g2">
+        <div className="field">
+          <label>Provider</label>
+          <select value={value.provider} onChange={(e) => onChange({ ...value, provider: e.target.value as Role["provider"] })}>
+            <option value="yir">yir.ai</option>
+            <option value="kie">kie.ai</option>
+          </select>
+        </div>
+        <div className="field">
+          <label>Model id (exactly as the provider names it)</label>
+          <input type="text" value={value.model} onChange={(e) => onChange({ ...value, model: e.target.value })} />
+        </div>
+      </div>
+      <div className="field">
+        <label>Request template (JSON). Placeholders: {"{{prompt}}"} {"{{image_url}}"} {"{{duration}}"} {"{{model}}"}. kie: the "input" object. yir: the request body.</label>
+        <textarea rows={9} style={{ fontFamily: "monospace", fontSize: 13 }} value={value.template} onChange={(e) => onChange({ ...value, template: e.target.value })} />
+      </div>
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  const [s, setS] = useState<S | null>(null);
+  const [kieKey, setKieKey] = useState("");
+  const [yirKey, setYirKey] = useState("");
+  const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
+  const [models, setModels] = useState<{ id: string; type?: string; name?: string }[] | null>(null);
+  const [params, setParams] = useState<string>("");
+
+  useEffect(() => { api<S>("/api/settings").then(setS).catch((e) => setMsg({ cls: "bad", text: e.message })); }, []);
+  if (!s) return <p className="muted">Loading…</p>;
+
+  async function save() {
+    setMsg(null);
+    try {
+      const next = await postJson("/api/settings", {
+        ...s, kieApiKey: kieKey, yirApiKey: yirKey,
+        publicBaseUrl: s!.publicBaseUrl || window.location.origin,
+      }, "PUT");
+      setS(next); setKieKey(""); setYirKey("");
+      setMsg({ cls: "ok", text: "Saved." });
+    } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
+  }
+  async function test(target: string) {
+    setMsg({ cls: "run", text: `Testing ${target}…` });
+    const r = await postJson("/api/settings/test", { target });
+    setMsg(r.ok ? { cls: "ok", text: `${target}: OK ${JSON.stringify(r.result).slice(0, 300)}` } : { cls: "bad", text: `${target}: ${r.error}` });
+  }
+  async function loadModels() {
+    const r = await api("/api/settings/models");
+    if (!r.ok) return setMsg({ cls: "bad", text: r.error });
+    setModels(r.models);
+  }
+  async function showParams(model: string) {
+    const r = await api(`/api/settings/models?model=${encodeURIComponent(model)}`);
+    setParams(r.ok ? JSON.stringify(r.params, null, 2).slice(0, 6000) : r.error);
+  }
+
+  return (
+    <>
+      <h1>Settings · Integrations</h1>
+      <p className="muted">Keys are stored encrypted in your database. Leave a key field empty to keep the saved key, type <code>-</code> to remove it.</p>
+      {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
+
+      <div className="panel">
+        <h2>API keys</h2>
+        <div className="grid g2">
+          <div className="field">
+            <label>kie.ai API key {s.hasKie && <span className="muted">(saved: {s.kieApiKey})</span>}</label>
+            <input type="password" value={kieKey} placeholder={s.hasKie ? "keep saved key" : "paste key"} onChange={(e) => setKieKey(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>yir.ai API key {s.hasYir && <span className="muted">(saved: {s.yirApiKey})</span>}</label>
+            <input type="password" value={yirKey} placeholder={s.hasYir ? "keep saved key" : "paste key"} onChange={(e) => setYirKey(e.target.value)} />
+          </div>
+        </div>
+        <div className="field">
+          <label>Public app URL (providers download the reference image from here)</label>
+          <input type="url" value={s.publicBaseUrl} placeholder="https://reels.yourdomain.com" onChange={(e) => setS({ ...s, publicBaseUrl: e.target.value })} />
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <button onClick={() => test("kie")}>Test kie.ai</button>
+          <button onClick={() => test("yir")}>Test yir.ai</button>
+          <button onClick={() => test("brain")}>Test brain (Claude)</button>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Brain: watches the video and writes the plan</h2>
+        <div className="grid g2">
+          <div className="field">
+            <label>Anthropic-compatible base URL</label>
+            <input type="text" value={s.brainBaseUrl} onChange={(e) => setS({ ...s, brainBaseUrl: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Model</label>
+            <input type="text" value={s.brainModel} onChange={(e) => setS({ ...s, brainModel: e.target.value })} />
+          </div>
+        </div>
+      </div>
+
+      <RoleBox name="Reference image" help="Makes the first frame from the plan's image prompt (e.g. GPT Image on kie.ai). You can also upload your own image on each remake." value={s.image} onChange={(image) => setS({ ...s, image })} />
+      <RoleBox name="Video" help="Makes the clip from the reference image + video prompt (e.g. Muse Video 2 on yir.ai, up to 30 s)." value={s.video} onChange={(video) => setS({ ...s, video })} />
+
+      <div className="panel">
+        <h2>yir.ai models</h2>
+        <p className="muted small">Load the list to copy the exact model id, then open its parameters to adjust the video template.</p>
+        <button onClick={loadModels}>Load yir.ai models</button>
+        {models && (
+          <div style={{ maxHeight: 300, overflow: "auto", marginTop: 12 }}>
+            {models.map((m) => (
+              <div key={m.id} className="row between small" style={{ padding: "4px 0", borderBottom: "1px solid var(--line)" }}>
+                <span><code>{m.id}</code> <span className="muted">{m.type || ""} {m.name && m.name !== m.id ? `· ${m.name}` : ""}</span></span>
+                <span className="row" style={{ gap: 6 }}>
+                  <button className="link" onClick={() => showParams(m.id)}>parameters</button>
+                  <button className="link" onClick={() => setS({ ...s, video: { ...s.video, provider: "yir", model: m.id } })}>use for video</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {params && <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, maxHeight: 360, overflow: "auto", marginTop: 12 }}>{params}</pre>}
+      </div>
+
+      <button className="primary" onClick={save}>Save settings</button>
+    </>
+  );
+}

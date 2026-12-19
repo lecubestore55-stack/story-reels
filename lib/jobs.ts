@@ -20,3 +20,11 @@ export async function activeJobs(projectId: string) {
   return q(`SELECT id, type, status, payload, error, created_at FROM jobs
             WHERE project_id=$1 AND status IN ('queued','running') ORDER BY id`, [projectId]);
 }
+
+/** Queue a step of a Muse remake (one active job per remake and step). */
+export async function enqueueRemake(type: JobType, remakeId: string, payload: object = {}) {
+  const existing = await one(`SELECT id FROM jobs WHERE type=$1 AND remake_id=$2 AND status IN ('queued','running')`, [type, remakeId]);
+  if (existing) return existing.id as number;
+  const row = await one<{ id: number }>(`INSERT INTO jobs(type, remake_id, payload) VALUES ($1,$2,$3) RETURNING id`, [type, remakeId, JSON.stringify(payload)]);
+  return row!.id;
+}
