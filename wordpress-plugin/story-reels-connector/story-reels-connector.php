@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Story Reels Connector
  * Description: Receives recipe articles from your Story Reels platform: creates or updates the post, with the reference image as featured image, and sends the link back. Your site asks the platform (every 5 minutes or "Sync now"), so bot protection on the site does not block it.
- * Version: 1.0.1
+ * Version: 1.1.0
  * Requires at least: 5.6
  * Requires PHP: 7.4
  */
@@ -18,6 +18,59 @@ if (file_exists(__DIR__ . '/config.php')) require_once __DIR__ . '/config.php';
 
 function src_builtin() {
     return defined('SRC_PLATFORM') && defined('SRC_SITE') && defined('SRC_KEY');
+}
+
+/** The platform's host name (from the built-in connection or the saved settings). */
+function src_platform_host() {
+    $o = get_option(SRC_OPT, []);
+    $url = defined('SRC_PLATFORM') ? SRC_PLATFORM : ($o['platform'] ?? '');
+    return $url ? wp_parse_url($url, PHP_URL_HOST) : '';
+}
+
+/*
+ * Sites with WP_HTTP_BLOCK_EXTERNAL block every outgoing request except WP_ACCESSIBLE_HOSTS.
+ * If the site has no allow-list yet, allow only the platform (everything else stays blocked).
+ * If it already has one, src_http() reaches the platform directly with cURL instead.
+ */
+if (defined('WP_HTTP_BLOCK_EXTERNAL') && WP_HTTP_BLOCK_EXTERNAL && !defined('WP_ACCESSIBLE_HOSTS')) {
+    $src_host = src_platform_host();
+    if ($src_host) define('WP_ACCESSIBLE_HOSTS', $src_host);
+}
+
+function src_blocked($url) {
+    if (!defined('WP_HTTP_BLOCK_EXTERNAL') || !WP_HTTP_BLOCK_EXTERNAL) return false;
+    $host = wp_parse_url($url, PHP_URL_HOST);
+    $allowed = defined('WP_ACCESSIBLE_HOSTS') ? array_map('trim', explode(',', WP_ACCESSIBLE_HOSTS)) : [];
+    return !in_array($host, $allowed, true);
+}
+
+/**
+ * HTTP to the platform: WordPress HTTP API normally; direct cURL (same SSL checks) when the site's
+ * allow-list can't include the platform. Returns ['code' => int, 'body' => string, 'type' => string] or WP_Error.
+ */
+function src_http($method, $url, $headers = [], $body = null, $timeout = 30) {
+    if (!src_blocked($url)) {
+        $args = ['timeout' => $timeout, 'headers' => $headers];
+        if ($method === 'POST') { $args['body'] = $body; $res = wp_remote_post($url, $args); }
+        else $res = wp_remote_get($url, $args);
+        if (is_wp_error($res)) return $res;
+        return ['code' => (int) wp_remote_retrieve_response_code($res), 'body' => (string) wp_remote_retrieve_body($res), 'type' => (string) wp_remote_retrieve_header($res, 'content-type')];
+    }
+    if (!function_exists('curl_init')) return new WP_Error('src', 'This site blocks outgoing connections and PHP cURL is not available.');
+    $ch = curl_init($url);
+    $h = [];
+    foreach ($headers as $k => $v) $h[] = "$k: $v";
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+        CURLOPT_TIMEOUT => $timeout, CURLOPT_HTTPHEADER => $h, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
+    ]);
+    if ($method === 'POST') { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, $body); }
+    $out = curl_exec($ch);
+    if ($out === false) { $e = curl_error($ch); curl_close($ch); return new WP_Error('src', 'Connection failed: ' . $e); }
+    $r = ['code' => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), 'body' => (string) $out, 'type' => (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE)];
+    curl_close($ch);
+    return $r;
 }
 
 function src_opts() {
@@ -52,29 +105,14 @@ function src_call($method, $path, $body = null) {
     $o = src_opts();
     if (!$o['platform'] || !$o['site'] || !$o['key']) return new WP_Error('src', 'Fill in the platform URL, site id and key.');
     $url = untrailingslashit($o['platform']) . $path;
-    $args = ['timeout' => 30, 'headers' => ['x-sr-key' => $o['key'], 'Content-Type' => 'application/json']];
-    if ($method === 'GET') {
-        $res = wp_remote_get(add_query_arg('site', rawurlencode($o['site']), $url), $args);
-    } else {
-        $args['body'] = wp_json_encode(array_merge(['site' => $o['site']], (array) $body));
-        $res = wp_remote_post($url, $args);
-    }
-    if (is_wp_error($res)) return src_explain($res, $url);
-    $code = wp_remote_retrieve_response_code($res);
-    $data = json_decode(wp_remote_retrieve_body($res), true);
-    if ($code >= 400) return new WP_Error('src', 'Platform ' . $code . ': ' . ($data['error'] ?? substr(wp_remote_retrieve_body($res), 0, 200)));
+    $headers = ['x-sr-key' => $o['key'], 'Content-Type' => 'application/json'];
+    $res = $method === 'GET'
+        ? src_http('GET', add_query_arg('site', rawurlencode($o['site']), $url), $headers)
+        : src_http('POST', $url, $headers, wp_json_encode(array_merge(['site' => $o['site']], (array) $body)));
+    if (is_wp_error($res)) return $res;
+    $data = json_decode($res['body'], true);
+    if ($res['code'] >= 400) return new WP_Error('src', 'Platform ' . $res['code'] . ': ' . ($data['error'] ?? substr($res['body'], 0, 200)));
     return $data;
-}
-
-/** Turn "blocked by WP_HTTP_BLOCK_EXTERNAL" into the exact line to add to wp-config.php. */
-function src_explain($err, $url) {
-    $host = wp_parse_url($url, PHP_URL_HOST);
-    if (defined('WP_HTTP_BLOCK_EXTERNAL') && WP_HTTP_BLOCK_EXTERNAL) {
-        $allowed = defined('WP_ACCESSIBLE_HOSTS') ? WP_ACCESSIBLE_HOSTS : '';
-        $line = $allowed ? "define( 'WP_ACCESSIBLE_HOSTS', '" . $allowed . "," . $host . "' );" : "define( 'WP_ACCESSIBLE_HOSTS', '" . $host . "' );";
-        return new WP_Error('src', "This site blocks outgoing connections (WP_HTTP_BLOCK_EXTERNAL in wp-config.php). Allow the platform: in wp-config.php " . ($allowed ? "replace the WP_ACCESSIBLE_HOSTS line with" : "add below WP_HTTP_BLOCK_EXTERNAL") . ": " . $line . " Then click Sync now.");
-    }
-    return $err;
 }
 
 function src_category_id($name) {
@@ -95,13 +133,13 @@ function src_author() {
 
 /** Download the image from the platform's signed link and add it to the media library. */
 function src_sideload($url, $post_id, $slug, $alt) {
-    $res = wp_remote_get($url, ['timeout' => 60]);
-    if (is_wp_error($res)) return src_explain($res, $url);
-    if (wp_remote_retrieve_response_code($res) !== 200) return new WP_Error('src', 'HTTP ' . wp_remote_retrieve_response_code($res) . ' (the link may have expired: click Publish again on the platform)');
-    $type = wp_remote_retrieve_header($res, 'content-type');
+    $res = src_http('GET', $url, [], null, 60);
+    if (is_wp_error($res)) return $res;
+    if ($res['code'] !== 200) return new WP_Error('src', 'HTTP ' . $res['code'] . ' (the link may have expired: click Publish again on the platform)');
+    $type = $res['type'];
     $ext = strpos($type, 'jpeg') !== false ? 'jpg' : (strpos($type, 'webp') !== false ? 'webp' : 'png');
     $tmp = wp_tempnam('src-image');
-    file_put_contents($tmp, wp_remote_retrieve_body($res));
+    file_put_contents($tmp, $res['body']);
     $file = ['name' => sanitize_file_name(($slug ?: 'recipe') . '.' . $ext), 'tmp_name' => $tmp];
     $id = media_handle_sideload($file, $post_id, sanitize_text_field($alt));
     if (is_wp_error($id)) { @unlink($tmp); return $id; }
@@ -239,13 +277,6 @@ function src_page() {
            <button class="button" name="src_sync" value="1">Sync now</button></p>
       </form>
       <p class="description">The site checks the platform every 5 minutes (WordPress cron runs when the site gets visits).</p>
-      <?php if (defined('WP_HTTP_BLOCK_EXTERNAL') && WP_HTTP_BLOCK_EXTERNAL && $o['platform']):
-        $host = wp_parse_url($o['platform'], PHP_URL_HOST);
-        $allowed = defined('WP_ACCESSIBLE_HOSTS') ? array_map('trim', explode(',', WP_ACCESSIBLE_HOSTS)) : [];
-        if (!in_array($host, $allowed, true)): ?>
-        <div class="notice notice-warning"><p><b>This site blocks outgoing connections</b> (WP_HTTP_BLOCK_EXTERNAL in wp-config.php), so it can't reach the platform. Add this line to wp-config.php, below WP_HTTP_BLOCK_EXTERNAL<?php echo $allowed ? ' (replace your WP_ACCESSIBLE_HOSTS line)' : ''; ?>:</p>
-        <p><code>define( 'WP_ACCESSIBLE_HOSTS', '<?php echo esc_html(implode(',', array_filter(array_merge($allowed, [$host])))); ?>' );</code></p></div>
-      <?php endif; endif; ?>
       <h2>Last activity</h2>
       <pre style="background:#fff;padding:10px;max-height:320px;overflow:auto"><?php echo esc_html(implode("\n", $log) ?: 'Nothing yet.'); ?></pre>
     </div>
