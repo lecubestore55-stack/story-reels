@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 // the same paid task instead of starting (and paying for) another one.
 export const POST = route(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  const { step } = await req.json();
+  const body = await req.json();
+  const { step } = body;
   const u = await currentUser(req);
   const r = await getRemake(id);
   if (!canSee(u, r.owner_id)) return fail("Not found", 404);
@@ -32,7 +33,7 @@ export const POST = route(async (req: Request, { params }: { params: Promise<{ i
     await enqueueRemake("remake_video", id);
   } else if (step === "voice") {
     if (!r.video_path) return fail("Generate the video first");
-    await enqueueRemake("remake_voice", id);
+    await enqueueRemake("remake_voice", id, { reuse: !!body.reuse });
   } else if (step === "recipe") {
     if (!r.plan) return fail("Analyze the video first");
     await enqueueRemake("remake_recipe", id);

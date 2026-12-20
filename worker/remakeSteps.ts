@@ -17,6 +17,8 @@ import { fetchRecipe } from "../lib/recipeSource";
 import { ALL_VOICES, TTS_ENDPOINT, TTS_PRICE_PER_CHAR } from "../lib/config";
 import { falError, run as falRun } from "../lib/ai/fal";
 import { addVoiceOver } from "../lib/remake/media";
+import { buildAss, burnCaptions, wordsFromTts } from "../lib/remake/captions";
+import { videoSize } from "../lib/ffmpeg";
 
 const tmp = (id: string, name: string) => path.join(abs(`remakes/${id}`), `tmp_${name}_${Date.now()}`);
 
@@ -184,38 +186,57 @@ export async function remakeCaption(id: string) {
 export const DEFAULT_NARRATOR = "Jessica";
 const PRESETS = ["Aria", "Roger", "Sarah", "Laura", "Charlie", "George", "Callum", "River", "Liam", "Charlotte", "Alice", "Matilda", "Will", "Jessica", "Eric", "Chris", "Brian", "Daniel", "Lily", "Rachel", "Bill", "Adam"];
 
-/** Read the voice script with ElevenLabs (through fal, your FAL_KEY) and mix it into the generated video. */
-export async function remakeVoice(id: string) {
+/**
+ * Read the voice script with ElevenLabs (through fal, your FAL_KEY), mix it into the generated video,
+ * and burn CapCut-style captions timed on the voice. payload.reuse = keep the existing voice (only
+ * re-render, e.g. captions switched on/off), no new ElevenLabs call.
+ */
+export async function remakeVoice(id: string, payload: { reuse?: boolean } = {}) {
   const r = await getRemake(id);
   if (!r.plan) throw new Error("Analyze the video first");
   if (!r.video_path) throw new Error("Generate the video first");
   const text = r.plan.voice_text.replace(/\s+/g, " ").trim();
   if (!text) throw new Error("The plan has no voice script");
-  const s = await getIntegrations();
-  const ok = (v?: string | null) => !!v && (ALL_VOICES.includes(v) || PRESETS.includes(v) || isVoiceId(v));
-  const voice = [r.narrator, s.defaultVoice[r.market]].find(ok) || DEFAULT_NARRATOR;
-  const code = r.market === "us" ? "en" : "pl";
-  // If one ElevenLabs model refuses or fails, the next one usually works.
-  const engines: { endpoint: string; input: Record<string, unknown> }[] = [
-    { endpoint: TTS_ENDPOINT, input: { text, voice, language_code: code, stability: 0.5 } },
-    { endpoint: "fal-ai/elevenlabs/tts/multilingual-v2", input: { text, voice, stability: 0.5 } },
-  ];
-  let out: any;
-  let last = "";
-  for (const e of engines) {
-    try { out = await falRun(e.endpoint, e.input); break; } catch (err) { last = falError(err); }
-  }
-  if (!out && isVoiceId(voice)) last = `voice ID ${voice} was refused (check it in ElevenLabs, or pick another voice). ${last}`;
-  const audioUrl = out?.audio?.url || out?.audio_url;
-  if (!audioUrl) throw new Error(`ElevenLabs (fal) failed: ${last.slice(0, 400) || "no audio returned"}`);
   const n = Date.now().toString(36);
-  const voiceRel = await downloadTo(audioUrl, `remakes/${id}/voice_${n}.mp3`);
-  const finalRel = `remakes/${id}/final_${n}.mp4`;
-  const fit = await addVoiceOver(abs(r.video_path), abs(voiceRel), abs(finalRel));
-  await logUsage({ userId: r.owner_id, remakeId: id, kind: "voice", provider: "fal", model: "elevenlabs", units: text.length, costUsd: text.length * TTS_PRICE_PER_CHAR });
-  await setRemake(id, {
-    voice_path: voiceRel,
-    final_path: finalRel,
-    error: fit.tooLong ? `voice: the voice (${fit.speechSeconds.toFixed(1)} s) is longer than the video (${fit.videoSeconds.toFixed(1)} s) even sped up; shorten the voice script and add the voice again.` : null,
-  });
+  let voiceRel = r.voice_path;
+  let words = r.voice_words;
+
+  if (!payload.reuse || !voiceRel || !words) {
+    const s = await getIntegrations();
+    const ok = (v?: string | null) => !!v && (ALL_VOICES.includes(v) || PRESETS.includes(v) || isVoiceId(v));
+    const voice = [r.narrator, s.defaultVoice[r.market]].find(ok) || DEFAULT_NARRATOR;
+    const code = MARKETS[r.market]?.code || "en";
+    // If one ElevenLabs model refuses or fails, the next one usually works.
+    const engines: { endpoint: string; input: Record<string, unknown> }[] = [
+      { endpoint: TTS_ENDPOINT, input: { text, voice, language_code: code, stability: 0.5, timestamps: true } },
+      { endpoint: "fal-ai/elevenlabs/tts/multilingual-v2", input: { text, voice, stability: 0.5, timestamps: true } },
+    ];
+    let out: any;
+    let last = "";
+    for (const e of engines) {
+      try { out = await falRun(e.endpoint, e.input); break; } catch (err) { last = falError(err); }
+    }
+    if (!out && isVoiceId(voice)) last = `voice ID ${voice} was refused (check it in ElevenLabs, or pick another voice). ${last}`;
+    const audioUrl = out?.audio?.url || out?.audio_url;
+    if (!audioUrl) throw new Error(`ElevenLabs (fal) failed: ${last.slice(0, 400) || "no audio returned"}`);
+    voiceRel = await downloadTo(audioUrl, `remakes/${id}/voice_${n}.mp3`);
+    words = wordsFromTts(out, text, await duration(abs(voiceRel)));
+    await logUsage({ userId: r.owner_id, remakeId: id, kind: "voice", provider: "fal", model: "elevenlabs", units: text.length, costUsd: text.length * TTS_PRICE_PER_CHAR });
+    await setRemake(id, { voice_path: voiceRel, voice_words: words });
+  }
+
+  const mixed = `remakes/${id}/mixed_${n}.mp4`;
+  const fit = await addVoiceOver(abs(r.video_path), abs(voiceRel), abs(mixed));
+  let finalRel = mixed;
+  if (r.captions && words?.words.length) {
+    const { width, height } = await videoSize(abs(mixed));
+    const ass = buildAss(words.words, { width, height, delay: 0.2, tempo: fit.tempo, videoSeconds: fit.videoSeconds, rtl: !!(MARKETS[r.market] as any)?.rtl });
+    finalRel = `remakes/${id}/final_${n}.mp4`;
+    await burnCaptions(abs(mixed), abs(`remakes/${id}/captions_${n}.ass`), abs(finalRel), ass);
+  }
+  const notes = [
+    fit.tooLong ? `the voice (${fit.speechSeconds.toFixed(1)} s) is longer than the video (${fit.videoSeconds.toFixed(1)} s) even sped up; shorten the voice script and add the voice again` : "",
+    r.captions && words && !words.timed ? "captions timed approximately (the voice came without word timings)" : "",
+  ].filter(Boolean);
+  await setRemake(id, { final_path: finalRel, error: notes.length ? `voice: ${notes.join("; ")}.` : null });
 }

@@ -36,7 +36,7 @@ async function handle(job: any) {
     case "remake_review": return remakeReview(job.remake_id);
     case "remake_caption": return remakeCaption(job.remake_id);
     case "remake_recipe": return remakeRecipe(job.remake_id);
-    case "remake_voice": return remakeVoice(job.remake_id);
+    case "remake_voice": return remakeVoice(job.remake_id, payload);
     default: throw new Error(`Unknown job type ${job.type}`);
   }
 }

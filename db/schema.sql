@@ -141,3 +141,6 @@ CREATE INDEX IF NOT EXISTS remakes_owner_idx ON remakes(owner_id, created_at);
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS narrator text;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS voice_path text;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS final_path text;
+-- CapCut-style captions timed on the voice.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS captions boolean NOT NULL DEFAULT true;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS voice_words jsonb;

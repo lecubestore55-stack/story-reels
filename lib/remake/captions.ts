@@ -1,0 +1,129 @@
+// CapCut-style captions burned into the video, timed on the ElevenLabs voice word by word:
+// 2-3 words at a time, big bold white text with a black outline, the spoken word in yellow,
+// a small "pop" when each group appears.
+import { writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+
+export interface Word { text: string; start: number; end: number }
+
+const num = (v: any) => (typeof v === "number" && isFinite(v) ? v : Number(v));
+
+/** Word timings from fal's ElevenLabs output, whatever shape it has; even split as a fallback. */
+export function wordsFromTts(out: any, text: string, speechSeconds: number): { words: Word[]; timed: boolean } {
+  // 1) a list of words with times
+  const list = out?.timestamps || out?.words || out?.word_timestamps;
+  if (Array.isArray(list) && list.length) {
+    const words = list
+      .map((w: any) => ({ text: String(w.text ?? w.word ?? "").trim(), start: num(w.start ?? w.start_time ?? w.start_s), end: num(w.end ?? w.end_time ?? w.end_s) }))
+      .filter((w: Word) => w.text && isFinite(w.start) && isFinite(w.end));
+    if (words.length) return { words, timed: true };
+  }
+  // 2) ElevenLabs character alignment
+  const al = out?.alignment || out?.normalized_alignment || out?.timestamps?.alignment;
+  if (al?.characters?.length && al.character_start_times_seconds?.length) {
+    const words: Word[] = [];
+    let cur: Word | null = null;
+    al.characters.forEach((ch: string, i: number) => {
+      const st = num(al.character_start_times_seconds[i]);
+      const en = num(al.character_end_times_seconds?.[i] ?? st);
+      if (/\s/.test(ch)) { if (cur) words.push(cur); cur = null; return; }
+      if (!cur) cur = { text: ch, start: st, end: en };
+      else { cur.text += ch; cur.end = en; }
+    });
+    if (cur) words.push(cur);
+    if (words.length) return { words, timed: true };
+  }
+  // 3) fallback: spread the words over the speech by their length
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const weight = tokens.map((t) => t.length + 2);
+  const total = weight.reduce((a, b) => a + b, 0) || 1;
+  let t = 0;
+  const words = tokens.map((tok, i) => {
+    const d = (speechSeconds * weight[i]) / total;
+    const w = { text: tok, start: t, end: t + d };
+    t += d;
+    return w;
+  });
+  return { words, timed: false };
+}
+
+const ts = (s: number) => {
+  const cs = Math.max(0, Math.round(s * 100));
+  const h = Math.floor(cs / 360000), m = Math.floor((cs % 360000) / 6000), sec = Math.floor((cs % 6000) / 100), c = cs % 100;
+  return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
+};
+const clean = (s: string) => s.replace(/\\/g, "/").replace(/[{}]/g, (m) => (m === "{" ? "(" : ")"));
+
+/** Group words into short captions: max 3 words / ~18 characters, a new group after . ! ? */
+function chunks(words: Word[]): Word[][] {
+  const out: Word[][] = [];
+  let cur: Word[] = [];
+  for (const w of words) {
+    const len = cur.reduce((a, x) => a + x.text.length + 1, 0) + w.text.length;
+    if (cur.length && (cur.length >= 3 || len > 18)) { out.push(cur); cur = []; }
+    cur.push(w);
+    if (/[.!?…:]$/.test(w.text)) { out.push(cur); cur = []; }
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/**
+ * ASS subtitle file. `delay` and `tempo` map voice times to video times (the voice is started
+ * after a short pause and may be sped up to fit the clip).
+ */
+export function buildAss(words: Word[], o: { width: number; height: number; delay: number; tempo: number; videoSeconds: number; rtl?: boolean }): string {
+  const map = (t: number) => o.delay + t / o.tempo;
+  const W = o.width, H = o.height;
+  const size = Math.round(H * 0.058);
+  const head = `[Script Info]
+ScriptType: v4.00+
+PlayResX: ${W}
+PlayResY: ${H}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(3, Math.round(H * 0.0055))},${Math.max(1, Math.round(H * 0.002))},2,${Math.round(W * 0.07)},${Math.round(W * 0.07)},${Math.round(H * 0.26)},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+  const groups = chunks(words);
+  const lines: string[] = [];
+  groups.forEach((g, gi) => {
+    const gStart = map(g[0].start);
+    const next = groups[gi + 1];
+    let gEnd = map(g[g.length - 1].end);
+    if (next && map(next[0].start) - gEnd < 0.35) gEnd = map(next[0].start); // no flicker between groups
+    gEnd = Math.min(gEnd + (next ? 0 : 0.4), o.videoSeconds);
+    if (o.rtl) {
+      // Right-to-left (Hebrew…): an inline colour tag breaks the word order in libass, so the whole
+      // group is shown in one colour, with the same pop.
+      lines.push(`Dialogue: 0,${ts(gStart)},${ts(gEnd)},Cap,,0,0,0,,{\\fscx112\\fscy112\\t(0,90,\\fscx100\\fscy100)}${clean(g.map((x) => x.text).join(" "))}`);
+      return;
+    }
+    g.forEach((w, wi) => {
+      const st = wi === 0 ? gStart : map(w.start);
+      const en = wi < g.length - 1 ? map(g[wi + 1].start) : gEnd;
+      if (en <= st) return;
+      const text = g.map((x, xi) => (xi === wi ? `{\\c&H00D7FF&}${clean(x.text)}{\\c&HFFFFFF&}` : clean(x.text))).join(" ");
+      const pop = wi === 0 ? "{\\fscx112\\fscy112\\t(0,90,\\fscx100\\fscy100)}" : "";
+      lines.push(`Dialogue: 0,${ts(st)},${ts(en)},Cap,,0,0,0,,${pop}${text}`);
+    });
+  });
+  return head + lines.join("\n") + "\n";
+}
+
+export async function burnCaptions(video: string, assFile: string, output: string, ass: string) {
+  await writeFile(assFile, ass, "utf8");
+  const esc = assFile.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+  await new Promise<void>((resolve, reject) => {
+    const p = spawn("ffmpeg", ["-y", "-i", video, "-vf", `subtitles='${esc}'`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", output], { stdio: ["ignore", "ignore", "pipe"] });
+    let err = "";
+    p.stderr.on("data", (d) => (err += d));
+    p.on("error", reject);
+    p.on("close", (c) => (c === 0 ? resolve() : reject(new Error(`captions failed: ${err.slice(-600)}`))));
+  });
+}

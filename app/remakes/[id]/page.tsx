@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import { Badge, api, postJson, usePolling } from "../../ui";
+import { MARKETS, MARKET_KEYS, market as marketDef } from "@/lib/remake/markets";
 
 const RUNNING = ["uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
 
@@ -56,9 +57,9 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
   const STEP: Record<string, string> = { remake_analyze: "planning (usually 30-90 s)", remake_image: "making the image (about 1 min)", remake_video: "making the video (3-10 min)", remake_review: "reviewing the video", remake_caption: "writing the Facebook text", remake_recipe: "writing the website recipe", remake_voice: "adding the ElevenLabs voice" };
 
   const patch = async (body: object) => { try { setData(await postJson(`/api/remakes/${id}`, body, "PATCH")); } catch (e: any) { setMsg(e.message); } };
-  const run = async (step: string) => {
+  const run = async (step: string, extra: object = {}) => {
     setMsg("");
-    try { await postJson(`/api/remakes/${id}/run`, { step }); setData({ ...r, status: { analyze: "analyzing", image: "image_generating", video: "video_generating", review: "reviewing" }[step] }); }
+    try { await postJson(`/api/remakes/${id}/run`, { step, ...extra }); setData({ ...r, status: { analyze: "analyzing", image: "image_generating", video: "video_generating", review: "reviewing" }[step] }); }
     catch (e: any) { setMsg(e.message); }
   };
   const uploadRef = async (f: File) => {
@@ -86,7 +87,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
           <h2>Original</h2>
           <video className="media vert" src={r.source_url} controls preload="metadata" />
           <div className="grid g2" style={{ marginTop: 10 }}>
-            <select value={r.market} onChange={(e) => patch({ market: e.target.value })}><option value="pl">Poland</option><option value="us">USA</option></select>
+            <select value={r.market} onChange={(e) => patch({ market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select>
             <input type="number" min={3} max={30} placeholder="length s" defaultValue={r.target_seconds || ""} onBlur={(e) => patch({ target_seconds: Number(e.target.value) || null })} />
           </div>
           <select style={{ marginTop: 8 }} value={r.voice_mode} onChange={(e) => patch({ voice_mode: e.target.value })}>
@@ -120,10 +121,14 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
               <select style={{ width: 220 }} value={r.narrator || r.default_voice || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })}>
                 {(r.voices || []).map((v: any) => <option key={v.value} value={v.value}>{v.label}</option>)}
               </select>
+              <label className="small row" style={{ gap: 6 }}>
+                <input type="checkbox" checked={!!r.captions} disabled={busy} onChange={async (e) => { await patch({ captions: e.target.checked }); if (r.voice_path) run("voice", { reuse: true }); }} />
+                Captions (CapCut style)
+              </label>
               <button className="primary" disabled={busy} onClick={() => run("voice")}>{r.final_url ? "Make the voice again" : "Add the voice"}</button>
             </div>
           </div>
-          <p className="muted small">Reads the voice script below ({r.market === "us" ? "English" : "Polish"}) and puts it on the video, with the video's natural sounds kept quietly underneath.{r.voice_mode === "elevenlabs" ? " Done automatically after each new video." : " Tip: choose \"Sounds only + ElevenLabs script\" and re-plan, so the video model doesn't speak too."}</p>
+          <p className="muted small">Reads the voice script below ({marketDef(r.market).language}) and puts it on the video, with the video's natural sounds kept quietly underneath.{r.voice_mode === "elevenlabs" ? " Done automatically after each new video." : " Tip: choose \"Sounds only + ElevenLabs script\" and re-plan, so the video model doesn't speak too."}</p>
           {r.final_url && (
             <div className="grid g3">
               <div>

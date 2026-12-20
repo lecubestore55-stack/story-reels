@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Badge, api, usePolling } from "../ui";
+import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface Row { id: string; title: string; status: string; error: string | null; market: string; dish: string | null; owner: string | null; source_url: string; video_url: string | null; reference_url: string | null }
 
@@ -32,7 +33,7 @@ export default function RemakesPage() {
             <div className="field"><label>Video (MP4, MOV, WEBM, up to 300 MB)</label><input type="file" name="video" accept="video/mp4,video/quicktime,video/webm,.m4v" required /></div>
             <div className="field"><label>Name (optional)</label><input type="text" name="title" placeholder="e.g. Caramel cheesecake bars" /></div>
             <div className="grid g3">
-              <div className="field"><label>Market</label><select name="market" defaultValue="pl"><option value="pl">Poland (Polish)</option><option value="us">USA (English)</option></select></div>
+              <div className="field"><label>Market</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
               <div className="field"><label>Length (s, max 30)</label><input type="number" name="target_seconds" min={3} max={30} placeholder="same" /></div>
               <div className="field"><label>Voice</label><select name="voice_mode" defaultValue="in_model"><option value="in_model">In the video model</option><option value="elevenlabs">Sounds only + ElevenLabs script</option></select></div>
             </div>
@@ -56,7 +57,7 @@ export default function RemakesPage() {
               : r.reference_url ? <img className="media vert" src={r.reference_url} alt="" />
               : <video className="media vert" src={r.source_url} preload="metadata" muted />}
             <a className="title" href={`/remakes/${r.id}`}>{r.title}</a>
-            <div className="row between"><Badge status={r.status} /><span className="muted small">{r.market.toUpperCase()}{r.owner ? ` · ${r.owner}` : ""}</span></div>
+            <div className="row between"><Badge status={r.status} /><span className="muted small">{(MARKETS as any)[r.market]?.label || r.market}{r.owner ? ` · ${r.owner}` : ""}</span></div>
             {r.dish && <p className="muted small">{r.dish}</p>}
             {r.error && <p className="small" style={{ color: "var(--bad)" }}>{r.error}</p>}
           </div>

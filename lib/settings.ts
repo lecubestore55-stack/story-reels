@@ -28,9 +28,9 @@ export interface Integrations {
   publicBaseUrl: string;  // e.g. https://reels.example.com, used to give providers a link to the reference image
   brainFallbackModels: string; // comma separated, tried when the main model keeps failing
   /** ElevenLabs voices saved by the admin (e.g. native Polish voices from the ElevenLabs Voice Library, by voice ID). */
-  voices: { name: string; id: string; market: "pl" | "us" }[];
+  voices: { name: string; id: string; market: string }[];
   /** Voice used when a remake has none chosen: a saved voice ID or a preset name. */
-  defaultVoice: { pl: string; us: string };
+  defaultVoice: Record<string, string>;
   /** Estimated prices, only used for the usage/cost counters per agent. */
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
@@ -116,7 +116,7 @@ export async function saveIntegrations(input: Partial<Integrations>) {
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(old.defaultVoice || {}), ...(input.defaultVoice || {}) },
     voices: Array.isArray(input.voices)
       ? input.voices
-          .map((x: any) => ({ name: String(x.name || "").trim().slice(0, 60), id: String(x.id || "").trim(), market: x.market === "us" ? "us" : "pl" }))
+          .map((x: any) => ({ name: String(x.name || "").trim().slice(0, 60), id: String(x.id || "").trim(), market: String(x.market || "pl") }))
           .filter((x) => x.name && isVoiceId(x.id))
       : old.voices || [],
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),

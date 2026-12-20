@@ -5,6 +5,7 @@ import { enqueueRemake } from "@/lib/jobs";
 import { fail, json, route } from "@/lib/http";
 import { fileUrl, saveBuffer } from "@/lib/storage";
 import { currentUser } from "@/lib/currentUser";
+import { isMarket } from "@/lib/remake/markets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export const POST = route(async (req: Request) => {
   const id = randomUUID();
   const rel = `remakes/${id}/source${ext === ".m4v" ? ".mp4" : ext}`;
   await saveBuffer(rel, Buffer.from(await video.arrayBuffer()));
-  const market = form.get("market") === "us" ? "us" : "pl";
+  const market = isMarket(form.get("market")) ? String(form.get("market")) : "pl";
   const secs = Number(form.get("target_seconds") || 0);
   const voice = form.get("voice_mode") === "elevenlabs" ? "elevenlabs" : "in_model";
   const title = String(form.get("title") || "").trim() || video.name.replace(/\.[^.]+$/, "").slice(0, 80);

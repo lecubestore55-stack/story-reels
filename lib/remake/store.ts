@@ -27,6 +27,8 @@ export interface RemakeRow {
   narrator: string | null;
   voice_path: string | null;
   final_path: string | null;
+  captions: boolean;
+  voice_words: { words: { text: string; start: number; end: number }[]; timed: boolean } | null;
   created_at: string;
 }
 

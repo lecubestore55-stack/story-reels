@@ -2,11 +2,7 @@ import { z } from "zod";
 
 // The muse-video-remake skill, as the system prompt of the "brain" (Claude).
 // Edit the wording here to change how every remake is planned.
-export const MARKETS = {
-  pl: { label: "Poland", language: "Polish", wordsPerSecond: 2, cta: "Sekret w pierwszym komentarzu!" },
-  us: { label: "USA", language: "American English", wordsPerSecond: 2.5, cta: "The secret's in the first comment!" },
-} as const;
-export type Market = keyof typeof MARKETS;
+export { MARKETS, market, type Market } from "./markets";
 
 export const REMAKE_SYSTEM = `You remake proven viral food videos for Facebook Reels pages. You receive frames of the ORIGINAL video (in time order, with timestamps), its duration and audio info. You plan ONE new video clip (max 30 seconds) for an AI video model (Muse 2 or similar) that keeps the same scenes, order, meaning and hook, freshly generated. Never copy the original's watermark, logo, on-screen text or creator brand.
 
