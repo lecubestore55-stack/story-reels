@@ -1,0 +1,96 @@
+// WordPress sites as seen by one user: agents add and manage their own, the admin sees all.
+// Stored inside the integrations settings (app_settings), keys encrypted.
+import { one, q } from "./db";
+import { encrypt } from "./secrets";
+import { randomKey, type WpSite } from "./settings";
+import type { CurrentUser } from "./currentUser";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { makeZip } from "./zip";
+
+async function raw(): Promise<any> {
+  return (await one<{ value: any }>(`SELECT value FROM app_settings WHERE key='integrations'`))?.value || {};
+}
+async function save(value: any) {
+  await q(
+    `INSERT INTO app_settings(key, value) VALUES ('integrations',$1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`,
+    [JSON.stringify(value)],
+  );
+}
+
+/** Sites this user may use: their own; agents also get the admin's sites (to publish, not to manage). */
+export const canUseSite = (u: CurrentUser, w: { ownerId?: string }) => u.role === "admin" || (w.ownerId || "admin") === u.uid || (w.ownerId || "admin") === "admin";
+export const canManageSite = (u: CurrentUser, w: { ownerId?: string }) => u.role === "admin" || (w.ownerId || "admin") === u.uid;
+
+export async function addSite(u: CurrentUser, input: { name: string; url: string; markets: string[]; category?: string; status?: string; imageInContent?: boolean }) {
+  const v = await raw();
+  const url = String(input.url || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\/([^\s/]+\.[^\s/]+|localhost(:\d+)?)/i.test(url)) throw Object.assign(new Error("Write the site address, e.g. https://my-recipes.com"), { status: 400 });
+  const site: WpSite = {
+    id: Math.random().toString(36).slice(2, 8),
+    name: String(input.name || url.replace(/^https?:\/\//, "")).trim().slice(0, 60),
+    url,
+    username: "",
+    appPassword: "",
+    markets: (input.markets || []).map(String),
+    category: String(input.category || "").trim(),
+    status: input.status === "publish" ? "publish" : "draft",
+    imageInContent: !!input.imageInContent,
+    mode: "plugin",
+    siteKey: encrypt(randomKey()),
+    ownerId: u.uid,
+  };
+  v.wpSites = [...(v.wpSites || []), site];
+  await save(v);
+  return site.id;
+}
+
+export async function updateSite(u: CurrentUser, id: string, f: Partial<WpSite>) {
+  const v = await raw();
+  const list: any[] = v.wpSites || [];
+  const i = list.findIndex((w) => w.id === id);
+  if (i < 0 || !canManageSite(u, list[i])) throw Object.assign(new Error("Site not found"), { status: 404 });
+  const w = { ...list[i] };
+  if (typeof f.name === "string") w.name = f.name.slice(0, 60);
+  if (typeof f.category === "string") w.category = f.category.trim();
+  if (f.status === "draft" || f.status === "publish") w.status = f.status;
+  if (Array.isArray(f.markets)) w.markets = f.markets.map(String);
+  if (typeof f.imageInContent === "boolean") w.imageInContent = f.imageInContent;
+  if ((f as any).newKey) w.siteKey = encrypt(randomKey()); // old plugin downloads stop working
+  list[i] = w;
+  v.wpSites = list;
+  await save(v);
+}
+
+export async function removeSite(u: CurrentUser, id: string) {
+  const v = await raw();
+  const w = (v.wpSites || []).find((x: any) => x.id === id);
+  if (!w || !canManageSite(u, w)) throw Object.assign(new Error("Site not found"), { status: 404 });
+  v.wpSites = (v.wpSites || []).filter((x: any) => x.id !== id);
+  await save(v);
+}
+
+/** Called by the plugin on every check: lets the page show "connected, last seen …". */
+export async function touchSite(id: string, homeUrl?: string) {
+  const v = await raw();
+  const list: any[] = v.wpSites || [];
+  const w = list.find((x) => x.id === id);
+  if (!w) return;
+  const last = w.lastSeen ? Date.parse(w.lastSeen) : 0;
+  if (Date.now() - last < 60_000 && (!homeUrl || homeUrl === w.homeUrl)) return; // avoid a write on every call
+  w.lastSeen = new Date().toISOString();
+  if (homeUrl) w.homeUrl = homeUrl.slice(0, 200);
+  await save(v);
+}
+
+/** The plugin zip with this site's connection built in (config.php): upload, activate, done. */
+export async function pluginZip(site: WpSite, platformUrl: string): Promise<Buffer> {
+  const php = await readFile(path.join(process.cwd(), "wordpress-plugin/story-reels-connector/story-reels-connector.php"));
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const config = `<?php\n// Connection to your Story Reels platform, made for "${esc(site.name)}". Keep this file private.\nif (!defined('ABSPATH')) exit;\ndefine('SRC_PLATFORM', '${esc(platformUrl)}');\ndefine('SRC_SITE', '${esc(site.id)}');\ndefine('SRC_KEY', '${esc(site.siteKey)}');\n`;
+  return makeZip([
+    { name: "story-reels-connector/", data: Buffer.alloc(0) },
+    { name: "story-reels-connector/story-reels-connector.php", data: php },
+    { name: "story-reels-connector/config.php", data: config },
+  ]);
+}

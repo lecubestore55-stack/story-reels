@@ -112,6 +112,10 @@ A third workflow, next to story and recipe reels: **remake a proven food video a
 - On each remake, paste the **recipe description** (the original caption) and/or the **recipe website link**: Claude uses those exact ingredients and quantities.
 - When the video is ready, the app writes the **reel description** (short, no emoji) and the **first comment with the ingredients** and your article link, ready to copy.
 
+### WordPress sites (agents can do it alone)
+
+**🌐 My sites** (agents and admin): add the site (address, country, category, draft or publish), click **Download plugin**, then in WordPress **Plugins → Add New → Upload Plugin → Activate**. The plugin comes already connected (its `config.php` holds the site id and key), so there is nothing to copy. The site checks the platform every 5 minutes, which works even behind hosting bot protection (LiteSpeed, Cloudflare). On a remake, **Publish to WordPress** sends the recipe with the reference image as the featured image, and the link goes into the first comment. Agents manage their own sites and can also publish to the admin's sites. Plugin source: `wordpress-plugin/`.
+
 Paid tasks are resumed after a worker restart (same task id / Idempotency-Key), not paid twice. Files are downloaded to your volume right away (providers delete them after 7 to 14 days).
 
 ## Changing models

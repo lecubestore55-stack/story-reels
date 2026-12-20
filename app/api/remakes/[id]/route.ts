@@ -8,6 +8,7 @@ import { captionComment, captionDescription, description, firstComment } from "@
 import { canSee, currentUser } from "@/lib/currentUser";
 import { ALL_VOICES } from "@/lib/config";
 import { isMarket } from "@/lib/remake/markets";
+import { canUseSite } from "@/lib/wpSites";
 import { getIntegrations, isVoiceId } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ async function voiceChoices(market: string) {
   ];
 }
 
-async function view(id: string) {
+async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser) {
   const r = await getRemake(id);
   const jobs = await q(`SELECT type, status, error, started_at, created_at, now() AS now FROM jobs WHERE remake_id=$1 AND status IN ('queued','running') ORDER BY id`, [id]);
   const articleUrl = (r.plan as any)?.article_url || "";
@@ -45,6 +46,7 @@ async function view(id: string) {
     voices: await voiceChoices(r.market),
     default_voice: (await getIntegrations()).defaultVoice[r.market] || "Jessica",
     wp_sites: (await getIntegrations()).wpSites
+      .filter((w) => !viewer || canUseSite(viewer, w))
       .map((w) => ({ id: w.id, name: w.name, url: w.url, status: w.status, forMarket: w.markets.includes(r.market) }))
       .sort((a, b) => Number(b.forMarket) - Number(a.forMarket)),
     jobs,
@@ -59,7 +61,7 @@ async function view(id: string) {
 export const GET = route(async (req: Request, { params }: Ctx) => {
   const { id } = await params;
   await load(req, id);
-  return json(await view(id));
+  return json(await view(id, await currentUser(req)));
 });
 
 // Edit settings of the remake, or any text of the plan before generating.
@@ -90,7 +92,7 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
     fields.plan = plan;
   }
   if (Object.keys(fields).length) await setRemake(id, fields);
-  return json(await view(id));
+  return json(await view(id, await currentUser(req)));
 });
 
 export const DELETE = route(async (req: Request, { params }: Ctx) => {

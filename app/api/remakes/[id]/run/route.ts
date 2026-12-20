@@ -3,6 +3,7 @@ import { enqueueRemake } from "@/lib/jobs";
 import { getRemake, setRemake } from "@/lib/remake/store";
 import { getIntegrations } from "@/lib/settings";
 import { canSee, currentUser } from "@/lib/currentUser";
+import { canUseSite } from "@/lib/wpSites";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,8 @@ export const POST = route(async (req: Request, { params }: { params: Promise<{ i
     await enqueueRemake("remake_video", id);
   } else if (step === "publish") {
     if (!r.plan?.website_recipe) return fail("Write the website recipe first");
-    if (!s.wpSites.some((w) => w.id === (body.siteId || r.wp?.siteId))) return fail("Choose a WordPress site");
+    const site = s.wpSites.find((w) => w.id === (body.siteId || r.wp?.siteId));
+    if (!site || !canUseSite(u, site)) return fail("Choose a WordPress site");
     await enqueueRemake("remake_publish", id, { siteId: body.siteId || r.wp?.siteId });
   } else if (step === "voice") {
     if (!r.video_path) return fail("Generate the video first");

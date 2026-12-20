@@ -8,10 +8,11 @@ const TABS = [
   { href: "/recipes", label: "🍰 Recipe reels", match: (p: string) => p === "/recipes" },
   { href: "/recipes/mine", label: "🔗 From my recipe", match: (p: string) => p.startsWith("/recipes/mine") },
   { href: "/remakes", label: "🎬 Muse remakes", match: (p: string) => p.startsWith("/remakes") },
+  { href: "/sites", label: "🌐 My sites", match: (p: string) => p.startsWith("/sites") },
   { href: "/agents", label: "👥 Agents", match: (p: string) => p.startsWith("/agents") },
   { href: "/settings", label: "⚙️ Settings", match: (p: string) => p.startsWith("/settings") },
 ];
-const AGENT_TABS = new Set(["/remakes"]);
+const AGENT_TABS = new Set(["/remakes", "/sites"]);
 
 export function Tabs() {
   const path = usePathname() || "/";

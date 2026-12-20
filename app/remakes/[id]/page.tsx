@@ -30,7 +30,7 @@ function Block({ title, text, edit, onSave }: { title: string; text: string; edi
 function PublishBox({ r, busy, run }: { r: any; busy: boolean; run: (step: string, extra?: object) => void }) {
   const sites: any[] = r.wp_sites || [];
   const [siteId, setSiteId] = useState<string>(r.wp?.siteId || sites[0]?.id || "");
-  if (!sites.length) return <p className="muted small">Add your WordPress site on the Settings page to publish this recipe in one click.</p>;
+  if (!sites.length) return <p className="muted small">Add your WordPress site on the <a className="link" href="/sites">🌐 My sites</a> page to publish this recipe in one click.</p>;
   const same = r.wp && r.wp.siteId === siteId;
   return (
     <div className="row" style={{ gap: 8, flexWrap: "wrap", margin: "8px 0 12px" }}>

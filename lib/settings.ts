@@ -51,6 +51,9 @@ export interface WpSite {
    *  "rest": the platform pushes through the REST API with an Application Password. */
   mode: "plugin" | "rest";
   siteKey: string;       // secret the plugin sends (plugin mode)
+  ownerId: string;       // who added it: "admin" or an agent's user id (agents manage their own sites)
+  lastSeen?: string;     // last time the plugin checked in
+  homeUrl?: string;      // what the plugin reports as the site address
 }
 
 export const DEFAULTS: Integrations = {
@@ -160,6 +163,8 @@ export async function saveIntegrations(input: Partial<Integrations>) {
             imageInContent: !!w.imageInContent,
             mode: w.mode === "rest" ? "rest" : "plugin",
             siteKey: keyField(w.siteKey, prev?.siteKey) || encrypt(randomKey()),
+            ownerId: prev?.ownerId || w.ownerId || "admin",
+            lastSeen: prev?.lastSeen, homeUrl: prev?.homeUrl,
           };
         })
       : old.wpSites || [],
@@ -174,7 +179,7 @@ export async function saveIntegrations(input: Partial<Integrations>) {
 }
 
 /** Fill a JSON template: whole-string placeholders keep the value's type, others are replaced inside text. */
-const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+export const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 export function fillTemplate(template: string, vars: Record<string, string | number>): any {
   const walk = (v: any): any => {

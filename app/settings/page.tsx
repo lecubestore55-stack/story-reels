@@ -50,7 +50,7 @@ function WpBox({ s, setS, test }: { s: S; setS: (s: S) => void; test: (target: s
   return (
     <div className="panel">
       <div className="row between"><h2>WordPress sites</h2><button onClick={add}>Add a site</button></div>
-      <p className="muted small">The reference image becomes the featured image of the post. <b>Plugin</b> (recommended): your site picks up the articles itself, so hosting bot protection (LiteSpeed, Cloudflare) can't block it. <a className="link" href="/downloads/story-reels-connector.zip">Download the plugin</a>, install it in WordPress (Plugins → Add New → Upload), then paste the 3 values shown below in Settings → Story Reels. <b>REST API</b>: the platform sends the article with an Application Password (blocked if the site has bot verification).</p>
+      <p className="muted small">The reference image becomes the featured image of the post. <b>Plugin</b> (recommended): your site picks up the articles itself, so hosting bot protection (LiteSpeed, Cloudflare) can't block it. Easiest: add the site on <a className="link" href="/sites">🌐 My sites</a> and download its plugin, already connected. <b>REST API</b>: the platform sends the article with an Application Password (blocked if the site has bot verification).</p>
       {s.wpSites.map((w, i) => (
         <div key={w.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, marginTop: 10 }}>
           <div className="grid g3">
