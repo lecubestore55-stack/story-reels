@@ -6,7 +6,7 @@ import { config } from "../lib/config";
 import { migrate } from "../scripts/migrate";
 import { RetryLater, setProject } from "./shared";
 import { analyzeStep, charactersStep, clipsStep, framesStep, renderStep, voiceStep, writeStep } from "./steps";
-import { remakeAnalyze, remakeCaption, remakeImage, remakeRecipe, remakeReview, remakeVideo, remakeVoice } from "./remakeSteps";
+import { remakeAnalyze, remakeCaption, remakeImage, remakePublish, remakeRecipe, remakeReview, remakeVideo, remakeVoice } from "./remakeSteps";
 import { setRemake } from "../lib/remake/store";
 
 let stopping = false;
@@ -37,6 +37,7 @@ async function handle(job: any) {
     case "remake_caption": return remakeCaption(job.remake_id);
     case "remake_recipe": return remakeRecipe(job.remake_id);
     case "remake_voice": return remakeVoice(job.remake_id, payload);
+    case "remake_publish": return remakePublish(job.remake_id, payload);
     default: throw new Error(`Unknown job type ${job.type}`);
   }
 }
@@ -68,7 +69,7 @@ async function loop(slot: number) {
       console.error(`[w${slot}] #${job.id} ${job.type} failed: ${msg}`);
       await q(`UPDATE jobs SET status='failed', finished_at=now(), error=$2 WHERE id=$1`, [job.id, msg]);
       if (job.project_id) await setProject(job.project_id, { status: "failed", error: `${job.type}: ${msg}` }).catch(() => {});
-      if (job.remake_id) await setRemake(job.remake_id, ["remake_recipe", "remake_caption", "remake_review", "remake_voice"].includes(job.type)
+      if (job.remake_id) await setRemake(job.remake_id, ["remake_recipe", "remake_caption", "remake_review", "remake_voice", "remake_publish"].includes(job.type)
         ? { error: `${job.type.replace("remake_", "")}: ${msg}` }
         : { status: "failed", error: `${job.type.replace("remake_", "")}: ${msg}` }).catch(() => {});
     }

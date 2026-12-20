@@ -27,6 +27,28 @@ function Block({ title, text, edit, onSave }: { title: string; text: string; edi
   );
 }
 
+function PublishBox({ r, busy, run }: { r: any; busy: boolean; run: (step: string, extra?: object) => void }) {
+  const sites: any[] = r.wp_sites || [];
+  const [siteId, setSiteId] = useState<string>(r.wp?.siteId || sites[0]?.id || "");
+  if (!sites.length) return <p className="muted small">Add your WordPress site on the Settings page to publish this recipe in one click.</p>;
+  const same = r.wp && r.wp.siteId === siteId;
+  return (
+    <div className="row" style={{ gap: 8, flexWrap: "wrap", margin: "8px 0 12px" }}>
+      <select style={{ width: 260 }} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+        {sites.map((w) => <option key={w.id} value={w.id}>{w.name}{w.forMarket ? "" : " (other market)"} · {w.status === "publish" ? "publish" : "draft"}</option>)}
+      </select>
+      <button className="primary" disabled={busy || !siteId} onClick={() => run("publish", { siteId })}>{same ? "Update on WordPress" : "Publish to WordPress"}</button>
+      {!r.reference_url && <span className="small muted">No reference image yet: the post will have no featured image.</span>}
+      {r.wp?.link && (
+        <span className="small">
+          {r.wp.status === "publish" ? "Published" : `Saved as ${r.wp.status}`}: <a className="link" href={r.wp.link} target="_blank" rel="noreferrer">{r.wp.link}</a>
+          {r.wp.status !== "publish" && <span className="muted"> (publish it in WordPress before posting the reel: the link works once it's public)</span>}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function RecipeBox({ r, busy, onSave, onReplan }: { r: any; busy: boolean; onSave: (b: object) => Promise<void>; onReplan: () => void }) {
   const [text, setText] = useState(r.recipe_text || "");
   const [url, setUrl] = useState(r.recipe_url || "");
@@ -54,7 +76,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
   const busy = RUNNING.includes(r.status) || r.jobs?.length > 0;
   const since = (j: any) => Math.max(0, Math.round((new Date(j.now).getTime() - new Date(j.started_at || j.created_at).getTime()) / 1000));
   const fmt = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
-  const STEP: Record<string, string> = { remake_analyze: "planning (usually 30-90 s)", remake_image: "making the image (about 1 min)", remake_video: "making the video (3-10 min)", remake_review: "reviewing the video", remake_caption: "writing the Facebook text", remake_recipe: "writing the website recipe", remake_voice: "adding the ElevenLabs voice" };
+  const STEP: Record<string, string> = { remake_analyze: "planning (usually 30-90 s)", remake_image: "making the image (about 1 min)", remake_video: "making the video (3-10 min)", remake_review: "reviewing the video", remake_caption: "writing the Facebook text", remake_recipe: "writing the website recipe", remake_voice: "adding the ElevenLabs voice", remake_publish: "publishing to WordPress" };
 
   const patch = async (body: object) => { try { setData(await postJson(`/api/remakes/${id}`, body, "PATCH")); } catch (e: any) { setMsg(e.message); } };
   const run = async (step: string, extra: object = {}) => {
@@ -213,6 +235,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
           )}
           {p.website_recipe && <div className="panel">
             <div className="row between"><h2>Website recipe: {p.website_recipe.title}</h2><Copy text={p.website_recipe.html} label="Copy HTML" /></div>
+            <PublishBox r={r} busy={busy} run={run} />
             <div className="kv small" style={{ marginBottom: 12 }}>
               <div>SEO title</div><div>{p.website_recipe.seo_title} <Copy text={p.website_recipe.seo_title} /></div>
               <div>Meta</div><div>{p.website_recipe.meta_description} <Copy text={p.website_recipe.meta_description} /></div>

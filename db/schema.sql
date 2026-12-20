@@ -144,3 +144,5 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS final_path text;
 -- CapCut-style captions timed on the voice.
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS captions boolean NOT NULL DEFAULT true;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS voice_words jsonb;
+-- WordPress article made from a remake: {siteId, postId, link, status, mediaId, at}.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS wp jsonb;

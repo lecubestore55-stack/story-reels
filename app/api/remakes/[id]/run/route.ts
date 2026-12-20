@@ -31,6 +31,10 @@ export const POST = route(async (req: Request, { params }: { params: Promise<{ i
     if (s[s.video.provider === "kie" ? "kieApiKey" : "yirApiKey"] === "") return fail(`Add your ${s.video.provider} key on the Settings page`);
     await setRemake(id, { status: "video_generating", error: null, video_attempt: r.video_attempt + 1, provider_task: null });
     await enqueueRemake("remake_video", id);
+  } else if (step === "publish") {
+    if (!r.plan?.website_recipe) return fail("Write the website recipe first");
+    if (!s.wpSites.some((w) => w.id === (body.siteId || r.wp?.siteId))) return fail("Choose a WordPress site");
+    await enqueueRemake("remake_publish", id, { siteId: body.siteId || r.wp?.siteId });
   } else if (step === "voice") {
     if (!r.video_path) return fail("Generate the video first");
     await enqueueRemake("remake_voice", id, { reuse: !!body.reuse });

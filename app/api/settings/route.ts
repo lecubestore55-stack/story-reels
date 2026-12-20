@@ -8,7 +8,7 @@ export const GET = route(async () => json(await getIntegrationsPublic()));
 
 export const PUT = route(async (req: Request) => {
   const body = await req.json();
-  const allowed = ["kieApiKey", "yirApiKey", "brainBaseUrl", "brainModel", "image", "video", "publicBaseUrl", "brainFallbackModels", "prices", "brainProvider", "falBrainModel", "voices", "defaultVoice"];
+  const allowed = ["kieApiKey", "yirApiKey", "brainBaseUrl", "brainModel", "image", "video", "publicBaseUrl", "brainFallbackModels", "prices", "brainProvider", "falBrainModel", "voices", "defaultVoice", "wpSites"];
   const input = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
   await saveIntegrations(input as any);
   return json(await getIntegrationsPublic());

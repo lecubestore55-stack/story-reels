@@ -11,6 +11,7 @@ interface S {
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   voices: { name: string; id: string; market: string }[];
   defaultVoice: Record<string, string>;
+  wpSites: { id: string; name: string; url: string; username: string; appPassword: string; hasPassword?: boolean; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean }[];
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
@@ -41,6 +42,47 @@ function RoleBox({ name, help, value, onChange }: { name: string; help: string; 
 }
 
 const PRESET_VOICES = ["Jessica", "Sarah", "Laura", "Charlotte", "Alice", "Matilda", "Aria", "Rachel", "Lily", "George", "Brian", "Daniel", "Eric", "Chris", "Roger", "Bill", "Callum", "Liam", "Will", "Charlie", "Adam", "River"];
+
+function WpBox({ s, setS, test }: { s: S; setS: (s: S) => void; test: (target: string, extra?: object) => void }) {
+  const upd = (i: number, f: Partial<S["wpSites"][number]>) => setS({ ...s, wpSites: s.wpSites.map((w, j) => (j === i ? { ...w, ...f } : w)) });
+  const add = () => setS({ ...s, wpSites: [...s.wpSites, { id: Math.random().toString(36).slice(2, 8), name: "", url: "https://", username: "", appPassword: "", markets: ["pl"], category: "", status: "draft", imageInContent: false }] });
+  return (
+    <div className="panel">
+      <div className="row between"><h2>WordPress sites</h2><button onClick={add}>Add a site</button></div>
+      <p className="muted small">In WordPress: Users → Profile → Application Passwords → add one named "Story Reels" and paste it here. The reference image becomes the featured image of the post.</p>
+      {s.wpSites.map((w, i) => (
+        <div key={w.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, marginTop: 10 }}>
+          <div className="grid g3">
+            <div className="field"><label>Name</label><input type="text" value={w.name} onChange={(e) => upd(i, { name: e.target.value })} placeholder="e.g. Polish recipes" /></div>
+            <div className="field"><label>Site URL</label><input type="url" value={w.url} onChange={(e) => upd(i, { url: e.target.value })} placeholder="https://your-site.com" /></div>
+            <div className="field"><label>WordPress username</label><input type="text" value={w.username} onChange={(e) => upd(i, { username: e.target.value })} /></div>
+            <div className="field"><label>Application password {w.hasPassword && <span className="muted">(saved)</span>}</label><input type="password" value={w.hasPassword && w.appPassword.includes("…") ? "" : w.appPassword} placeholder={w.hasPassword ? "keep saved password" : "xxxx xxxx xxxx xxxx xxxx xxxx"} onChange={(e) => upd(i, { appPassword: e.target.value })} /></div>
+            <div className="field"><label>Category (name, created if missing)</label><input type="text" value={w.category} onChange={(e) => upd(i, { category: e.target.value })} placeholder="e.g. Desery" /></div>
+            <div className="field"><label>Status</label><select value={w.status} onChange={(e) => upd(i, { status: e.target.value as "draft" | "publish" })}><option value="draft">Draft (you check, then publish)</option><option value="publish">Publish directly</option></select></div>
+          </div>
+          <div className="field">
+            <label>Markets for this site</label>
+            <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+              {MARKET_KEYS.map((m) => (
+                <label key={m} className="small row" style={{ gap: 4 }}>
+                  <input type="checkbox" checked={w.markets.includes(m)} onChange={(e) => upd(i, { markets: e.target.checked ? [...w.markets, m] : w.markets.filter((x) => x !== m) })} />
+                  {MARKETS[m].label}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="row between">
+            <label className="small row" style={{ gap: 6 }}><input type="checkbox" checked={w.imageInContent} onChange={(e) => upd(i, { imageInContent: e.target.checked })} /> Also put the image at the top of the article</label>
+            <span className="row" style={{ gap: 8 }}>
+              <button onClick={() => test("wp", { siteId: w.id })}>Test (save first)</button>
+              <button className="link" onClick={() => setS({ ...s, wpSites: s.wpSites.filter((_, j) => j !== i) })}>remove</button>
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function VoicesBox({ s, setS }: { s: S; setS: (s: S) => void }) {
   const [name, setName] = useState("");
@@ -103,9 +145,9 @@ export default function SettingsPage() {
       setMsg({ cls: "ok", text: "Saved." });
     } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
   }
-  async function test(target: string) {
+  async function test(target: string, extra: object = {}) {
     setMsg({ cls: "run", text: `Testing ${target}…` });
-    const r = await postJson("/api/settings/test", { target });
+    const r = await postJson("/api/settings/test", { target, ...extra });
     setMsg(r.ok ? { cls: "ok", text: `${target}: OK ${JSON.stringify(r.result).slice(0, 300)}` } : { cls: "bad", text: `${target}: ${r.error}` });
   }
   async function loadModels() {
@@ -179,6 +221,7 @@ export default function SettingsPage() {
       </div>
 
       <VoicesBox s={s} setS={setS} />
+      <WpBox s={s} setS={setS} test={test} />
 
       <div className="panel">
         <h2>Prices (for the usage counter per agent)</h2>

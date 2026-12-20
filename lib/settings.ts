@@ -31,8 +31,22 @@ export interface Integrations {
   voices: { name: string; id: string; market: string }[];
   /** Voice used when a remake has none chosen: a saved voice ID or a preset name. */
   defaultVoice: Record<string, string>;
+  /** WordPress recipe sites the remakes can publish to (Application Passwords, stored encrypted). */
+  wpSites: WpSite[];
   /** Estimated prices, only used for the usage/cost counters per agent. */
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
+}
+
+export interface WpSite {
+  id: string;            // short id, e.g. "pl-main"
+  name: string;
+  url: string;           // https://your-site.com
+  username: string;
+  appPassword: string;   // WordPress Application Password (Users → Profile)
+  markets: string[];     // markets this site is for (pl, us, hu…)
+  category: string;      // category name, created if missing; empty = none
+  status: "draft" | "publish";
+  imageInContent: boolean; // also put the reference image at the top of the article
 }
 
 export const DEFAULTS: Integrations = {
@@ -63,6 +77,7 @@ export const DEFAULTS: Integrations = {
   publicBaseUrl: process.env.PUBLIC_BASE_URL || "",
   brainFallbackModels: "claude-sonnet-5-5",
   voices: [],
+  wpSites: [],
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
@@ -79,6 +94,7 @@ export async function getIntegrations(): Promise<Integrations> {
     video: { ...DEFAULTS.video, ...(v.video || {}) },
     prices: { ...DEFAULTS.prices, ...(v.prices || {}) },
     voices: Array.isArray(v.voices) ? v.voices : [],
+    wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ ...w, appPassword: decrypt(w.appPassword) })),
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
     yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
@@ -89,7 +105,10 @@ export async function getIntegrations(): Promise<Integrations> {
 /** Settings as shown in the browser: keys are masked, never sent back in full. */
 export async function getIntegrationsPublic() {
   const s = await getIntegrations();
-  return { ...s, kieApiKey: mask(s.kieApiKey), yirApiKey: mask(s.yirApiKey), hasKie: !!s.kieApiKey, hasYir: !!s.yirApiKey };
+  return {
+    ...s, kieApiKey: mask(s.kieApiKey), yirApiKey: mask(s.yirApiKey), hasKie: !!s.kieApiKey, hasYir: !!s.yirApiKey,
+    wpSites: s.wpSites.map((w) => ({ ...w, appPassword: mask(w.appPassword), hasPassword: !!w.appPassword })),
+  };
 }
 
 /** Save from the Settings page. An empty key field keeps the saved key; "-" clears it. */
@@ -119,6 +138,24 @@ export async function saveIntegrations(input: Partial<Integrations>) {
           .map((x: any) => ({ name: String(x.name || "").trim().slice(0, 60), id: String(x.id || "").trim(), market: String(x.market || "pl") }))
           .filter((x) => x.name && isVoiceId(x.id))
       : old.voices || [],
+    wpSites: Array.isArray(input.wpSites)
+      ? input.wpSites.map((w: any) => {
+          const prev = (old.wpSites || []).find((x: any) => x.id === w.id);
+          const url = String(w.url || "").trim().replace(/\/+$/, "");
+          if (!/^https?:\/\/[^\s/]+/i.test(url)) throw new Error(`WordPress site "${w.name || w.id}": the URL must start with https://`);
+          return {
+            id: String(w.id || "").trim() || Math.random().toString(36).slice(2, 8),
+            name: String(w.name || url).slice(0, 60),
+            url,
+            username: String(w.username || "").trim(),
+            appPassword: keyField(w.appPassword, prev?.appPassword),
+            markets: (Array.isArray(w.markets) ? w.markets : []).map(String),
+            category: String(w.category || "").trim(),
+            status: w.status === "publish" ? "publish" : "draft",
+            imageInContent: !!w.imageInContent,
+          };
+        })
+      : old.wpSites || [],
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
     yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
   };

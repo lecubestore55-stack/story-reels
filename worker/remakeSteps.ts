@@ -19,6 +19,7 @@ import { falError, run as falRun } from "../lib/ai/fal";
 import { addVoiceOver } from "../lib/remake/media";
 import { buildAss, burnCaptions, wordsFromTts } from "../lib/remake/captions";
 import { videoSize } from "../lib/ffmpeg";
+import { wpPublishPost, wpUploadImage } from "../lib/wordpress";
 
 const tmp = (id: string, name: string) => path.join(abs(`remakes/${id}`), `tmp_${name}_${Date.now()}`);
 
@@ -239,4 +240,39 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
     r.captions && words && !words.timed ? "captions timed approximately (the voice came without word timings)" : "",
   ].filter(Boolean);
   await setRemake(id, { final_path: finalRel, error: notes.length ? `voice: ${notes.join("; ")}.` : null });
+}
+
+// ---------------------------------------------------------------- WordPress
+/**
+ * Publish the website recipe to a WordPress site: the reference image becomes the featured image
+ * (uploaded once, re-uploaded only if it changed), the post is created or updated, and its link is
+ * put into the first comment.
+ */
+export async function remakePublish(id: string, payload: { siteId?: string } = {}) {
+  const r = await getRemake(id);
+  const rec = r.plan?.website_recipe;
+  if (!r.plan || !rec) throw new Error("Write the website recipe first");
+  const s = await getIntegrations();
+  const site = s.wpSites.find((w) => w.id === (payload.siteId || r.wp?.siteId));
+  if (!site) throw new Error("Choose a WordPress site (Settings → WordPress sites)");
+  const same = r.wp && r.wp.siteId === site.id;
+  let mediaId = same ? r.wp!.mediaId : null;
+  let imageUrl = "";
+  if (r.reference_path && (!same || r.wp!.mediaPath !== r.reference_path || !mediaId)) {
+    const m = await wpUploadImage(site, abs(r.reference_path), rec.title, r.plan.dish);
+    mediaId = m.id;
+    imageUrl = m.url;
+  }
+  let html = rec.html;
+  if (site.imageInContent && imageUrl) html = `<figure class="wp-block-image size-large"><img src="${imageUrl}" alt="${r.plan.dish.replace(/"/g, "&quot;")}"/></figure>\n${html}`;
+  const post = await wpPublishPost(site, {
+    title: rec.title, html, slug: rec.slug, excerpt: rec.meta_description, mediaId,
+    postId: same ? r.wp!.postId : null,
+  });
+  const fresh = await getRemake(id);
+  await setRemake(id, {
+    wp: { siteId: site.id, postId: post.id, link: post.link, status: post.status, mediaId, mediaPath: r.reference_path, at: new Date().toISOString() },
+    ...(fresh.plan ? { plan: { ...fresh.plan, article_url: post.link } } : {}),
+    error: null,
+  });
 }

@@ -44,6 +44,9 @@ async function view(id: string) {
     final_url: fileUrl(r.final_path),
     voices: await voiceChoices(r.market),
     default_voice: (await getIntegrations()).defaultVoice[r.market] || "Jessica",
+    wp_sites: (await getIntegrations()).wpSites
+      .map((w) => ({ id: w.id, name: w.name, url: w.url, status: w.status, forMarket: w.markets.includes(r.market) }))
+      .sort((a, b) => Number(b.forMarket) - Number(a.forMarket)),
     jobs,
     facebook_text: r.plan ? description(r.plan.facebook, r.market) : null,
     first_comment: r.plan ? firstComment(r.market, r.plan.facebook.comment_tease, articleUrl) : null,
