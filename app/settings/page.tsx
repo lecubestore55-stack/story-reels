@@ -8,6 +8,8 @@ interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
+  voices: { name: string; id: string; market: "pl" | "us" }[];
+  defaultVoice: { pl: string; us: string };
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
@@ -33,6 +35,47 @@ function RoleBox({ name, help, value, onChange }: { name: string; help: string; 
         <label>Request template (JSON). Placeholders: {"{{prompt}}"} {"{{image_url}}"} {"{{duration}}"} {"{{model}}"}. kie: the "input" object. yir: the request body.</label>
         <textarea rows={9} style={{ fontFamily: "monospace", fontSize: 13 }} value={value.template} onChange={(e) => onChange({ ...value, template: e.target.value })} />
       </div>
+    </div>
+  );
+}
+
+const PRESET_VOICES = ["Jessica", "Sarah", "Laura", "Charlotte", "Alice", "Matilda", "Aria", "Rachel", "Lily", "George", "Brian", "Daniel", "Eric", "Chris", "Roger", "Bill", "Callum", "Liam", "Will", "Charlie", "Adam", "River"];
+
+function VoicesBox({ s, setS }: { s: S; setS: (s: S) => void }) {
+  const [name, setName] = useState("");
+  const [id, setId] = useState("");
+  const [market, setMarket] = useState<"pl" | "us">("pl");
+  const validId = /^[A-Za-z0-9]{15,40}$/.test(id.trim());
+  const add = () => { setS({ ...s, voices: [...s.voices, { name: name.trim(), id: id.trim(), market }] }); setName(""); setId(""); };
+  const choices = (m: "pl" | "us") => [...s.voices.filter((v) => v.market === m).map((v) => ({ value: v.id, label: v.name })), ...PRESET_VOICES.map((v) => ({ value: v, label: `${v} (preset)` }))];
+  return (
+    <div className="panel">
+      <h2>ElevenLabs voices</h2>
+      <p className="muted small">For native Polish voices: on elevenlabs.io open the Voice Library, filter Language = Polish, open a voice you like and copy its <b>Voice ID</b>, then add it here. Voices are read through your fal.ai key.</p>
+      <div className="grid g4">
+        <div className="field"><label>Name (for you)</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Kasia – warm" /></div>
+        <div className="field"><label>ElevenLabs Voice ID</label><input type="text" value={id} onChange={(e) => setId(e.target.value)} placeholder="e.g. 21m00Tcm4TlvDq8ikWAM" /></div>
+        <div className="field"><label>Market</label><select value={market} onChange={(e) => setMarket(e.target.value as "pl" | "us")}><option value="pl">Poland</option><option value="us">USA</option></select></div>
+        <div className="field"><label>&nbsp;</label><button disabled={!name.trim() || !validId} onClick={add}>Add voice</button></div>
+      </div>
+      {id && !validId && <p className="small" style={{ color: "var(--bad)" }}>A voice ID is 15-40 letters and digits, with no spaces.</p>}
+      {s.voices.map((v, i) => (
+        <div key={i} className="row between small" style={{ padding: "4px 0", borderBottom: "1px solid var(--line)" }}>
+          <span><b>{v.name}</b> <span className="muted">{v.market.toUpperCase()} · <code>{v.id}</code></span></span>
+          <button className="link" onClick={() => setS({ ...s, voices: s.voices.filter((_, j) => j !== i) })}>remove</button>
+        </div>
+      ))}
+      <div className="grid g2" style={{ marginTop: 12 }}>
+        {(["pl", "us"] as const).map((m) => (
+          <div className="field" key={m}>
+            <label>Default voice for {m === "pl" ? "Poland" : "USA"}</label>
+            <select value={s.defaultVoice[m]} onChange={(e) => setS({ ...s, defaultVoice: { ...s.defaultVoice, [m]: e.target.value } })}>
+              {choices(m).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">Click "Save settings" at the bottom after adding or removing voices.</p>
     </div>
   );
 }
@@ -133,6 +176,8 @@ export default function SettingsPage() {
           <input type="text" value={s.brainFallbackModels} onChange={(e) => setS({ ...s, brainFallbackModels: e.target.value })} />
         </div>
       </div>
+
+      <VoicesBox s={s} setS={setS} />
 
       <div className="panel">
         <h2>Prices (for the usage counter per agent)</h2>

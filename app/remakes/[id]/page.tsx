@@ -117,8 +117,8 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
           <div className="row between">
             <h2>Voice-over (ElevenLabs)</h2>
             <div className="row" style={{ gap: 8 }}>
-              <select style={{ width: 160 }} value={r.narrator || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })}>
-                {(r.voices || []).map((v: string) => <option key={v} value={v}>{v}</option>)}
+              <select style={{ width: 220 }} value={r.narrator || r.default_voice || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })}>
+                {(r.voices || []).map((v: any) => <option key={v.value} value={v.value}>{v.label}</option>)}
               </select>
               <button className="primary" disabled={busy} onClick={() => run("voice")}>{r.final_url ? "Make the voice again" : "Add the voice"}</button>
             </div>

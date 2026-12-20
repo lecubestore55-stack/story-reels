@@ -1,6 +1,6 @@
 // Muse remake pipeline: plan (Claude) -> reference image -> video -> review + caption.
 import path from "node:path";
-import { getIntegrations } from "../lib/settings";
+import { getIntegrations, isVoiceId } from "../lib/settings";
 import { abs, downloadTo } from "../lib/storage";
 import { publicFileUrl } from "../lib/publicFiles";
 import { submitGen, waitGen, type ProviderTask } from "../lib/ai/gen";
@@ -182,6 +182,7 @@ export async function remakeCaption(id: string) {
 // ---------------------------------------------------------------- ElevenLabs voice-over
 
 export const DEFAULT_NARRATOR = "Jessica";
+const PRESETS = ["Aria", "Roger", "Sarah", "Laura", "Charlie", "George", "Callum", "River", "Liam", "Charlotte", "Alice", "Matilda", "Will", "Jessica", "Eric", "Chris", "Brian", "Daniel", "Lily", "Rachel", "Bill", "Adam"];
 
 /** Read the voice script with ElevenLabs (through fal, your FAL_KEY) and mix it into the generated video. */
 export async function remakeVoice(id: string) {
@@ -190,7 +191,9 @@ export async function remakeVoice(id: string) {
   if (!r.video_path) throw new Error("Generate the video first");
   const text = r.plan.voice_text.replace(/\s+/g, " ").trim();
   if (!text) throw new Error("The plan has no voice script");
-  const voice = r.narrator && ALL_VOICES.includes(r.narrator) ? r.narrator : DEFAULT_NARRATOR;
+  const s = await getIntegrations();
+  const ok = (v?: string | null) => !!v && (ALL_VOICES.includes(v) || PRESETS.includes(v) || isVoiceId(v));
+  const voice = [r.narrator, s.defaultVoice[r.market]].find(ok) || DEFAULT_NARRATOR;
   const code = r.market === "us" ? "en" : "pl";
   // If one ElevenLabs model refuses or fails, the next one usually works.
   const engines: { endpoint: string; input: Record<string, unknown> }[] = [
@@ -202,6 +205,7 @@ export async function remakeVoice(id: string) {
   for (const e of engines) {
     try { out = await falRun(e.endpoint, e.input); break; } catch (err) { last = falError(err); }
   }
+  if (!out && isVoiceId(voice)) last = `voice ID ${voice} was refused (check it in ElevenLabs, or pick another voice). ${last}`;
   const audioUrl = out?.audio?.url || out?.audio_url;
   if (!audioUrl) throw new Error(`ElevenLabs (fal) failed: ${last.slice(0, 400) || "no audio returned"}`);
   const n = Date.now().toString(36);

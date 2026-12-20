@@ -27,6 +27,10 @@ export interface Integrations {
   video: GenRole;
   publicBaseUrl: string;  // e.g. https://reels.example.com, used to give providers a link to the reference image
   brainFallbackModels: string; // comma separated, tried when the main model keeps failing
+  /** ElevenLabs voices saved by the admin (e.g. native Polish voices from the ElevenLabs Voice Library, by voice ID). */
+  voices: { name: string; id: string; market: "pl" | "us" }[];
+  /** Voice used when a remake has none chosen: a saved voice ID or a preset name. */
+  defaultVoice: { pl: string; us: string };
   /** Estimated prices, only used for the usage/cost counters per agent. */
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
@@ -58,6 +62,8 @@ export const DEFAULTS: Integrations = {
   },
   publicBaseUrl: process.env.PUBLIC_BASE_URL || "",
   brainFallbackModels: "claude-sonnet-5-5",
+  voices: [],
+  defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
 
@@ -72,6 +78,8 @@ export async function getIntegrations(): Promise<Integrations> {
     image: { ...DEFAULTS.image, ...(v.image || {}) },
     video: { ...DEFAULTS.video, ...(v.video || {}) },
     prices: { ...DEFAULTS.prices, ...(v.prices || {}) },
+    voices: Array.isArray(v.voices) ? v.voices : [],
+    defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
     yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
     publicBaseUrl: (v.publicBaseUrl || DEFAULTS.publicBaseUrl || "").replace(/\/+$/, ""),
@@ -105,6 +113,12 @@ export async function saveIntegrations(input: Partial<Integrations>) {
     image: { ...DEFAULTS.image, ...(old.image || {}), ...(input.image || {}) },
     video: { ...DEFAULTS.video, ...(old.video || {}), ...(input.video || {}) },
     prices: { ...DEFAULTS.prices, ...(old.prices || {}), ...(input.prices || {}) },
+    defaultVoice: { ...DEFAULTS.defaultVoice, ...(old.defaultVoice || {}), ...(input.defaultVoice || {}) },
+    voices: Array.isArray(input.voices)
+      ? input.voices
+          .map((x: any) => ({ name: String(x.name || "").trim().slice(0, 60), id: String(x.id || "").trim(), market: x.market === "us" ? "us" : "pl" }))
+          .filter((x) => x.name && isVoiceId(x.id))
+      : old.voices || [],
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
     yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
   };
@@ -129,3 +143,6 @@ export function fillTemplate(template: string, vars: Record<string, string | num
   };
   return walk(JSON.parse(template));
 }
+
+/** An ElevenLabs voice ID (letters and digits, about 20 characters). */
+export const isVoiceId = (v: string) => /^[A-Za-z0-9]{15,40}$/.test(v);
