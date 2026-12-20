@@ -18,8 +18,28 @@ async function save(value: any) {
   );
 }
 
-/** Sites this user may use: their own; agents also get the admin's sites (to publish, not to manage). */
-export const canUseSite = (u: CurrentUser, w: { ownerId?: string }) => u.role === "admin" || (w.ownerId || "admin") === u.uid || (w.ownerId || "admin") === "admin";
+/** Sites this user may use. The admin: all. An agent: the sites given to them or added by them;
+ *  an agent with no site of their own can use the admin's shared sites. */
+export function usableSites<T extends { ownerId?: string }>(u: CurrentUser, list: T[]): T[] {
+  if (u.role === "admin") return list;
+  const mine = list.filter((w) => w.ownerId === u.uid);
+  return mine.length ? mine : list.filter((w) => (w.ownerId || "admin") === "admin");
+}
+export const canUseSite = (u: CurrentUser, w: { ownerId?: string }, list: { ownerId?: string }[]) => usableSites(u, list).includes(w);
+
+/** Admin: give a site to an agent (the agent can then download its plugin and publish to it).
+ *  siteId null: take back the sites given to this agent. One given site per agent. */
+export async function assignSite(agentId: string, siteId: string | null) {
+  const v = await raw();
+  const list: any[] = v.wpSites || [];
+  if (siteId && !list.some((w) => w.id === siteId)) throw Object.assign(new Error("Site not found"), { status: 404 });
+  for (const w of list) {
+    if (w.ownerId === agentId && w.assigned && w.id !== siteId) { w.ownerId = "admin"; delete w.assigned; }
+    if (w.id === siteId) { w.ownerId = agentId; w.assigned = true; }
+  }
+  v.wpSites = list;
+  await save(v);
+}
 export const canManageSite = (u: CurrentUser, w: { ownerId?: string }) => u.role === "admin" || (w.ownerId || "admin") === u.uid;
 
 export async function addSite(u: CurrentUser, input: { name: string; url: string; markets: string[]; category?: string; status?: string; imageInContent?: boolean }) {

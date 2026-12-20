@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import { api, postJson } from "../ui";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
+import { useT } from "../i18n";
 
-interface Site { id: string; name: string; url: string; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: string; lastSeen: string | null; homeUrl: string | null; mine: boolean }
+interface Site { owner: string | null; assigned: boolean; id: string; name: string; url: string; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: string; lastSeen: string | null; homeUrl: string | null; mine: boolean }
 
-const ago = (iso: string) => {
+const ago = (iso: string, t: (s: string, v?: any) => string) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+  return m < 1 ? t("just now") : m < 60 ? t("{n} min ago", { n: m }) : m < 1440 ? t("{n} h ago", { n: Math.round(m / 60) }) : t("{n} days ago", { n: Math.round(m / 1440) });
 };
 
 export default function SitesPage() {
+  const t = useT();
   const [sites, setSites] = useState<Site[] | null>(null);
   const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
   const [form, setForm] = useState({ name: "", url: "https://", market: "pl", category: "", status: "draft" });
@@ -27,7 +29,7 @@ export default function SitesPage() {
     e.preventDefault();
     try {
       await postJson("/api/sites", { name: form.name, url: form.url, markets: [form.market], category: form.category, status: form.status });
-      setMsg({ cls: "ok", text: "Site added. Now download its plugin below and install it in WordPress." });
+      setMsg({ cls: "ok", text: t("Site added. Now download its plugin below and install it in WordPress.") });
       setForm({ ...form, name: "", url: "https://", category: "" });
       load();
     } catch (err: any) { setMsg({ cls: "bad", text: err.message }); }
@@ -36,54 +38,56 @@ export default function SitesPage() {
 
   return (
     <>
-      <h1>My WordPress sites</h1>
+      <h1>{t("My WordPress sites")}</h1>
       <div className="panel">
-        <h2>How to connect a site (3 steps, 2 minutes)</h2>
+        <h2>{t("How to connect a site (3 steps, 2 minutes)")}</h2>
         <ol style={{ lineHeight: 1.8, margin: 0 }}>
-          <li><b>Add the site</b> below: its name and address.</li>
-          <li><b>Download its plugin</b> (the button next to the site). It is already connected: nothing to copy or paste.</li>
-          <li>In WordPress: <b>Plugins → Add New → Upload Plugin</b> → choose the file → <b>Install</b> → <b>Activate</b>. After about a minute the site shows <b>Connected</b> here.</li>
+          <li>{t("Add the site below: its name and address. (Skip this if the admin already gave you a site.)")}</li>
+          <li>{t("Download its plugin (the button next to the site). It is already connected: nothing to copy or paste.")}</li>
+          <li>{t("In WordPress: Plugins → Add New → Upload Plugin → choose the file → Install → Activate. After about a minute the site shows Connected here.")}</li>
         </ol>
-        <p className="muted small" style={{ marginTop: 8 }}>Then on any remake, click <b>Publish to WordPress</b>: the recipe goes to your site with the reference image as the main image.</p>
+        <p className="muted small" style={{ marginTop: 8 }}>{t("Then on any remake, click Publish to the website: the recipe goes to your site with the reference image as the main image.")}</p>
       </div>
 
       {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
 
       <form className="panel" onSubmit={add}>
-        <h2>Add a site</h2>
+        <h2>{t("Add a site")}</h2>
         <div className="grid g3">
-          <div className="field"><label>Site address</label><input type="url" required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://my-recipes.com" /></div>
-          <div className="field"><label>Name (for you)</label><input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Polish recipes" /></div>
-          <div className="field"><label>Country of the site</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select></div>
-          <div className="field"><label>Category (optional, created if missing)</label><input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="e.g. Desery" /></div>
-          <div className="field"><label>When I click Publish</label><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="draft">Save as draft (I check it in WordPress)</option><option value="publish">Publish directly</option></select></div>
+          <div className="field"><label>{t("Site address")}</label><input type="url" dir="ltr" required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://my-recipes.com" /></div>
+          <div className="field"><label>{t("Name (for you)")}</label><input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("e.g. Polish recipes")} /></div>
+          <div className="field"><label>{t("Country of the site")}</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select></div>
+          <div className="field"><label>{t("Category (optional, created if missing)")}</label><input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="e.g. Desery" /></div>
+          <div className="field"><label>{t("When I click Publish")}</label><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="draft">{t("Save as draft (I check it in WordPress)")}</option><option value="publish">{t("Publish directly")}</option></select></div>
         </div>
-        <button className="primary" disabled={form.url.length < 12}>Add site</button>
+        <button className="primary" disabled={form.url.length < 12}>{t("Add site")}</button>
       </form>
 
       <div className="panel">
-        <h2>Sites</h2>
-        {!sites && <p className="muted">Loading…</p>}
-        {sites?.length === 0 && <p className="muted">No site yet.</p>}
+        <h2>{t("Sites")}</h2>
+        {!sites && <p className="muted">{t("Loading…")}</p>}
+        {sites?.length === 0 && <p className="muted">{t("No site yet.")}</p>}
         {sites?.map((w) => (
           <div key={w.id} style={{ borderTop: "1px solid var(--line)", padding: "12px 0" }}>
             <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
               <div>
-                <b>{w.name}</b> <a className="link small" href={w.url} target="_blank" rel="noreferrer">{w.url}</a>
+                <b dir="auto">{w.name}</b> <a className="link small" dir="ltr" href={w.url} target="_blank" rel="noreferrer">{w.url}</a>
                 <div className="small">
-                  {w.mode !== "plugin" ? <span className="muted">REST API connection (set by the admin)</span>
-                    : w.lastSeen ? <span style={{ color: "var(--ok, #2f855a)" }}>● Connected · last check {ago(w.lastSeen)}</span>
-                    : <span style={{ color: "var(--warn, #b7791f)" }}>● Not connected yet: install and activate the plugin</span>}
-                  {" · "}{w.markets.map((m) => (MARKETS as any)[m]?.label || m).join(", ")}{" · "}{w.status === "publish" ? "publish directly" : "drafts"}
-                  {!w.mine && <span className="muted"> · shared by the admin</span>}
+                  {w.mode !== "plugin" ? <span className="muted">{t("REST API connection (set by the admin)")}</span>
+                    : w.lastSeen ? <span style={{ color: "var(--ok, #2f855a)" }}>● {t("Connected")} · {t("last check")} {ago(w.lastSeen, t)}</span>
+                    : <span style={{ color: "var(--warn, #b7791f)" }}>● {t("Not connected yet: install and activate the plugin")}</span>}
+                  {" · "}{w.markets.map((m) => (MARKETS as any)[m]?.label || m).join(", ")}{" · "}{w.status === "publish" ? t("Publish directly") : t("Drafts")}
+                  {!w.mine && <span className="muted"> · {t("shared by the admin")}</span>}
+                  {w.owner && <span className="muted"> · {t("agent")}: <b>{w.owner}</b></span>}
+                  {!w.owner && w.mine && <span className="muted"> · {t("shared with agents who have no site")}</span>}
                 </div>
               </div>
               {w.mine && w.mode === "plugin" && (
                 <div className="row" style={{ gap: 8 }}>
-                  <a className="btn primary" href={`/api/sites/${w.id}/plugin`}>Download plugin</a>
-                  <select style={{ width: 170 }} value={w.status} onChange={(e) => patch(w.id, { status: e.target.value })}><option value="draft">Drafts</option><option value="publish">Publish directly</option></select>
-                  <button className="link small" onClick={() => { if (confirm("Make a new key? The plugin already installed stops working until you install the new download.")) patch(w.id, { newKey: true }); }}>new key</button>
-                  <button className="link small" onClick={async () => { if (confirm(`Remove ${w.name}?`)) { await api(`/api/sites/${w.id}`, { method: "DELETE" }); load(); } }}>remove</button>
+                  <a className="btn primary" href={`/api/sites/${w.id}/plugin`}>⬇ {t("Download plugin")}</a>
+                  <select style={{ width: 170 }} value={w.status} onChange={(e) => patch(w.id, { status: e.target.value })}><option value="draft">{t("Drafts")}</option><option value="publish">{t("Publish directly")}</option></select>
+                  <button className="link small" onClick={() => { if (confirm(t("Make a new key? The plugin already installed stops working until you install the new download."))) patch(w.id, { newKey: true }); }}>{t("new key")}</button>
+                  <button className="link small" onClick={async () => { if (confirm(t("Remove {name}?", { name: w.name }))) { await api(`/api/sites/${w.id}`, { method: "DELETE" }); load(); } }}>{t("remove")}</button>
                 </div>
               )}
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "./i18n";
 
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -74,16 +75,18 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function Badge({ status }: { status: string }) {
+  const t = useT();
   const cls = STATUS_STYLE[status] ?? "";
   return (
     <span className={`badge ${cls}`}>
       {cls === "run" && <span className="spin" style={{ width: 9, height: 9, marginRight: 5, verticalAlign: -1 }} />}
-      {STATUS_LABEL[status] || status}
+      {t(STATUS_LABEL[status] || status)}
     </span>
   );
 }
 
 export function LogoutButton() {
+  const t = useT();
   return (
     <button
       className="link"
@@ -92,7 +95,7 @@ export function LogoutButton() {
         window.location.href = "/login";
       }}
     >
-      Log out
+      {t("Log out")}
     </button>
   );
 }

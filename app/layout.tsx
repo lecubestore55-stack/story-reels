@@ -2,28 +2,35 @@ import "./globals.css";
 import type { ReactNode } from "react";
 import { LogoutButton } from "./ui";
 import { Tabs, ThemeToggle } from "./nav";
+import { I18n, LangSelect } from "./i18n";
+import { currentLang } from "@/lib/lang";
 
 export const metadata = { title: "Reels Studio" };
 
 // Set the saved theme before the page paints, so there is no flash.
 const themeScript = `try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}`;
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const lang = await currentLang();
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} data-theme="dark" suppressHydrationWarning>
       <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <header className="topbar">
-          <a className="brand" href="/"><span className="logo">▶</span>Reels Studio</a>
-          <Tabs />
-          <div className="tools">
-            <ThemeToggle />
-            <LogoutButton />
-          </div>
-        </header>
-        <main className="wrap">{children}</main>
+        <I18n lang={lang}>
+          <header className="topbar">
+            <a className="brand" href="/"><span className="logo">▶</span>Reels Studio</a>
+            <Tabs />
+            <div className="tools">
+              <LangSelect />
+              <ThemeToggle />
+              <LogoutButton />
+            </div>
+          </header>
+          <main className="wrap">{children}</main>
+        </I18n>
       </body>
     </html>
   );

@@ -54,6 +54,7 @@ export interface WpSite {
   mode: "plugin" | "rest";
   siteKey: string;       // secret the plugin sends (plugin mode)
   ownerId: string;       // who added it: "admin" or an agent's user id (agents manage their own sites)
+  assigned?: boolean;    // given to the agent by the admin (Agents page)
   lastSeen?: string;     // last time the plugin checked in
   homeUrl?: string;      // what the plugin reports as the site address
 }

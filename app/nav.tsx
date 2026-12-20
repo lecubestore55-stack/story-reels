@@ -2,19 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useT } from "./i18n";
 
 const TABS = [
-  { href: "/", label: "📖 Stories", match: (p: string) => p === "/" || p.startsWith("/references") },
-  { href: "/recipes", label: "🍰 Recipe reels", match: (p: string) => p === "/recipes" },
-  { href: "/recipes/mine", label: "🔗 From my recipe", match: (p: string) => p.startsWith("/recipes/mine") },
-  { href: "/remakes", label: "🎬 Muse remakes", match: (p: string) => p.startsWith("/remakes") },
-  { href: "/sites", label: "🌐 My sites", match: (p: string) => p.startsWith("/sites") },
-  { href: "/agents", label: "👥 Agents", match: (p: string) => p.startsWith("/agents") },
-  { href: "/settings", label: "⚙️ Settings", match: (p: string) => p.startsWith("/settings") },
+  { href: "/", icon: "📖", label: "Stories", match: (p: string) => p === "/" || p.startsWith("/references") },
+  { href: "/recipes", icon: "🍰", label: "Recipe reels", match: (p: string) => p === "/recipes" },
+  { href: "/recipes/mine", icon: "🔗", label: "From my recipe", match: (p: string) => p.startsWith("/recipes/mine") },
+  { href: "/remakes", icon: "🎬", label: "Muse remakes", match: (p: string) => p.startsWith("/remakes") },
+  { href: "/sites", icon: "🌐", label: "My sites", match: (p: string) => p.startsWith("/sites") },
+  { href: "/agents", icon: "👥", label: "Agents", match: (p: string) => p.startsWith("/agents") },
+  { href: "/settings", icon: "⚙️", label: "Settings", match: (p: string) => p.startsWith("/settings") },
 ];
 const AGENT_TABS = new Set(["/remakes", "/sites"]);
 
 export function Tabs() {
+  const t = useT();
   const path = usePathname() || "/";
   const [role, setRole] = useState<string | null>(null);
   useEffect(() => {
@@ -24,9 +26,9 @@ export function Tabs() {
   if (path === "/login") return <nav className="tabs" />;
   const tabs = role === "admin" ? TABS : role === "agent" ? TABS.filter((t) => AGENT_TABS.has(t.href)) : [];
   return (
-    <nav className="tabs">
-      {tabs.map((t) => (
-        <a key={t.href} href={t.href} className={t.match(path) ? "active" : ""}>{t.label}</a>
+    <nav className={`tabs${role === "agent" ? " agent" : ""}`}>
+      {tabs.map((x) => (
+        <a key={x.href} href={x.href} className={x.match(path) ? "active" : ""}><span className="ico">{x.icon}</span><span>{t(x.label)}</span></a>
       ))}
     </nav>
   );
@@ -43,7 +45,7 @@ export function ThemeToggle() {
     document.documentElement.dataset.theme = t;
   }, []);
   return (
-    <button className="theme-toggle" title="Light / dark" onClick={() => {
+    <button className="theme-toggle" title="☀️ / 🌙" onClick={() => {
       const t = theme === "dark" ? "light" : "dark";
       setTheme(t);
       document.documentElement.dataset.theme = t;

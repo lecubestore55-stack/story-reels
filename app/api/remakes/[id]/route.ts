@@ -8,7 +8,7 @@ import { captionComment, captionDescription, description, firstComment } from "@
 import { canSee, currentUser } from "@/lib/currentUser";
 import { ALL_VOICES } from "@/lib/config";
 import { isMarket } from "@/lib/remake/markets";
-import { canUseSite } from "@/lib/wpSites";
+import { usableSites } from "@/lib/wpSites";
 import { getIntegrations, isVoiceId } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -45,8 +45,7 @@ async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser
     final_url: fileUrl(r.final_path),
     voices: await voiceChoices(r.market),
     default_voice: (await getIntegrations()).defaultVoice[r.market] || "Jessica",
-    wp_sites: (await getIntegrations()).wpSites
-      .filter((w) => !viewer || canUseSite(viewer, w))
+    wp_sites: (viewer ? usableSites(viewer, (await getIntegrations()).wpSites) : (await getIntegrations()).wpSites)
       .map((w) => ({ id: w.id, name: w.name, url: w.url, status: w.status, forMarket: w.markets.includes(r.market) }))
       .sort((a, b) => Number(b.forMarket) - Number(a.forMarket)),
     jobs,

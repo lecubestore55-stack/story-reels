@@ -2,258 +2,308 @@
 
 import { use, useEffect, useState } from "react";
 import { Badge, api, postJson, usePolling } from "../../ui";
+import { useT } from "../../i18n";
 import { MARKETS, MARKET_KEYS, market as marketDef } from "@/lib/remake/markets";
 
 const RUNNING = ["uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
 
-function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
+function Copy({ text, label, big }: { text: string; label?: string; big?: boolean }) {
+  const t = useT();
   const [done, setDone] = useState(false);
-  return <button className="link small" onClick={async () => { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>{done ? "Copied" : label}</button>;
+  return (
+    <button className={big ? "copy-big" : "link small"} onClick={async () => { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
+      {done ? `✓ ${t("Copied")}` : label || t("Copy")}
+    </button>
+  );
 }
 
 function Block({ title, text, edit, onSave }: { title: string; text: string; edit?: boolean; onSave?: (v: string) => void }) {
+  const t = useT();
   const [v, setV] = useState(text);
   useEffect(() => setV(text), [text]);
   return (
-    <div className="panel">
-      <div className="row between"><h2>{title}</h2><Copy text={v} /></div>
+    <div className="sub">
+      <div className="row between"><h3>{title}</h3><Copy text={v} /></div>
       {edit ? (
         <>
-          <textarea rows={Math.min(22, Math.max(6, v.split("\n").length + 2))} style={{ fontFamily: "monospace", fontSize: 13 }} value={v} onChange={(e) => setV(e.target.value)} />
-          {v !== text && <button onClick={() => onSave?.(v)}>Save changes</button>}
+          <textarea dir="auto" rows={Math.min(22, Math.max(6, v.split("\n").length + 2))} style={{ fontFamily: "monospace", fontSize: 13 }} value={v} onChange={(e) => setV(e.target.value)} />
+          {v !== text && <button onClick={() => onSave?.(v)}>{t("Save changes")}</button>}
         </>
-      ) : <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", margin: 0 }}>{text}</pre>}
+      ) : <pre dir="auto" className="pre">{text}</pre>}
     </div>
   );
 }
 
-function PublishBox({ r, busy, run }: { r: any; busy: boolean; run: (step: string, extra?: object) => void }) {
+function PublishBox({ r, busy, run, siteId, setSiteId }: { r: any; busy: boolean; run: (step: string, extra?: object) => void; siteId: string; setSiteId: (v: string) => void }) {
+  const t = useT();
   const sites: any[] = r.wp_sites || [];
-  const [siteId, setSiteId] = useState<string>(r.wp?.siteId || sites[0]?.id || "");
-  if (!sites.length) return <p className="muted small">Add your WordPress site on the <a className="link" href="/sites">🌐 My sites</a> page to publish this recipe in one click.</p>;
+  if (!r.plan?.website_recipe) return <p className="muted small">{t("The website recipe is being written. It appears here when ready.")}</p>;
+  if (!sites.length) return <p className="muted small">{t("No website yet. Ask the admin to give you a website, or add yours on the My sites page.")} <a href="/sites">🌐 {t("My sites")}</a></p>;
   const same = r.wp && r.wp.siteId === siteId;
   return (
-    <div className="row" style={{ gap: 8, flexWrap: "wrap", margin: "8px 0 12px" }}>
-      <select style={{ width: 260 }} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-        {sites.map((w) => <option key={w.id} value={w.id}>{w.name}{w.forMarket ? "" : " (other market)"} · {w.status === "publish" ? "publish" : "draft"}</option>)}
-      </select>
-      <button className="primary" disabled={busy || !siteId} onClick={() => run("publish", { siteId })}>{same ? "Update on WordPress" : "Publish to WordPress"}</button>
-      {!r.reference_url && <span className="small muted">No reference image yet: the post will have no featured image.</span>}
-      {r.wp?.state === "queued" && <span className="small">Waiting for the site to pick it up (within 5 minutes, or click <b>Sync now</b> in WordPress → Settings → Story Reels).</span>}
-      {r.wp?.state === "error" && <span className="small" style={{ color: "var(--bad)" }}>WordPress: {r.wp.error}</span>}
+    <div>
+      <div className="row" style={{ gap: 8 }}>
+        {sites.length > 1 ? (
+          <select style={{ maxWidth: 280 }} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+            {sites.map((w) => <option key={w.id} value={w.id}>{w.name}{w.forMarket ? "" : ` (${t("other country")})`}</option>)}
+          </select>
+        ) : <b>🌐 {sites[0].name}</b>}
+        <button className="primary" disabled={busy || !siteId} onClick={() => run("publish", { siteId })}>{same ? t("Update on the website") : t("Publish to the website")}</button>
+      </div>
+      {!r.reference_url && <p className="small muted">{t("No reference image yet: the post will have no main image.")}</p>}
+      {r.wp?.state === "queued" && <p className="small">⏳ {t("Waiting for the site to pick it up (within 5 minutes).")}</p>}
+      {r.wp?.state === "error" && <p className="small" style={{ color: "var(--bad)" }}>WordPress: {r.wp.error}</p>}
       {r.wp?.link && r.wp?.state !== "queued" && (
-        <span className="small">
-          {r.wp.status === "publish" ? "Published" : `Saved as ${r.wp.status}`}: <a className="link" href={r.wp.link} target="_blank" rel="noreferrer">{r.wp.link}</a>
-          {r.wp.status !== "publish" && <span className="muted"> (publish it in WordPress before posting the reel: the link works once it's public)</span>}
-        </span>
+        <p className="small">
+          ✓ {r.wp.status === "publish" ? t("Published") : t("Saved as draft")}: <a href={r.wp.link} target="_blank" rel="noreferrer" dir="ltr">{r.wp.link}</a>
+          {r.wp.status !== "publish" && <span className="muted"> · {t("Publish it in WordPress before posting the reel.")}</span>}
+        </p>
       )}
     </div>
   );
 }
 
 function RecipeBox({ r, busy, onSave, onReplan }: { r: any; busy: boolean; onSave: (b: object) => Promise<void>; onReplan: () => void }) {
+  const t = useT();
   const [text, setText] = useState(r.recipe_text || "");
   const [url, setUrl] = useState(r.recipe_url || "");
   const changed = text !== (r.recipe_text || "") || url !== (r.recipe_url || "");
   return (
-    <div className="panel">
-      <h2>Original recipe</h2>
-      <p className="muted small">Claude uses these exact ingredients and quantities for the plan, the website recipe and the first comment.</p>
-      <div className="field"><label>Recipe description</label><textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} /></div>
-      <div className="field"><label>Recipe website link</label><input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></div>
-      {r.recipe_source?.error && <p className="small" style={{ color: "var(--bad)" }}>Could not read the website: {r.recipe_source.error}</p>}
-      {r.recipe_source?.text && <details><summary className="small">What was read from the website</summary><pre style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>{r.recipe_source.text}</pre></details>}
-      {changed && <button disabled={busy} onClick={async () => { await onSave({ recipe_text: text, recipe_url: url }); onReplan(); }}>Save and re-plan</button>}
+    <div className="sub">
+      <h3>{t("Original recipe")}</h3>
+      <p className="muted small">{t("Claude uses these exact ingredients and quantities.")}</p>
+      <div className="field"><label>{t("Recipe description")}</label><textarea dir="auto" rows={6} value={text} onChange={(e) => setText(e.target.value)} /></div>
+      <div className="field"><label>{t("Recipe website link")}</label><input type="url" dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></div>
+      {r.recipe_source?.error && <p className="small" style={{ color: "var(--bad)" }}>{t("Could not read the website")}: {r.recipe_source.error}</p>}
+      {r.recipe_source?.text && <details><summary className="small">{t("What was read from the website")}</summary><pre dir="auto" className="pre small">{r.recipe_source.text}</pre></details>}
+      {changed && <button disabled={busy} onClick={async () => { await onSave({ recipe_text: text, recipe_url: url }); onReplan(); }}>{t("Save and re-plan")}</button>}
     </div>
   );
 }
 
 export default function RemakePage({ params }: { params: Promise<{ id: string }> }) {
+  const t = useT();
   const { id } = use(params);
   const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0 || d.wp?.state === "queued");
   const [msg, setMsg] = useState("");
+  const [siteId, setSiteId] = useState("");
+  useEffect(() => { if (r && !siteId) setSiteId(r.wp?.siteId || r.wp_sites?.[0]?.id || ""); }, [r, siteId]);
   if (error) return <div className="alert bad">{error}</div>;
-  if (!r) return <p className="muted">Loading…</p>;
+  if (!r) return <p className="muted">{t("Loading…")}</p>;
   const p = r.plan;
   const busy = RUNNING.includes(r.status) || r.jobs?.length > 0;
   const since = (j: any) => Math.max(0, Math.round((new Date(j.now).getTime() - new Date(j.started_at || j.created_at).getTime()) / 1000));
   const fmt = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
-  const STEP: Record<string, string> = { remake_analyze: "planning (usually 30-90 s)", remake_image: "making the image (about 1 min)", remake_video: "making the video (3-10 min)", remake_review: "reviewing the video", remake_caption: "writing the Facebook text", remake_recipe: "writing the website recipe", remake_voice: "adding the ElevenLabs voice", remake_publish: "publishing to WordPress" };
+  const STEP: Record<string, string> = {
+    remake_analyze: "Planning (usually 30-90 s)", remake_image: "Making the image (about 1 min)", remake_video: "Making the video (3-10 min)",
+    remake_review: "Checking the video", remake_caption: "Writing the Facebook text", remake_recipe: "Writing the website recipe",
+    remake_voice: "Adding the voice", remake_publish: "Publishing to the website",
+  };
 
   const patch = async (body: object) => { try { setData(await postJson(`/api/remakes/${id}`, body, "PATCH")); } catch (e: any) { setMsg(e.message); } };
   const run = async (step: string, extra: object = {}) => {
     setMsg("");
-    try { await postJson(`/api/remakes/${id}/run`, { step, ...extra }); setData({ ...r, status: { analyze: "analyzing", image: "image_generating", video: "video_generating", review: "reviewing" }[step] }); }
+    try { await postJson(`/api/remakes/${id}/run`, { step, ...extra }); setData({ ...r, status: { analyze: "analyzing", image: "image_generating", video: "video_generating", review: "reviewing" }[step] || r.status, jobs: [...(r.jobs || []), { type: `remake_${step}`, status: "queued" }] }); }
     catch (e: any) { setMsg(e.message); }
   };
   const uploadRef = async (f: File) => {
     const fd = new FormData(); fd.append("image", f);
     try { await api(`/api/remakes/${id}/reference`, { method: "POST", body: fd }); setData(await api(`/api/remakes/${id}`)); } catch (e: any) { setMsg(e.message); }
   };
+  const rerender = async (body: object) => { await patch(body); if (r.voice_path) run("voice", { reuse: true }); };
+
+  // The 5 steps an agent follows, and the one thing to do next.
+  const steps = [
+    { label: "Plan", done: !!p },
+    { label: "Image", done: !!r.reference_url },
+    { label: "Video", done: !!r.video_url },
+    { label: "Voice", done: !!r.final_url },
+    { label: "Post", done: !!r.wp?.link },
+  ];
+  const now = steps.findIndex((s) => !s.done);
+  const canPublish = !!p?.website_recipe && (r.wp_sites || []).length > 0;
+  const next: { label: string; go?: () => void; href?: string } | null =
+    !p ? { label: "Plan with Claude", go: () => run("analyze") }
+    : !r.reference_url ? { label: "Generate the image", go: () => run("image") }
+    : !r.video_url ? { label: "Generate the video", go: () => run("video") }
+    : !r.final_url ? { label: "Add the voice", go: () => run("voice") }
+    : !r.wp?.link && canPublish ? { label: "Publish to the website", go: () => run("publish", { siteId }) }
+    : { label: "Download the final video", href: `${r.final_url}?download` };
+  const finalUrl = r.final_url || r.video_url;
 
   return (
-    <>
-      <div className="row between">
-        <h1>{r.title}</h1>
-        <div className="row" style={{ gap: 8 }}><Badge status={r.status} /><a className="link small" href="/remakes">All remakes</a></div>
+    <div className="has-actionbar">
+      <a className="back small" href="/remakes">{t.lang === "ar" ? "→" : "←"} {t("All remakes")}</a>
+      <div className="row between" style={{ alignItems: "flex-start" }}>
+        <h1 dir="auto">{r.title}</h1>
+        <Badge status={r.status} />
       </div>
+
+      <ol className="stepper">
+        {steps.map((s, i) => (
+          <li key={s.label} className={s.done ? "done" : i === now ? "now" : ""}>
+            <span className="dot">{s.done ? "✓" : i + 1}</span><span>{t(s.label)}</span>
+          </li>
+        ))}
+      </ol>
+
       {r.error && <div className="alert bad">{r.error}</div>}
       {msg && <div className="alert bad">{msg}</div>}
       {busy && (
         <div className="alert run">
-          {r.jobs?.length ? r.jobs.map((j: any) => <div key={j.type}>{STEP[j.type] || j.type}: {j.status === "running" ? `running for ${fmt(since(j))}` : "waiting in line"}{j.error ? ` (retrying: ${String(j.error).slice(0, 120)})` : ""}</div>) : r.status}
-          <div className="small muted">This page refreshes by itself.</div>
+          {r.jobs?.length ? r.jobs.map((j: any, i: number) => (
+            <div key={j.type + i}><span className="spin" style={{ width: 11, height: 11, verticalAlign: -1 }} /> {t(STEP[j.type] || j.type)}: {j.status === "running" ? t("running for {time}", { time: fmt(since(j)) }) : t("waiting in line")}{j.error ? ` (${t("retrying")})` : ""}</div>
+          )) : t("Working…")}
+          <div className="small muted">{t("This page refreshes by itself. You can leave and come back.")}</div>
         </div>
       )}
 
-      <div className="grid g3">
-        <div className="panel">
-          <h2>Original</h2>
-          <video className="media vert" src={r.source_url} controls preload="metadata" />
-          <div className="grid g2" style={{ marginTop: 10 }}>
-            <select value={r.market} onChange={(e) => patch({ market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select>
-            <input type="number" min={3} max={30} placeholder="length s" defaultValue={r.target_seconds || ""} onBlur={(e) => patch({ target_seconds: Number(e.target.value) || null })} />
+      <div className="media-row">
+        <div className="panel tile">
+          <h3>1 · {t("Original")}</h3>
+          <video className="media vert" src={r.source_url} controls preload="metadata" playsInline />
+          <div className="grid g2 tight" style={{ marginTop: 10 }}>
+            <select value={r.market} onChange={(e) => patch({ market: e.target.value })} title={t("Country")}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select>
+            <input type="number" min={3} max={30} placeholder={t("length s")} defaultValue={r.target_seconds || ""} onBlur={(e) => patch({ target_seconds: Number(e.target.value) || null })} />
           </div>
-          <select style={{ marginTop: 8 }} value={r.voice_mode} onChange={(e) => patch({ voice_mode: e.target.value })}>
-            <option value="in_model">Voice inside the video model</option>
-            <option value="elevenlabs">Sounds only + ElevenLabs script</option>
-          </select>
-          <button style={{ marginTop: 10, width: "100%" }} disabled={busy} onClick={() => run("analyze")}>{p ? "Re-plan with Claude" : "Plan with Claude"}</button>
+          <button style={{ marginTop: 8, width: "100%" }} disabled={busy} onClick={() => run("analyze")}>{p ? t("Re-plan with Claude") : t("Plan with Claude")}</button>
         </div>
-        <div className="panel">
-          <h2>Reference image</h2>
-          {r.reference_url ? <img className="media vert" src={r.reference_url} alt="" /> : <div className="placeholder">No image yet</div>}
-          <button className="primary" style={{ marginTop: 10, width: "100%" }} disabled={busy || !p} onClick={() => run("image")}>{r.reference_url ? "Generate again" : "Generate image"}</button>
-          <label className="small muted" style={{ display: "block", marginTop: 8 }}>Or upload your own (e.g. from ChatGPT):
+        <div className="panel tile">
+          <h3>2 · {t("Reference image")}</h3>
+          {r.reference_url ? <img className="media vert" src={r.reference_url} alt="" /> : <div className="placeholder">{t("No image yet")}</div>}
+          <button style={{ marginTop: 10, width: "100%" }} disabled={busy || !p} onClick={() => run("image")}>{r.reference_url ? t("Generate again") : t("Generate image")}</button>
+          <label className="upload-own">
             <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => e.target.files?.[0] && uploadRef(e.target.files[0])} />
+            <span>⬆ {t("Upload my own image")}</span>
           </label>
         </div>
-        <div className="panel">
-          <h2>Video</h2>
-          {r.video_url ? <video className="media vert" src={r.video_url} controls preload="metadata" /> : <div className="placeholder">No video yet</div>}
-          <button className="primary" style={{ marginTop: 10, width: "100%" }} disabled={busy || !r.reference_url} onClick={() => run("video")}>{r.video_url ? "Generate again" : "Generate video"}</button>
-          {r.video_url && <a className="btn" style={{ marginTop: 8, width: "100%" }} href={`${r.video_url}?download`}>Download MP4</a>}
-          {r.video_url && <button style={{ marginTop: 8, width: "100%" }} disabled={busy} onClick={() => run("review")}>Review with Claude</button>}
+        <div className="panel tile">
+          <h3>3 · {t("Video")}</h3>
+          {r.video_url ? <video className="media vert" src={r.video_url} controls preload="metadata" playsInline /> : <div className="placeholder">{t("No video yet")}</div>}
+          <button style={{ marginTop: 10, width: "100%" }} disabled={busy || !r.reference_url} onClick={() => run("video")}>{r.video_url ? t("Generate again") : t("Generate video")}</button>
+          {r.video_url && <button className="link small" style={{ marginTop: 6 }} disabled={busy} onClick={() => run("review")}>{t("Check it with Claude")}</button>}
+        </div>
+        <div className="panel tile final">
+          <h3>4 · {t("Final video (with voice)")}</h3>
+          {r.final_url ? <video className="media vert" src={r.final_url} controls preload="metadata" playsInline /> : <div className="placeholder">{r.video_url ? t("Add the voice to get the final video") : t("Comes after the video")}</div>}
+          {r.video_url && (
+            <>
+              <select style={{ marginTop: 10 }} value={r.narrator || r.default_voice || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })} title={t("Voice")}>
+                {(r.voices || []).map((v: any) => <option key={v.value} value={v.value}>🎙 {v.label}</option>)}
+              </select>
+              <div className="seg" role="group" aria-label={t("Captions")}>
+                <button className={!r.captions ? "on" : ""} disabled={busy} onClick={() => rerender({ captions: false })}>{t("No captions")}</button>
+                {(["top", "middle", "bottom"] as const).map((pos) => (
+                  <button key={pos} className={r.captions && (r.captions_pos || "top") === pos ? "on" : ""} disabled={busy} onClick={() => rerender({ captions: true, captions_pos: pos })}>{t(pos === "top" ? "Top" : pos === "middle" ? "Middle" : "Bottom")}</button>
+                ))}
+              </div>
+              <button style={{ marginTop: 8, width: "100%" }} disabled={busy} onClick={() => run("voice")}>{r.final_url ? t("Make the voice again") : t("Add the voice")}</button>
+              {finalUrl && <a className="btn primary" style={{ marginTop: 8, width: "100%" }} href={`${finalUrl}?download`}>⬇ {t("Download MP4")}</a>}
+            </>
+          )}
         </div>
       </div>
 
       {r.video_url && (
-        <div className="panel">
-          <div className="row between">
-            <h2>Voice-over (ElevenLabs)</h2>
-            <div className="row" style={{ gap: 8 }}>
-              <select style={{ width: 220 }} value={r.narrator || r.default_voice || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })}>
-                {(r.voices || []).map((v: any) => <option key={v.value} value={v.value}>{v.label}</option>)}
-              </select>
-              <label className="small row" style={{ gap: 6 }}>
-                <input type="checkbox" checked={!!r.captions} disabled={busy} onChange={async (e) => { await patch({ captions: e.target.checked }); if (r.voice_path) run("voice", { reuse: true }); }} />
-                Captions (CapCut style)
-              </label>
-              <select style={{ width: 120 }} value={r.captions_pos || "top"} disabled={busy || !r.captions} title="Where the captions sit" onChange={async (e) => { await patch({ captions_pos: e.target.value }); if (r.voice_path) run("voice", { reuse: true }); }}>
-                <option value="top">Top</option>
-                <option value="middle">Middle</option>
-                <option value="bottom">Bottom</option>
-              </select>
-              <button className="primary" disabled={busy} onClick={() => run("voice")}>{r.final_url ? "Make the voice again" : "Add the voice"}</button>
-            </div>
-          </div>
-          <p className="muted small">Reads the voice script below ({marketDef(r.market).language}) and puts it on the video, with the video's natural sounds kept quietly underneath.{r.voice_mode === "elevenlabs" ? " Done automatically after each new video." : " Tip: choose \"Sounds only + ElevenLabs script\" and re-plan, so the video model doesn't speak too."}</p>
-          {r.final_url && (
-            <div className="grid g3">
-              <div>
-                <video className="media vert" src={r.final_url} controls preload="metadata" />
-                <a className="btn primary" style={{ marginTop: 8, width: "100%" }} href={`${r.final_url}?download`}>Download final MP4 (with voice)</a>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {r.video_url && (
-        <div className="panel" style={{ borderColor: "var(--accent)" }}>
-          <div className="row between">
-            <h2>Ready to post on Facebook</h2>
-            <button className="link small" disabled={busy} onClick={() => run("caption")}>{r.reel_description ? "Write again" : "Write now"}</button>
-          </div>
-          {!r.reel_description && <p className="muted">{busy ? "Writing the description and the first comment…" : "Not written yet."}</p>}
-          {r.reel_description && (
-            <div className="grid g2">
-              <div>
-                <div className="row between"><b>Reel description</b><Copy text={r.reel_description} /></div>
-                <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{r.reel_description}</pre>
-              </div>
-              <div>
-                <div className="row between"><b>First comment (with ingredients)</b><Copy text={r.reel_comment} /></div>
-                <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}>{r.reel_comment}</pre>
-                {r.caption && !r.caption.quantities_from_source && <p className="small" style={{ color: "var(--warn, #b7791f)" }}>Quantities are suggestions (no recipe was given). Check them before posting.</p>}
-                {!p?.article_url && <p className="muted small">Add the article link below so it appears in the comment.</p>}
-              </div>
-            </div>
-          )}
+        <div className="panel post">
+          <h2>5 · {t("Post on Facebook")}</h2>
+          <ol className="todo">
+            <li>
+              <b>{t("Publish the recipe on the website")}</b>
+              <PublishBox r={r} busy={busy} run={run} siteId={siteId} setSiteId={setSiteId} />
+            </li>
+            <li>
+              <div className="row between"><b>{t("Post the final video with this description")}</b>{r.reel_description && <Copy big text={r.reel_description} label={t("Copy description")} />}</div>
+              {r.reel_description ? <pre dir="auto" className="pre box">{r.reel_description}</pre>
+                : <p className="muted small">{busy ? t("Being written…") : <button className="link" onClick={() => run("caption")}>{t("Write it now")}</button>}</p>}
+            </li>
+            <li>
+              <div className="row between"><b>{t("Right after, add this first comment")}</b>{r.reel_comment && <Copy big text={r.reel_comment} label={t("Copy comment")} />}</div>
+              {r.reel_comment && <pre dir="auto" className="pre box">{r.reel_comment}</pre>}
+              {r.caption && !r.caption.quantities_from_source && <p className="small" style={{ color: "var(--warn)" }}>{t("Quantities are suggestions (no recipe was given). Check them before posting.")}</p>}
+              {r.reel_comment && !p?.article_url && <p className="muted small">{t("The website link is added to the comment after you publish the recipe.")}</p>}
+            </li>
+          </ol>
+          {r.reel_description && <button className="link small" disabled={busy} onClick={() => run("caption")}>{t("Write the Facebook text again")}</button>}
         </div>
       )}
 
       {r.review && (
         <div className="panel">
-          <div className="row between"><h2>Review: {r.review.verdict}</h2>{r.review.trimmed_from && <span className="muted small">First {r.review.trim_start_seconds}s cut (background jump)</span>}</div>
-          {r.review.issues.length === 0 ? <p className="muted">No problems found.</p> : (
-            <ol>{r.review.issues.map((i: any, n: number) => <li key={n}><b>{i.time}</b> {i.problem} {i.fix && <span className="muted">→ {i.fix}</span>}</li>)}</ol>
+          <div className="row between"><h2>{t("Video check")}: {r.review.verdict}</h2>{r.review.trimmed_from && <span className="muted small">{t("First {s}s cut (background jump)", { s: r.review.trim_start_seconds })}</span>}</div>
+          {r.review.issues.length === 0 ? <p className="muted">{t("No problems found.")}</p> : (
+            <ol dir="auto">{r.review.issues.map((i: any, n: number) => <li key={n}><b>{i.time}</b> {i.problem} {i.fix && <span className="muted">→ {i.fix}</span>}</li>)}</ol>
           )}
-          {r.review.verdict !== "good" && <button onClick={() => patch({ use_fixed_prompt: true })}>Use the corrected video prompt</button>}
+          {r.review.verdict !== "good" && <button onClick={() => patch({ use_fixed_prompt: true })}>{t("Use the corrected video prompt")}</button>}
         </div>
       )}
 
       {p && (
-        <>
-          <div className="panel">
-            <h2>Plan</h2>
-            <div className="kv">
-              <div>Dish</div><div>{p.dish}</div>
-              <div>Length</div><div>{p.original_seconds}s original → {p.target_seconds}s clip</div>
-              <div>Hook</div><div>{p.hook}</div>
-              <div>Don't copy</div><div>{(p.do_not_copy || []).join(", ") || "-"}</div>
+        <details className="panel expert">
+          <summary><h2>{t("Details: plan, prompts, recipe")}</h2><span className="muted small">{t("For checking or changing the prompts. Not needed to make a video.")}</span></summary>
+          <div className="sub">
+            <h3>{t("Plan")}</h3>
+            <div className="kv" dir="auto">
+              <div>{t("Dish")}</div><div>{p.dish}</div>
+              <div>{t("Length")}</div><div>{p.original_seconds}s → {p.target_seconds}s</div>
+              <div>{t("Hook")}</div><div>{p.hook}</div>
             </div>
-            <table style={{ width: "100%", marginTop: 12, fontSize: 14 }}><tbody>
-              {p.scene_map.map((s: any, i: number) => <tr key={i}><td className="muted" style={{ whiteSpace: "nowrap", paddingRight: 10 }}>{s.start}-{s.end}s</td><td>{s.on_screen}</td><td className="muted">{s.state}</td></tr>)}
+            <table className="scenes" dir="auto"><tbody>
+              {p.scene_map.map((s: any, i: number) => <tr key={i}><td className="muted nowrap">{s.start}-{s.end}s</td><td>{s.on_screen}</td><td className="muted">{s.state}</td></tr>)}
             </tbody></table>
           </div>
-          <Block title="Secret (must be explained in the website recipe)" text={p.secret} edit onSave={(v) => patch({ secret: v })} />
-          <Block title="Reference image prompt" text={p.reference_image_prompt} edit onSave={(v) => patch({ reference_image_prompt: v })} />
-          <Block title="Video prompt" text={p.video_prompt} edit onSave={(v) => patch({ video_prompt: v })} />
-          <div className="panel">
-            <div className="row between"><h2>Voice script</h2><Copy text={p.voice_text} label="Copy full text" /></div>
-            <table style={{ width: "100%", fontSize: 14 }}><tbody>
-              {p.voice_script.map((v: any, i: number) => <tr key={i}><td className="muted" style={{ whiteSpace: "nowrap", paddingRight: 10 }}>{v.start}-{v.end}s</td><td className="muted">{v.on_screen}</td><td>{v.text}</td></tr>)}
+          <select style={{ maxWidth: 320, margin: "0 0 14px" }} value={r.voice_mode} onChange={(e) => patch({ voice_mode: e.target.value })}>
+            <option value="in_model">{t("Voice inside the video model")}</option>
+            <option value="elevenlabs">{t("Sounds only + ElevenLabs voice")}</option>
+          </select>
+          <p className="muted small">{t("Voice language")}: {marketDef(r.market).language}</p>
+          <Block title={t("Secret (explained in the website recipe)")} text={p.secret} edit onSave={(v) => patch({ secret: v })} />
+          <Block title={t("Reference image prompt")} text={p.reference_image_prompt} edit onSave={(v) => patch({ reference_image_prompt: v })} />
+          <Block title={t("Video prompt")} text={p.video_prompt} edit onSave={(v) => patch({ video_prompt: v })} />
+          <div className="sub">
+            <div className="row between"><h3>{t("Voice script")}</h3><Copy text={p.voice_text} label={t("Copy full text")} /></div>
+            <table className="scenes" dir="auto"><tbody>
+              {p.voice_script.map((v: any, i: number) => <tr key={i}><td className="muted nowrap">{v.start}-{v.end}s</td><td className="muted">{v.on_screen}</td><td>{v.text}</td></tr>)}
             </tbody></table>
             {p.voice_translation_en && <p className="muted small" style={{ marginTop: 8 }}>EN: {p.voice_translation_en}</p>}
           </div>
           <RecipeBox r={r} busy={busy} onSave={patch} onReplan={() => run("analyze")} />
-          <div className="panel">
-            <h2>Article link (for the first comment)</h2>
-            <input type="url" placeholder="https://your-site.com/recipe-slug/" defaultValue={p.article_url || ""} onBlur={(e) => patch({ article_url: e.target.value.trim() })} />
+          <div className="sub">
+            <h3>{t("Article link (for the first comment)")}</h3>
+            <input type="url" dir="ltr" placeholder="https://your-site.com/recipe-slug/" defaultValue={p.article_url || ""} onBlur={(e) => patch({ article_url: e.target.value.trim() })} />
           </div>
-          {!r.reel_description && <Block title="Facebook description (draft from the plan)" text={r.facebook_text} />}
-          {!r.reel_comment && <Block title="First comment (draft from the plan)" text={r.first_comment} />}
-          {!p.website_recipe && (
-            <div className="panel">
-              <div className="row between"><h2>Website recipe</h2><button disabled={busy} onClick={() => run("recipe")}>Write it now</button></div>
-              <p className="muted">{r.jobs?.some((j: any) => j.type === "remake_recipe") ? "Being written in the background…" : "Not written yet."}</p>
+          {!p.website_recipe ? (
+            <div className="sub">
+              <div className="row between"><h3>{t("Website recipe")}</h3><button disabled={busy} onClick={() => run("recipe")}>{t("Write it now")}</button></div>
+              <p className="muted">{r.jobs?.some((j: any) => j.type === "remake_recipe") ? t("Being written…") : t("Not written yet.")}</p>
+            </div>
+          ) : (
+            <div className="sub">
+              <div className="row between"><h3 dir="auto">{t("Website recipe")}: {p.website_recipe.title}</h3><Copy text={p.website_recipe.html} label={t("Copy HTML")} /></div>
+              <div className="kv small" dir="auto" style={{ marginBottom: 12 }}>
+                <div>{t("SEO title")}</div><div>{p.website_recipe.seo_title} <Copy text={p.website_recipe.seo_title} /></div>
+                <div>Meta</div><div>{p.website_recipe.meta_description} <Copy text={p.website_recipe.meta_description} /></div>
+                <div>Slug</div><div dir="ltr">{p.website_recipe.slug} <Copy text={p.website_recipe.slug} /></div>
+              </div>
+              <div dir="auto" style={{ maxHeight: 480, overflow: "auto", borderTop: "1px solid var(--line)", paddingTop: 10 }} dangerouslySetInnerHTML={{ __html: p.website_recipe.html }} />
+              <p className="muted small">{t("Quantities and times are suggestions from the video, not a tested recipe. Check them before publishing.")}</p>
             </div>
           )}
-          {p.website_recipe && <div className="panel">
-            <div className="row between"><h2>Website recipe: {p.website_recipe.title}</h2><Copy text={p.website_recipe.html} label="Copy HTML" /></div>
-            <PublishBox r={r} busy={busy} run={run} />
-            <div className="kv small" style={{ marginBottom: 12 }}>
-              <div>SEO title</div><div>{p.website_recipe.seo_title} <Copy text={p.website_recipe.seo_title} /></div>
-              <div>Meta</div><div>{p.website_recipe.meta_description} <Copy text={p.website_recipe.meta_description} /></div>
-              <div>Slug</div><div>{p.website_recipe.slug} <Copy text={p.website_recipe.slug} /></div>
-            </div>
-            <div style={{ maxHeight: 480, overflow: "auto", borderTop: "1px solid var(--line)", paddingTop: 10 }} dangerouslySetInnerHTML={{ __html: p.website_recipe.html }} />
-            <p className="muted small">Quantities and times are suggestions from the video, not a tested recipe. Check them before publishing.</p>
-          </div>}
-        </>
+          {!r.reel_description && <Block title={t("Facebook description (draft from the plan)")} text={r.facebook_text} />}
+        </details>
       )}
-      <button className="danger" style={{ marginTop: 12 }} onClick={async () => { if (confirm("Delete this remake and its files?")) { await api(`/api/remakes/${id}`, { method: "DELETE" }); window.location.href = "/remakes"; } }}>Delete remake</button>
-    </>
+
+      <button className="danger" style={{ marginTop: 12 }} onClick={async () => { if (confirm(t("Delete this remake and its files?"))) { await api(`/api/remakes/${id}`, { method: "DELETE" }); window.location.href = "/remakes"; } }}>{t("Delete remake")}</button>
+
+      <div className="actionbar">
+        <div className="ab-text">
+          {busy ? <><span className="spin" /> {t(STEP[r.jobs?.[0]?.type] || "Working…")}</>
+            : <span>{now >= 0 ? t("Step {n} of 5", { n: now + 1 }) + " · " + t(steps[now].label) : "✓ " + t("All done")}</span>}
+        </div>
+        {next && (next.href
+          ? <a className="btn primary big" href={next.href}>⬇ {t(next.label)}</a>
+          : <button className="primary big" disabled={busy} onClick={next.go}>{t(next.label)} {t.lang === "ar" ? "←" : "→"}</button>)}
+      </div>
+    </div>
   );
 }
