@@ -40,10 +40,18 @@ export function captionDescription(c: { description: string; cta: string; hashta
   return [noEmoji(c.description), noEmoji(c.cta), tags].filter(Boolean).join("\n\n");
 }
 
-/** First comment: bold tease, the ingredients (plain text so accents and fractions stay readable), link, like line. */
-export function captionComment(market: string, c: { comment_tease: string; ingredients_title: string; ingredient_groups: { title: string; items: string[] }[] }, articleUrl?: string): string {
+type CaptionParts = { comment_tease: string; ingredients_title: string; ingredient_groups: { title: string; items: string[] }[] };
+
+/** First comment, posted right away: only the ingredients (plain text so accents and fractions stay readable). */
+export function captionComment(market: string, c: CaptionParts): string {
+  const L = marketDef(market);
+  const groups = c.ingredient_groups.map((g) => [g.title ? `${g.title}:` : "", ...g.items.map((i) => `- ${i}`)].filter(Boolean).join("\n")).join("\n\n");
+  return `${boldLine(c.ingredients_title, L.code)} :\n${groups}`;
+}
+
+/** Link comment, posted later once the reel takes off (5K-10K views): bold tease, full recipe line, link, like line. */
+export function captionLinkComment(market: string, c: CaptionParts, articleUrl?: string): string {
   const L = marketDef(market);
   const link = articleUrl ? `https://m.facebook.com/l.php?u=${articleUrl}` : "https://m.facebook.com/l.php?u=<ARTICLE-URL>";
-  const groups = c.ingredient_groups.map((g) => [g.title ? `${g.title}:` : "", ...g.items.map((i) => `- ${i}`)].filter(Boolean).join("\n")).join("\n\n");
-  return `${boldLine(c.comment_tease, L.code)} 🤫\n\n${boldLine(c.ingredients_title, L.code)} :\n${groups}\n\n${boldLine(L.full, L.code)} : ⬇️\n\n${link}\n\n🚨${boldLine(L.like, L.code)}`;
+  return `${boldLine(c.comment_tease, L.code)} 🤫\n\n${boldLine(L.full, L.code)} : ⬇️\n\n${link}\n\n🚨${boldLine(L.like, L.code)}`;
 }

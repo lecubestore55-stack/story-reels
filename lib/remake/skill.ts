@@ -111,7 +111,7 @@ export const REMAKE_CAPTION_SYSTEM = `You write the Facebook Reel text for a foo
 
 Write:
 - description: a SHORT reel description, 2 or 3 short sentences, NO emoji, simple words: what it is and why it's irresistible, tease the secret WITHOUT revealing it, end with one question that invites comments.
-- cta: one line, e.g. "The secret and full recipe are in the first comment!" / Polish "Sekret i pelny przepis w pierwszym komentarzu!" (write it in the target language with its normal accents).
+- cta: one line pointing to the ingredients in the first comment, e.g. "All the ingredients are in the first comment!" / Polish "Wszystkie składniki w pierwszym komentarzu!" (target language with its normal accents). The first comment has only the ingredients; the recipe link is added later, so never promise a link or the full recipe in the description.
 - hashtags: 5 to 7 hashtags for the target country, no emoji.
 - comment_tease: one short curiosity question about the secret for the first comment (target language).
 - ingredients_title: "Ingredients" in the target language.

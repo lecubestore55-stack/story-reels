@@ -218,11 +218,18 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
                 : <p className="muted small">{busy ? t("Being written…") : <button className="link" onClick={() => run("caption")}>{t("Write it now")}</button>}</p>}
             </li>
             <li>
-              <div className="row between"><b>{t("Right after, add this first comment")}</b>{r.reel_comment && <Copy big text={r.reel_comment} label={t("Copy comment")} />}</div>
+              <div className="row between"><b>{t("Right after, add this first comment (ingredients only)")}</b>{r.reel_comment && <Copy big text={r.reel_comment} label={t("Copy comment")} />}</div>
               {r.reel_comment && <pre dir="auto" className="pre box">{r.reel_comment}</pre>}
               {r.caption && !r.caption.quantities_from_source && <p className="small" style={{ color: "var(--warn)" }}>{t("Quantities are suggestions (no recipe was given). Check them before posting.")}</p>}
-              {r.reel_comment && !p?.article_url && <p className="muted small">{t("The website link is added to the comment after you publish the recipe.")}</p>}
             </li>
+            {r.reel_link_comment && (
+              <li>
+                <div className="row between"><b>{t("When the reel reaches 5K-10K views, add the link comment")}</b><Copy big text={r.reel_link_comment} label={t("Copy link comment")} /></div>
+                <p className="muted small">{t("Post it only on reels that take off. Until then, no link.")}</p>
+                <pre dir="auto" className="pre box">{r.reel_link_comment}</pre>
+                {!p?.article_url && <p className="small" style={{ color: "var(--warn)" }}>{t("No website link yet: publish the recipe on the website (step 1) and the link is filled in here.")}</p>}
+              </li>
+            )}
           </ol>
           {r.reel_description && <button className="link small" disabled={busy} onClick={() => run("caption")}>{t("Write the Facebook text again")}</button>}
         </div>
