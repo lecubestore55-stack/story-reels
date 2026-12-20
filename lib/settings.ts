@@ -33,6 +33,8 @@ export interface Integrations {
   defaultVoice: Record<string, string>;
   /** WordPress recipe sites the remakes can publish to (Application Passwords, stored encrypted). */
   wpSites: WpSite[];
+  /** What new remakes start with (each remake can still change it). */
+  captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   /** Estimated prices, only used for the usage/cost counters per agent. */
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
@@ -85,6 +87,7 @@ export const DEFAULTS: Integrations = {
   brainFallbackModels: "claude-sonnet-5-5",
   voices: [],
   wpSites: [],
+  captionsDefault: { on: true, pos: "top" },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
@@ -101,6 +104,7 @@ export async function getIntegrations(): Promise<Integrations> {
     video: { ...DEFAULTS.video, ...(v.video || {}) },
     prices: { ...DEFAULTS.prices, ...(v.prices || {}) },
     voices: Array.isArray(v.voices) ? v.voices : [],
+    captionsDefault: { ...DEFAULTS.captionsDefault, ...(v.captionsDefault || {}) },
     wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ mode: "rest", ...w, appPassword: decrypt(w.appPassword), siteKey: decrypt(w.siteKey) })),
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
@@ -141,6 +145,10 @@ export async function saveIntegrations(input: Partial<Integrations>) {
     video: { ...DEFAULTS.video, ...(old.video || {}), ...(input.video || {}) },
     prices: { ...DEFAULTS.prices, ...(old.prices || {}), ...(input.prices || {}) },
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(old.defaultVoice || {}), ...(input.defaultVoice || {}) },
+    captionsDefault: {
+      on: input.captionsDefault ? !!input.captionsDefault.on : old.captionsDefault?.on ?? true,
+      pos: ["top", "middle", "bottom"].includes(input.captionsDefault?.pos as string) ? input.captionsDefault!.pos : old.captionsDefault?.pos || "top",
+    },
     voices: Array.isArray(input.voices)
       ? input.voices
           .map((x: any) => ({ name: String(x.name || "").trim().slice(0, 60), id: String(x.id || "").trim(), market: String(x.market || "pl") }))

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge, api, usePolling } from "../ui";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
@@ -12,6 +12,8 @@ export default function RemakesPage() {
   const { data, error } = usePolling<Row[]>("/api/remakes", (d) => d.some((r) => RUNNING.includes(r.status)));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [captionsOn, setCaptionsOn] = useState<boolean | null>(null);
+  useEffect(() => { api<{ captions: { on: boolean } }>("/api/remakes?defaults=1").then((d) => setCaptionsOn(d.captions.on)).catch(() => setCaptionsOn(true)); }, []);
 
   async function upload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -32,9 +34,10 @@ export default function RemakesPage() {
           <div>
             <div className="field"><label>Video (MP4, MOV, WEBM, up to 300 MB)</label><input type="file" name="video" accept="video/mp4,video/quicktime,video/webm,.m4v" required /></div>
             <div className="field"><label>Name (optional)</label><input type="text" name="title" placeholder="e.g. Caramel cheesecake bars" /></div>
-            <div className="grid g3">
+            <div className="grid g4">
               <div className="field"><label>Market</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
               <div className="field"><label>Length (s, max 30)</label><input type="number" name="target_seconds" min={3} max={30} placeholder="same" /></div>
+              <div className="field"><label>Captions</label><select name="captions" value={captionsOn === false ? "off" : "on"} onChange={(e) => setCaptionsOn(e.target.value === "on")}><option value="on">Show captions</option><option value="off">No captions</option></select></div>
               <div className="field"><label>Voice</label><select name="voice_mode" defaultValue="in_model"><option value="in_model">In the video model</option><option value="elevenlabs">Sounds only + ElevenLabs script</option></select></div>
             </div>
           </div>

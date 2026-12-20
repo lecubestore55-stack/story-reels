@@ -6,12 +6,14 @@ import { fail, json, route } from "@/lib/http";
 import { fileUrl, saveBuffer } from "@/lib/storage";
 import { currentUser } from "@/lib/currentUser";
 import { isMarket } from "@/lib/remake/markets";
+import { getIntegrations } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const GET = route(async (req: Request) => {
   const u = await currentUser(req);
+  if (new URL(req.url).searchParams.get("defaults")) return json({ captions: (await getIntegrations()).captionsDefault });
   const rows = await q(
     `SELECT r.id, r.title, r.status, r.error, r.market, r.source_path, r.video_path, r.reference_path, r.plan->>'dish' AS dish, r.created_at,
             r.owner_id, COALESCE(us.username, CASE WHEN r.owner_id='admin' THEN 'admin' END) AS owner
@@ -44,10 +46,12 @@ export const POST = route(async (req: Request) => {
   const recipeText = String(form.get("recipe_text") || "").trim() || null;
   const recipeUrl = String(form.get("recipe_url") || "").trim() || null;
   if (recipeUrl && !/^https?:\/\//i.test(recipeUrl)) return fail("The recipe link must start with http:// or https://");
+  const cd = (await getIntegrations()).captionsDefault;
+  const captions = form.has("captions") ? form.get("captions") === "on" : cd.on;
   await one(
-    `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [id, title, rel, notes, market, secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, recipeText, recipeUrl],
+    `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [id, title, rel, notes, market, secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, recipeText, recipeUrl, captions, cd.pos],
   );
   await enqueueRemake("remake_analyze", id);
   return json({ id }, 201);

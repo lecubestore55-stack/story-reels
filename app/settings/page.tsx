@@ -12,6 +12,7 @@ interface S {
   voices: { name: string; id: string; market: string }[];
   defaultVoice: Record<string, string>;
   wpSites: { id: string; name: string; url: string; username: string; appPassword: string; hasPassword?: boolean; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: "plugin" | "rest"; siteKey?: string }[];
+  captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
@@ -233,6 +234,28 @@ export default function SettingsPage() {
           <label>Fallback models (comma separated, used when the main model keeps failing; for fal use names like anthropic/claude-haiku-5)</label>
           <input type="text" value={s.brainFallbackModels} onChange={(e) => setS({ ...s, brainFallbackModels: e.target.value })} />
         </div>
+      </div>
+
+      <div className="panel">
+        <h2>Captions for new remakes</h2>
+        <div className="grid g2">
+          <div className="field">
+            <label>By default</label>
+            <select value={s.captionsDefault.on ? "on" : "off"} onChange={(e) => setS({ ...s, captionsDefault: { ...s.captionsDefault, on: e.target.value === "on" } })}>
+              <option value="on">Show captions</option>
+              <option value="off">No captions</option>
+            </select>
+          </div>
+          <div className="field">
+            <label>Position</label>
+            <select value={s.captionsDefault.pos} onChange={(e) => setS({ ...s, captionsDefault: { ...s.captionsDefault, pos: e.target.value as S["captionsDefault"]["pos"] } })}>
+              <option value="top">Top (recommended: doesn't cover the food)</option>
+              <option value="middle">Middle</option>
+              <option value="bottom">Bottom</option>
+            </select>
+          </div>
+        </div>
+        <p className="muted small">Agents can still change it on each remake (upload form, or the Captions checkbox on the remake page).</p>
       </div>
 
       <VoicesBox s={s} setS={setS} />
