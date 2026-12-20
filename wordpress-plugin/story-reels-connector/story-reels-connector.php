@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Story Reels Connector
  * Description: Receives recipe articles from your Story Reels platform: creates or updates the post, with the reference image as featured image, and sends the link back. Your site asks the platform (every 5 minutes or "Sync now"), so bot protection on the site does not block it.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 5.6
  * Requires PHP: 7.4
  */
@@ -59,11 +59,22 @@ function src_call($method, $path, $body = null) {
         $args['body'] = wp_json_encode(array_merge(['site' => $o['site']], (array) $body));
         $res = wp_remote_post($url, $args);
     }
-    if (is_wp_error($res)) return $res;
+    if (is_wp_error($res)) return src_explain($res, $url);
     $code = wp_remote_retrieve_response_code($res);
     $data = json_decode(wp_remote_retrieve_body($res), true);
     if ($code >= 400) return new WP_Error('src', 'Platform ' . $code . ': ' . ($data['error'] ?? substr(wp_remote_retrieve_body($res), 0, 200)));
     return $data;
+}
+
+/** Turn "blocked by WP_HTTP_BLOCK_EXTERNAL" into the exact line to add to wp-config.php. */
+function src_explain($err, $url) {
+    $host = wp_parse_url($url, PHP_URL_HOST);
+    if (defined('WP_HTTP_BLOCK_EXTERNAL') && WP_HTTP_BLOCK_EXTERNAL) {
+        $allowed = defined('WP_ACCESSIBLE_HOSTS') ? WP_ACCESSIBLE_HOSTS : '';
+        $line = $allowed ? "define( 'WP_ACCESSIBLE_HOSTS', '" . $allowed . "," . $host . "' );" : "define( 'WP_ACCESSIBLE_HOSTS', '" . $host . "' );";
+        return new WP_Error('src', "This site blocks outgoing connections (WP_HTTP_BLOCK_EXTERNAL in wp-config.php). Allow the platform: in wp-config.php " . ($allowed ? "replace the WP_ACCESSIBLE_HOSTS line with" : "add below WP_HTTP_BLOCK_EXTERNAL") . ": " . $line . " Then click Sync now.");
+    }
+    return $err;
 }
 
 function src_category_id($name) {
@@ -85,7 +96,7 @@ function src_author() {
 /** Download the image from the platform's signed link and add it to the media library. */
 function src_sideload($url, $post_id, $slug, $alt) {
     $res = wp_remote_get($url, ['timeout' => 60]);
-    if (is_wp_error($res)) return $res;
+    if (is_wp_error($res)) return src_explain($res, $url);
     if (wp_remote_retrieve_response_code($res) !== 200) return new WP_Error('src', 'HTTP ' . wp_remote_retrieve_response_code($res) . ' (the link may have expired: click Publish again on the platform)');
     $type = wp_remote_retrieve_header($res, 'content-type');
     $ext = strpos($type, 'jpeg') !== false ? 'jpg' : (strpos($type, 'webp') !== false ? 'webp' : 'png');
@@ -228,6 +239,13 @@ function src_page() {
            <button class="button" name="src_sync" value="1">Sync now</button></p>
       </form>
       <p class="description">The site checks the platform every 5 minutes (WordPress cron runs when the site gets visits).</p>
+      <?php if (defined('WP_HTTP_BLOCK_EXTERNAL') && WP_HTTP_BLOCK_EXTERNAL && $o['platform']):
+        $host = wp_parse_url($o['platform'], PHP_URL_HOST);
+        $allowed = defined('WP_ACCESSIBLE_HOSTS') ? array_map('trim', explode(',', WP_ACCESSIBLE_HOSTS)) : [];
+        if (!in_array($host, $allowed, true)): ?>
+        <div class="notice notice-warning"><p><b>This site blocks outgoing connections</b> (WP_HTTP_BLOCK_EXTERNAL in wp-config.php), so it can't reach the platform. Add this line to wp-config.php, below WP_HTTP_BLOCK_EXTERNAL<?php echo $allowed ? ' (replace your WP_ACCESSIBLE_HOSTS line)' : ''; ?>:</p>
+        <p><code>define( 'WP_ACCESSIBLE_HOSTS', '<?php echo esc_html(implode(',', array_filter(array_merge($allowed, [$host])))); ?>' );</code></p></div>
+      <?php endif; endif; ?>
       <h2>Last activity</h2>
       <pre style="background:#fff;padding:10px;max-height:320px;overflow:auto"><?php echo esc_html(implode("\n", $log) ?: 'Nothing yet.'); ?></pre>
     </div>
