@@ -21,6 +21,7 @@ export const GET = route(async (req: Request) => {
             COALESCE(sum(units) FILTER (WHERE kind='video'),0)::float AS video_seconds,
             count(*) FILTER (WHERE kind='review')::int AS reviews,
             count(*) FILTER (WHERE kind='caption')::int AS captions,
+            count(*) FILTER (WHERE kind='voice')::int AS voices,
             COALESCE(sum(cost_usd),0)::float AS cost_usd
        FROM usage_events e LEFT JOIN users u ON u.id::text = e.user_id
       WHERE true ${since}

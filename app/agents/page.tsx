@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, money, postJson } from "../ui";
 
 interface Agent { id: string; username: string; name: string; role: string; active: boolean; last_login_at: string | null }
-interface Usage { user_id: string; username: string; name: string; remakes: number; plans: number; images: number; videos: number; video_seconds: number; reviews: number; captions: number; cost_usd: number }
+interface Usage { user_id: string; username: string; name: string; remakes: number; plans: number; images: number; videos: number; video_seconds: number; reviews: number; captions: number; voices: number; cost_usd: number }
 
 export default function AgentsPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -51,17 +51,17 @@ export default function AgentsPage() {
         </div>
         <table style={{ width: "100%", fontSize: 14 }}>
           <thead><tr className="muted" style={{ textAlign: "left" }}>
-            <th>Agent</th><th>Remakes</th><th>Plans</th><th>Images</th><th>Videos</th><th>Video sec</th><th>Reviews</th><th>Captions</th><th>Est. cost</th>
+            <th>Agent</th><th>Remakes</th><th>Plans</th><th>Images</th><th>Videos</th><th>Video sec</th><th>Reviews</th><th>Captions</th><th>Voices</th><th>Est. cost</th>
           </tr></thead>
           <tbody>
             {usage?.rows.map((r) => (
               <tr key={r.user_id}>
                 <td><b>{r.username}</b> <span className="muted">{r.name}</span></td>
                 <td>{r.remakes}</td><td>{r.plans}</td><td>{r.images}</td><td>{r.videos}</td><td>{Math.round(r.video_seconds)}</td>
-                <td>{r.reviews}</td><td>{r.captions}</td><td>{money(r.cost_usd)}</td>
+                <td>{r.reviews}</td><td>{r.captions}</td><td>{r.voices}</td><td>{money(r.cost_usd)}</td>
               </tr>
             ))}
-            <tr><td colSpan={8} className="muted">Total</td><td><b>{money(total)}</b></td></tr>
+            <tr><td colSpan={9} className="muted">Total</td><td><b>{money(total)}</b></td></tr>
           </tbody>
         </table>
         <p className="muted small">Cost is an estimate from the prices on the Settings page. Check your kie.ai and yir.ai dashboards for the exact bill.</p>

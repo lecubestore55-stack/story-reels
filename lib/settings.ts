@@ -45,11 +45,11 @@ export const DEFAULTS: Integrations = {
   },
   video: {
     provider: "yir",
-    model: "muse/muse-video-2",
+    model: "meta/muse-video-2.0",
     template: JSON.stringify(
       {
         model: "{{model}}",
-        input: { type: "image", prompt: "{{prompt}}", image_url: "{{image_url}}" },
+        input: { type: "reference", prompt: "{{prompt}}", references: [{ role: "reference_image", url: "{{image_url}}" }] },
         parameters: { duration: "{{duration}}", aspect_ratio: "9:16" },
       },
       null,

@@ -6,6 +6,7 @@ import { abs } from "@/lib/storage";
 import { getRemake, setRemake } from "@/lib/remake/store";
 import { captionComment, captionDescription, description, firstComment } from "@/lib/remake/comment";
 import { canSee, currentUser } from "@/lib/currentUser";
+import { ALL_VOICES } from "@/lib/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ async function view(id: string) {
     source_url: fileUrl(r.source_path),
     reference_url: fileUrl(r.reference_path),
     video_url: fileUrl(r.video_path),
+    final_url: fileUrl(r.final_path),
+    voices: ALL_VOICES,
     jobs,
     facebook_text: r.plan ? description(r.plan.facebook, r.market) : null,
     first_comment: r.plan ? firstComment(r.market, r.plan.facebook.comment_tease, articleUrl) : null,
@@ -55,6 +58,7 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.voice_mode === "in_model" || b.voice_mode === "elevenlabs") fields.voice_mode = b.voice_mode;
   if (b.target_seconds !== undefined) fields.target_seconds = b.target_seconds ? Math.min(30, Math.max(3, Number(b.target_seconds))) : null;
   if (typeof b.notes === "string") fields.notes = b.notes;
+  if (typeof b.narrator === "string") fields.narrator = ALL_VOICES.includes(b.narrator) ? b.narrator : null;
   if (typeof b.recipe_text === "string") fields.recipe_text = b.recipe_text.trim() || null;
   if (typeof b.recipe_url === "string") {
     const url = b.recipe_url.trim();

@@ -136,3 +136,8 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS recipe_url text;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS recipe_source jsonb;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS caption jsonb;
 CREATE INDEX IF NOT EXISTS remakes_owner_idx ON remakes(owner_id, created_at);
+
+-- ElevenLabs voice-over for remakes (voice name, the voice file and the final video with voice).
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS narrator text;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS voice_path text;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS final_path text;

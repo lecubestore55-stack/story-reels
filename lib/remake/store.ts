@@ -24,6 +24,9 @@ export interface RemakeRow {
   recipe_url: string | null;
   recipe_source: { text?: string; error?: string; url?: string } | null;
   caption: RemakeCaption | null;
+  narrator: string | null;
+  voice_path: string | null;
+  final_path: string | null;
   created_at: string;
 }
 

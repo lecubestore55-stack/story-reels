@@ -14,6 +14,9 @@ import { getRemake, setRemake, type RemakeRow } from "../lib/remake/store";
 import { enqueueRemake } from "../lib/jobs";
 import { logUsage } from "../lib/remake/usage";
 import { fetchRecipe } from "../lib/recipeSource";
+import { ALL_VOICES, TTS_ENDPOINT, TTS_PRICE_PER_CHAR } from "../lib/config";
+import { falError, run as falRun } from "../lib/ai/fal";
+import { addVoiceOver } from "../lib/remake/media";
 
 const tmp = (id: string, name: string) => path.join(abs(`remakes/${id}`), `tmp_${name}_${Date.now()}`);
 
@@ -122,7 +125,7 @@ export async function remakeVideo(id: string) {
     `remakes/${id}/video_${r.video_attempt}.mp4`, 30 * 60_000,
   );
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "video", provider: g.provider, model: g.model, units: secs, costUsd: secs * g.prices.videoPerSecondUsd });
-  await setRemake(id, { video_path: g.rel, review: null, status: "video_ready" });
+  await setRemake(id, { video_path: g.rel, review: null, final_path: null, voice_path: null, status: "video_ready" });
   // Text for Facebook first (cheap, needed to post), then the visual review.
   await enqueueRemake("remake_caption", id);
   await enqueueRemake("remake_review", id);
@@ -157,6 +160,7 @@ export async function remakeReview(id: string) {
     videoPath = out;
   }
   await setRemake(id, { review: { ...review, trimmed_from: trimmedFrom }, video_path: videoPath, status: "reviewed" });
+  if (r.voice_mode === "elevenlabs") await enqueueRemake("remake_voice", id);
 }
 
 /** Short Facebook description (no emoji) + first comment with the ingredients. */
@@ -173,4 +177,41 @@ export async function remakeCaption(id: string) {
   const { data: caption, usage } = await brainJson(s, { system: REMAKE_CAPTION_SYSTEM, intro, groups: [], maxTokens: 3000, parse: (d) => RemakeCaptionSchema.parse(d) });
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "caption", provider: "brain", model: usage.model, costUsd: usage.costUsd });
   await setRemake(id, { caption });
+}
+
+// ---------------------------------------------------------------- ElevenLabs voice-over
+
+export const DEFAULT_NARRATOR = "Jessica";
+
+/** Read the voice script with ElevenLabs (through fal, your FAL_KEY) and mix it into the generated video. */
+export async function remakeVoice(id: string) {
+  const r = await getRemake(id);
+  if (!r.plan) throw new Error("Analyze the video first");
+  if (!r.video_path) throw new Error("Generate the video first");
+  const text = r.plan.voice_text.replace(/\s+/g, " ").trim();
+  if (!text) throw new Error("The plan has no voice script");
+  const voice = r.narrator && ALL_VOICES.includes(r.narrator) ? r.narrator : DEFAULT_NARRATOR;
+  const code = r.market === "us" ? "en" : "pl";
+  // If one ElevenLabs model refuses or fails, the next one usually works.
+  const engines: { endpoint: string; input: Record<string, unknown> }[] = [
+    { endpoint: TTS_ENDPOINT, input: { text, voice, language_code: code, stability: 0.5 } },
+    { endpoint: "fal-ai/elevenlabs/tts/multilingual-v2", input: { text, voice, stability: 0.5 } },
+  ];
+  let out: any;
+  let last = "";
+  for (const e of engines) {
+    try { out = await falRun(e.endpoint, e.input); break; } catch (err) { last = falError(err); }
+  }
+  const audioUrl = out?.audio?.url || out?.audio_url;
+  if (!audioUrl) throw new Error(`ElevenLabs (fal) failed: ${last.slice(0, 400) || "no audio returned"}`);
+  const n = Date.now().toString(36);
+  const voiceRel = await downloadTo(audioUrl, `remakes/${id}/voice_${n}.mp3`);
+  const finalRel = `remakes/${id}/final_${n}.mp4`;
+  const fit = await addVoiceOver(abs(r.video_path), abs(voiceRel), abs(finalRel));
+  await logUsage({ userId: r.owner_id, remakeId: id, kind: "voice", provider: "fal", model: "elevenlabs", units: text.length, costUsd: text.length * TTS_PRICE_PER_CHAR });
+  await setRemake(id, {
+    voice_path: voiceRel,
+    final_path: finalRel,
+    error: fit.tooLong ? `voice: the voice (${fit.speechSeconds.toFixed(1)} s) is longer than the video (${fit.videoSeconds.toFixed(1)} s) even sped up; shorten the voice script and add the voice again.` : null,
+  });
 }

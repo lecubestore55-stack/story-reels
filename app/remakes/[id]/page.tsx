@@ -53,7 +53,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
   const busy = RUNNING.includes(r.status) || r.jobs?.length > 0;
   const since = (j: any) => Math.max(0, Math.round((new Date(j.now).getTime() - new Date(j.started_at || j.created_at).getTime()) / 1000));
   const fmt = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`);
-  const STEP: Record<string, string> = { remake_analyze: "planning (usually 30-90 s)", remake_image: "making the image (about 1 min)", remake_video: "making the video (3-10 min)", remake_review: "reviewing the video", remake_caption: "writing the Facebook text", remake_recipe: "writing the website recipe" };
+  const STEP: Record<string, string> = { remake_analyze: "planning (usually 30-90 s)", remake_image: "making the image (about 1 min)", remake_video: "making the video (3-10 min)", remake_review: "reviewing the video", remake_caption: "writing the Facebook text", remake_recipe: "writing the website recipe", remake_voice: "adding the ElevenLabs voice" };
 
   const patch = async (body: object) => { try { setData(await postJson(`/api/remakes/${id}`, body, "PATCH")); } catch (e: any) { setMsg(e.message); } };
   const run = async (step: string) => {
@@ -111,6 +111,29 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
           {r.video_url && <button style={{ marginTop: 8, width: "100%" }} disabled={busy} onClick={() => run("review")}>Review with Claude</button>}
         </div>
       </div>
+
+      {r.video_url && (
+        <div className="panel">
+          <div className="row between">
+            <h2>Voice-over (ElevenLabs)</h2>
+            <div className="row" style={{ gap: 8 }}>
+              <select style={{ width: 160 }} value={r.narrator || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })}>
+                {(r.voices || []).map((v: string) => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <button className="primary" disabled={busy} onClick={() => run("voice")}>{r.final_url ? "Make the voice again" : "Add the voice"}</button>
+            </div>
+          </div>
+          <p className="muted small">Reads the voice script below ({r.market === "us" ? "English" : "Polish"}) and puts it on the video, with the video's natural sounds kept quietly underneath.{r.voice_mode === "elevenlabs" ? " Done automatically after each new video." : " Tip: choose \"Sounds only + ElevenLabs script\" and re-plan, so the video model doesn't speak too."}</p>
+          {r.final_url && (
+            <div className="grid g3">
+              <div>
+                <video className="media vert" src={r.final_url} controls preload="metadata" />
+                <a className="btn primary" style={{ marginTop: 8, width: "100%" }} href={`${r.final_url}?download`}>Download final MP4 (with voice)</a>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {r.video_url && (
         <div className="panel" style={{ borderColor: "var(--accent)" }}>

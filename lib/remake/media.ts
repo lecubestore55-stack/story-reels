@@ -78,3 +78,28 @@ export async function silences(file: string): Promise<string> {
 export async function trimStart(input: string, output: string, seconds: number) {
   await run("ffmpeg", ["-y", "-ss", seconds.toFixed(2), "-i", input, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", output]);
 }
+
+export async function hasAudio(file: string): Promise<boolean> {
+  const { out } = await run("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", file]);
+  return out.trim().length > 0;
+}
+
+/**
+ * Put the voice-over on the video: the voice starts after a short pause, is sped up a little (max 1.15x)
+ * if it is longer than the video, and the video's own natural sounds stay underneath at a low volume.
+ */
+export async function addVoiceOver(video: string, voice: string, output: string, natureVolume = 0.25) {
+  const vDur = await duration(video);
+  const sDur = await duration(voice);
+  const room = Math.max(1, vDur - 0.4);
+  const tempo = sDur > room ? Math.min(1.15, sDur / room) : 1;
+  const voiceChain = `[1:a]aresample=44100,${tempo > 1.001 ? `atempo=${tempo.toFixed(3)},` : ""}adelay=200|200,apad[v]`;
+  const args = ["-y", "-i", video, "-i", voice];
+  const keepSounds = await hasAudio(video);
+  const filter = keepSounds
+    ? `${voiceChain};[0:a]aresample=44100,volume=${natureVolume}[n];[v][n]amix=inputs=2:duration=first:normalize=0[out]`
+    : `${voiceChain};[v]anull[out]`;
+  args.push("-filter_complex", filter, "-map", "0:v", "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", vDur.toFixed(2), output);
+  await run("ffmpeg", args);
+  return { videoSeconds: vDur, speechSeconds: sDur, tempo, tooLong: sDur / 1.15 > room };
+}
