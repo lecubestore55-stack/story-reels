@@ -11,7 +11,7 @@ interface S {
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   voices: { name: string; id: string; market: string }[];
   defaultVoice: Record<string, string>;
-  wpSites: { id: string; name: string; url: string; username: string; appPassword: string; hasPassword?: boolean; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean }[];
+  wpSites: { id: string; name: string; url: string; username: string; appPassword: string; hasPassword?: boolean; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: "plugin" | "rest"; siteKey?: string }[];
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
@@ -45,18 +45,33 @@ const PRESET_VOICES = ["Jessica", "Sarah", "Laura", "Charlotte", "Alice", "Matil
 
 function WpBox({ s, setS, test }: { s: S; setS: (s: S) => void; test: (target: string, extra?: object) => void }) {
   const upd = (i: number, f: Partial<S["wpSites"][number]>) => setS({ ...s, wpSites: s.wpSites.map((w, j) => (j === i ? { ...w, ...f } : w)) });
-  const add = () => setS({ ...s, wpSites: [...s.wpSites, { id: Math.random().toString(36).slice(2, 8), name: "", url: "https://", username: "", appPassword: "", markets: ["pl"], category: "", status: "draft", imageInContent: false }] });
+  const add = () => setS({ ...s, wpSites: [...s.wpSites, { id: Math.random().toString(36).slice(2, 8), name: "", url: "https://", username: "", appPassword: "", markets: ["pl"], category: "", status: "draft", imageInContent: false, mode: "plugin" }] });
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
   return (
     <div className="panel">
       <div className="row between"><h2>WordPress sites</h2><button onClick={add}>Add a site</button></div>
-      <p className="muted small">In WordPress: Users → Profile → Application Passwords → add one named "Story Reels" and paste it here. The reference image becomes the featured image of the post.</p>
+      <p className="muted small">The reference image becomes the featured image of the post. <b>Plugin</b> (recommended): your site picks up the articles itself, so hosting bot protection (LiteSpeed, Cloudflare) can't block it. <a className="link" href="/downloads/story-reels-connector.zip">Download the plugin</a>, install it in WordPress (Plugins → Add New → Upload), then paste the 3 values shown below in Settings → Story Reels. <b>REST API</b>: the platform sends the article with an Application Password (blocked if the site has bot verification).</p>
       {s.wpSites.map((w, i) => (
         <div key={w.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 10, marginTop: 10 }}>
           <div className="grid g3">
             <div className="field"><label>Name</label><input type="text" value={w.name} onChange={(e) => upd(i, { name: e.target.value })} placeholder="e.g. Polish recipes" /></div>
             <div className="field"><label>Site URL</label><input type="url" value={w.url} onChange={(e) => upd(i, { url: e.target.value })} placeholder="https://your-site.com" /></div>
+            <div className="field"><label>Connection</label><select value={w.mode || "plugin"} onChange={(e) => upd(i, { mode: e.target.value as "plugin" | "rest" })}><option value="plugin">Plugin (recommended)</option><option value="rest">REST API + Application Password</option></select></div>
+          </div>
+          {(w.mode || "plugin") === "plugin" ? (
+            <div className="alert" style={{ margin: "6px 0" }}>
+              <div className="small"><b>Paste in WordPress → Settings → Story Reels:</b></div>
+              <div className="small">Platform URL: <code>{s.publicBaseUrl || origin}</code></div>
+              <div className="small">Site id: <code>{w.id}</code></div>
+              <div className="small">Site key: {w.siteKey ? <code>{w.siteKey}</code> : <span className="muted">click "Save settings" to create it</span>}</div>
+            </div>
+          ) : (
+          <div className="grid g3">
             <div className="field"><label>WordPress username</label><input type="text" value={w.username} onChange={(e) => upd(i, { username: e.target.value })} /></div>
             <div className="field"><label>Application password {w.hasPassword && <span className="muted">(saved)</span>}</label><input type="password" value={w.hasPassword && w.appPassword.includes("…") ? "" : w.appPassword} placeholder={w.hasPassword ? "keep saved password" : "xxxx xxxx xxxx xxxx xxxx xxxx"} onChange={(e) => upd(i, { appPassword: e.target.value })} /></div>
+          </div>
+          )}
+          <div className="grid g3">
             <div className="field"><label>Category (name, created if missing)</label><input type="text" value={w.category} onChange={(e) => upd(i, { category: e.target.value })} placeholder="e.g. Desery" /></div>
             <div className="field"><label>Status</label><select value={w.status} onChange={(e) => upd(i, { status: e.target.value as "draft" | "publish" })}><option value="draft">Draft (you check, then publish)</option><option value="publish">Publish directly</option></select></div>
           </div>
@@ -74,7 +89,7 @@ function WpBox({ s, setS, test }: { s: S; setS: (s: S) => void; test: (target: s
           <div className="row between">
             <label className="small row" style={{ gap: 6 }}><input type="checkbox" checked={w.imageInContent} onChange={(e) => upd(i, { imageInContent: e.target.checked })} /> Also put the image at the top of the article</label>
             <span className="row" style={{ gap: 8 }}>
-              <button onClick={() => test("wp", { siteId: w.id })}>Test (save first)</button>
+              {w.mode === "rest" && <button onClick={() => test("wp", { siteId: w.id })}>Test (save first)</button>}
               <button className="link" onClick={() => setS({ ...s, wpSites: s.wpSites.filter((_, j) => j !== i) })}>remove</button>
             </span>
           </div>

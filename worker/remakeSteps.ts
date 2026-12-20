@@ -256,6 +256,15 @@ export async function remakePublish(id: string, payload: { siteId?: string } = {
   const site = s.wpSites.find((w) => w.id === (payload.siteId || r.wp?.siteId));
   if (!site) throw new Error("Choose a WordPress site (Settings → WordPress sites)");
   const same = r.wp && r.wp.siteId === site.id;
+  if (site.mode === "plugin") {
+    // The site's Story Reels Connector plugin picks it up (every 5 minutes, or "Sync now").
+    await setRemake(id, {
+      wp: { siteId: site.id, postId: same ? r.wp!.postId : null, link: same ? r.wp!.link : null, status: same ? r.wp!.status : null,
+            mediaId: same ? r.wp!.mediaId : null, mediaPath: same ? r.wp!.mediaPath : null, at: new Date().toISOString(), state: "queued" },
+      error: null,
+    });
+    return;
+  }
   let mediaId = same ? r.wp!.mediaId : null;
   let imageUrl = "";
   if (r.reference_path && (!same || r.wp!.mediaPath !== r.reference_path || !mediaId)) {
@@ -271,7 +280,7 @@ export async function remakePublish(id: string, payload: { siteId?: string } = {
   });
   const fresh = await getRemake(id);
   await setRemake(id, {
-    wp: { siteId: site.id, postId: post.id, link: post.link, status: post.status, mediaId, mediaPath: r.reference_path, at: new Date().toISOString() },
+    wp: { siteId: site.id, postId: post.id, link: post.link, status: post.status, mediaId, mediaPath: r.reference_path, at: new Date().toISOString(), state: "done" },
     ...(fresh.plan ? { plan: { ...fresh.plan, article_url: post.link } } : {}),
     error: null,
   });

@@ -39,7 +39,9 @@ function PublishBox({ r, busy, run }: { r: any; busy: boolean; run: (step: strin
       </select>
       <button className="primary" disabled={busy || !siteId} onClick={() => run("publish", { siteId })}>{same ? "Update on WordPress" : "Publish to WordPress"}</button>
       {!r.reference_url && <span className="small muted">No reference image yet: the post will have no featured image.</span>}
-      {r.wp?.link && (
+      {r.wp?.state === "queued" && <span className="small">Waiting for the site to pick it up (within 5 minutes, or click <b>Sync now</b> in WordPress → Settings → Story Reels).</span>}
+      {r.wp?.state === "error" && <span className="small" style={{ color: "var(--bad)" }}>WordPress: {r.wp.error}</span>}
+      {r.wp?.link && r.wp?.state !== "queued" && (
         <span className="small">
           {r.wp.status === "publish" ? "Published" : `Saved as ${r.wp.status}`}: <a className="link" href={r.wp.link} target="_blank" rel="noreferrer">{r.wp.link}</a>
           {r.wp.status !== "publish" && <span className="muted"> (publish it in WordPress before posting the reel: the link works once it's public)</span>}
@@ -68,7 +70,7 @@ function RecipeBox({ r, busy, onSave, onReplan }: { r: any; busy: boolean; onSav
 
 export default function RemakePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0);
+  const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0 || d.wp?.state === "queued");
   const [msg, setMsg] = useState("");
   if (error) return <div className="alert bad">{error}</div>;
   if (!r) return <p className="muted">Loading…</p>;

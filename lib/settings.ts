@@ -47,6 +47,10 @@ export interface WpSite {
   category: string;      // category name, created if missing; empty = none
   status: "draft" | "publish";
   imageInContent: boolean; // also put the reference image at the top of the article
+  /** "plugin": the site pulls posts with the Story Reels Connector plugin (works behind bot protection).
+   *  "rest": the platform pushes through the REST API with an Application Password. */
+  mode: "plugin" | "rest";
+  siteKey: string;       // secret the plugin sends (plugin mode)
 }
 
 export const DEFAULTS: Integrations = {
@@ -94,7 +98,7 @@ export async function getIntegrations(): Promise<Integrations> {
     video: { ...DEFAULTS.video, ...(v.video || {}) },
     prices: { ...DEFAULTS.prices, ...(v.prices || {}) },
     voices: Array.isArray(v.voices) ? v.voices : [],
-    wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ ...w, appPassword: decrypt(w.appPassword) })),
+    wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ mode: "rest", ...w, appPassword: decrypt(w.appPassword), siteKey: decrypt(w.siteKey) })),
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
     yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
@@ -107,6 +111,7 @@ export async function getIntegrationsPublic() {
   const s = await getIntegrations();
   return {
     ...s, kieApiKey: mask(s.kieApiKey), yirApiKey: mask(s.yirApiKey), hasKie: !!s.kieApiKey, hasYir: !!s.yirApiKey,
+    // The site key stays visible to the admin: it must be pasted into the plugin.
     wpSites: s.wpSites.map((w) => ({ ...w, appPassword: mask(w.appPassword), hasPassword: !!w.appPassword })),
   };
 }
@@ -142,7 +147,7 @@ export async function saveIntegrations(input: Partial<Integrations>) {
       ? input.wpSites.map((w: any) => {
           const prev = (old.wpSites || []).find((x: any) => x.id === w.id);
           const url = String(w.url || "").trim().replace(/\/+$/, "");
-          if (!/^https?:\/\/[^\s/]+/i.test(url)) throw new Error(`WordPress site "${w.name || w.id}": the URL must start with https://`);
+          if (w.mode === "rest" && !/^https?:\/\/[^\s/]+/i.test(url)) throw new Error(`WordPress site "${w.name || w.id}": the URL must start with https://`);
           return {
             id: String(w.id || "").trim() || Math.random().toString(36).slice(2, 8),
             name: String(w.name || url).slice(0, 60),
@@ -153,6 +158,8 @@ export async function saveIntegrations(input: Partial<Integrations>) {
             category: String(w.category || "").trim(),
             status: w.status === "publish" ? "publish" : "draft",
             imageInContent: !!w.imageInContent,
+            mode: w.mode === "rest" ? "rest" : "plugin",
+            siteKey: keyField(w.siteKey, prev?.siteKey) || encrypt(randomKey()),
           };
         })
       : old.wpSites || [],
@@ -167,6 +174,8 @@ export async function saveIntegrations(input: Partial<Integrations>) {
 }
 
 /** Fill a JSON template: whole-string placeholders keep the value's type, others are replaced inside text. */
+const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 export function fillTemplate(template: string, vars: Record<string, string | number>): any {
   const walk = (v: any): any => {
     if (typeof v === "string") {
