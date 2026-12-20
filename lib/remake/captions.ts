@@ -72,10 +72,16 @@ function chunks(words: Word[]): Word[][] {
  * ASS subtitle file. `delay` and `tempo` map voice times to video times (the voice is started
  * after a short pause and may be sped up to fit the clip).
  */
-export function buildAss(words: Word[], o: { width: number; height: number; delay: number; tempo: number; videoSeconds: number; rtl?: boolean }): string {
+export type CaptionPos = "top" | "middle" | "bottom";
+
+export function buildAss(words: Word[], o: { width: number; height: number; delay: number; tempo: number; videoSeconds: number; rtl?: boolean; pos?: CaptionPos }): string {
   const map = (t: number) => o.delay + t / o.tempo;
   const W = o.width, H = o.height;
-  const size = Math.round(H * 0.058);
+  const size = Math.round(H * 0.052);
+  // top: over the background, above the food; bottom stays above Facebook's name/description overlay.
+  const pos = o.pos || "top";
+  const align = pos === "top" ? 8 : pos === "middle" ? 5 : 2;
+  const marginV = Math.round(H * (pos === "top" ? 0.13 : pos === "middle" ? 0 : 0.3));
   const head = `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${W}
@@ -85,7 +91,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,DejaVu Sans,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(3, Math.round(H * 0.0055))},${Math.max(1, Math.round(H * 0.002))},2,${Math.round(W * 0.07)},${Math.round(W * 0.07)},${Math.round(H * 0.26)},1
+Style: Cap,DejaVu Sans,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(3, Math.round(H * 0.0055))},${Math.max(1, Math.round(H * 0.002))},${align},${Math.round(W * 0.07)},${Math.round(W * 0.07)},${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

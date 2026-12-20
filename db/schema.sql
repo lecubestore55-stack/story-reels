@@ -146,3 +146,6 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS captions boolean NOT NULL DEFAULT t
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS voice_words jsonb;
 -- WordPress article made from a remake: {siteId, postId, link, status, mediaId, at}.
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS wp jsonb;
+
+-- Where the captions sit: top (default, away from the food action), middle or bottom.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS captions_pos text NOT NULL DEFAULT 'top';

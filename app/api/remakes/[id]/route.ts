@@ -76,6 +76,7 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.target_seconds !== undefined) fields.target_seconds = b.target_seconds ? Math.min(30, Math.max(3, Number(b.target_seconds))) : null;
   if (typeof b.notes === "string") fields.notes = b.notes;
   if (typeof b.captions === "boolean") fields.captions = b.captions;
+  if (b.captions_pos === "top" || b.captions_pos === "middle" || b.captions_pos === "bottom") fields.captions_pos = b.captions_pos;
   if (typeof b.narrator === "string") fields.narrator = ALL_VOICES.includes(b.narrator) || isVoiceId(b.narrator) ? b.narrator : null;
   if (typeof b.recipe_text === "string") fields.recipe_text = b.recipe_text.trim() || null;
   if (typeof b.recipe_url === "string") {

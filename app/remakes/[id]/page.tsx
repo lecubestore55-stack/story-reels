@@ -149,6 +149,11 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
                 <input type="checkbox" checked={!!r.captions} disabled={busy} onChange={async (e) => { await patch({ captions: e.target.checked }); if (r.voice_path) run("voice", { reuse: true }); }} />
                 Captions (CapCut style)
               </label>
+              <select style={{ width: 120 }} value={r.captions_pos || "top"} disabled={busy || !r.captions} title="Where the captions sit" onChange={async (e) => { await patch({ captions_pos: e.target.value }); if (r.voice_path) run("voice", { reuse: true }); }}>
+                <option value="top">Top</option>
+                <option value="middle">Middle</option>
+                <option value="bottom">Bottom</option>
+              </select>
               <button className="primary" disabled={busy} onClick={() => run("voice")}>{r.final_url ? "Make the voice again" : "Add the voice"}</button>
             </div>
           </div>

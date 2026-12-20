@@ -231,7 +231,7 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   let finalRel = mixed;
   if (r.captions && words?.words.length) {
     const { width, height } = await videoSize(abs(mixed));
-    const ass = buildAss(words.words, { width, height, delay: 0.2, tempo: fit.tempo, videoSeconds: fit.videoSeconds, rtl: !!(MARKETS[r.market] as any)?.rtl });
+    const ass = buildAss(words.words, { width, height, delay: 0.2, tempo: fit.tempo, videoSeconds: fit.videoSeconds, rtl: !!(MARKETS[r.market] as any)?.rtl, pos: r.captions_pos || "top" });
     finalRel = `remakes/${id}/final_${n}.mp4`;
     await burnCaptions(abs(mixed), abs(`remakes/${id}/captions_${n}.ass`), abs(finalRel), ass);
   }
