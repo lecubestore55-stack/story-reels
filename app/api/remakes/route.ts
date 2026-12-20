@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { one, q } from "@/lib/db";
 import { enqueueRemake } from "@/lib/jobs";
@@ -37,7 +37,9 @@ export const POST = route(async (req: Request) => {
   if (!ALLOWED.has(ext)) return fail("Upload an MP4, MOV, WEBM or M4V video");
   const id = randomUUID();
   const rel = `remakes/${id}/source${ext === ".m4v" ? ".mp4" : ext}`;
-  await saveBuffer(rel, Buffer.from(await video.arrayBuffer()));
+  const buf = Buffer.from(await video.arrayBuffer());
+  await saveBuffer(rel, buf);
+  const hash = createHash("sha256").update(buf).digest("hex");
   const market = isMarket(form.get("market")) ? String(form.get("market")) : "pl";
   const secs = Number(form.get("target_seconds") || 0);
   const voice = form.get("voice_mode") === "elevenlabs" ? "elevenlabs" : "in_model";
@@ -49,9 +51,9 @@ export const POST = route(async (req: Request) => {
   const cd = (await getIntegrations()).captionsDefault;
   const captions = form.has("captions") ? form.get("captions") === "on" : cd.on;
   await one(
-    `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-    [id, title, rel, notes, market, secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, recipeText, recipeUrl, captions, cd.pos],
+    `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, source_hash)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+    [id, title, rel, notes, market, secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, recipeText, recipeUrl, captions, cd.pos, hash],
   );
   await enqueueRemake("remake_analyze", id);
   return json({ id }, 201);

@@ -10,7 +10,7 @@ export async function api<T = any>(url: string, init?: RequestInit): Promise<T> 
     window.location.href = "/login";
     throw new Error("Not logged in");
   }
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, warnings: data.warnings as any[] | undefined });
   return data as T;
 }
 
@@ -101,3 +101,10 @@ export function LogoutButton() {
 }
 
 export const money = (n: number | string | null | undefined) => `$${Number(n || 0).toFixed(2)}`;
+
+const STAGE_LABEL: Record<string, string> = { progress: "In progress", ready: "Ready to post", posted: "Posted", viral: "Viral", skipped: "Skipped" };
+const STAGE_ICON: Record<string, string> = { progress: "⏳", ready: "✅", posted: "📤", viral: "🔥", skipped: "⏸" };
+export function StageTag({ stage }: { stage: string }) {
+  const t = useT();
+  return <span className={`stage stage-${stage}`}>{STAGE_ICON[stage]} {t(STAGE_LABEL[stage] || stage)}</span>;
+}

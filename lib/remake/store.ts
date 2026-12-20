@@ -29,6 +29,9 @@ export interface RemakeRow {
   final_path: string | null;
   captions: boolean;
   captions_pos: "top" | "middle" | "bottom";
+  skipped: boolean;
+  tags: string[];
+  source_hash: string | null;
   wp: { siteId: string; postId: number | null; link: string | null; status: string | null; mediaId: number | null; mediaPath: string | null; at: string; state?: "queued" | "done" | "error"; error?: string } | null;
   voice_words: { words: { text: string; start: number; end: number }[]; timed: boolean } | null;
   created_at: string;

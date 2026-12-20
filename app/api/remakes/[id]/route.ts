@@ -9,6 +9,7 @@ import { canSee, currentUser } from "@/lib/currentUser";
 import { ALL_VOICES } from "@/lib/config";
 import { isMarket } from "@/lib/remake/markets";
 import { usableSites } from "@/lib/wpSites";
+import { cleanTags, listPages, postsFor, sameVideo } from "@/lib/remake/posts";
 import { getIntegrations, isVoiceId } from "@/lib/settings";
 
 export const runtime = "nodejs";
@@ -49,6 +50,9 @@ async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser
       .map((w) => ({ id: w.id, name: w.name, url: w.url, status: w.status, forMarket: w.markets.includes(r.market) }))
       .sort((a, b) => Number(b.forMarket) - Number(a.forMarket)),
     jobs,
+    posts: await postsFor(id),
+    same_video: await sameVideo(id),
+    fb_pages: await listPages(),
     facebook_text: r.plan ? description(r.plan.facebook, r.market) : null,
     first_comment: r.plan ? firstComment(r.market, r.plan.facebook.comment_tease, articleUrl) : null,
     // Written after the video is generated: short description + first comment with ingredients.
@@ -75,6 +79,8 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.voice_mode === "in_model" || b.voice_mode === "elevenlabs") fields.voice_mode = b.voice_mode;
   if (b.target_seconds !== undefined) fields.target_seconds = b.target_seconds ? Math.min(30, Math.max(3, Number(b.target_seconds))) : null;
   if (typeof b.notes === "string") fields.notes = b.notes;
+  if (typeof b.skipped === "boolean") fields.skipped = b.skipped;
+  if (b.tags !== undefined) fields.tags = cleanTags(b.tags);
   if (typeof b.captions === "boolean") fields.captions = b.captions;
   if (b.captions_pos === "top" || b.captions_pos === "middle" || b.captions_pos === "bottom") fields.captions_pos = b.captions_pos;
   if (typeof b.narrator === "string") fields.narrator = ALL_VOICES.includes(b.narrator) || isVoiceId(b.narrator) ? b.narrator : null;

@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { Badge, api, postJson, usePolling } from "../../ui";
+import { Badge, StageTag, api, postJson, usePolling } from "../../ui";
 import { useT } from "../../i18n";
 import { MARKETS, MARKET_KEYS, market as marketDef } from "@/lib/remake/markets";
 
@@ -81,6 +81,73 @@ function RecipeBox({ r, busy, onSave, onReplan }: { r: any; busy: boolean; onSav
   );
 }
 
+function TagsBar({ r, patch }: { r: any; patch: (b: object) => Promise<void> }) {
+  const t = useT();
+  const [v, setV] = useState("");
+  const tags: string[] = r.tags || [];
+  const add = () => { const x = v.trim(); if (x) patch({ tags: [...tags, x] }); setV(""); };
+  return (
+    <div className="tagsbar">
+      {tags.map((x) => <span key={x} className="chip tagchip">#{x} <button className="x" title={t("remove")} onClick={() => patch({ tags: tags.filter((y) => y !== x) })}>×</button></span>)}
+      <input className="tag-input" dir="auto" value={v} placeholder={t("+ add a tag")} onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }} onBlur={add} />
+      <button className="link small" onClick={() => patch({ skipped: !r.skipped })}>{r.skipped ? t("Put back in the work") : t("Skip (won't be posted)")}</button>
+    </div>
+  );
+}
+
+/** Where the reel was posted. Warns before a second page, the same video posted twice, or a page of another country. */
+function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
+  const t = useT();
+  const pages: any[] = r.fb_pages || [];
+  const posts: any[] = r.posts || [];
+  const free = pages.filter((p) => !posts.some((x) => x.page_id === p.id)).sort((a, b) => Number(b.market === r.market) - Number(a.market === r.market));
+  const [pageId, setPageId] = useState("");
+  const [url, setUrl] = useState("");
+  const [warn, setWarn] = useState<{ t: string; v: Record<string, string> }[] | null>(null);
+  const [err, setErr] = useState("");
+  const chosen = pageId || free.find((p) => p.market === r.market)?.id || "";
+  const send = async (force = false) => {
+    setErr("");
+    try { await postJson(`/api/remakes/${r.id}/posts`, { pageId: chosen, reelUrl: url, force }); setWarn(null); setUrl(""); setPageId(""); onChange(); }
+    catch (e: any) { if (e.status === 409 && e.warnings) setWarn(e.warnings); else setErr(e.message); }
+  };
+  const del = async (id: string) => { if (confirm(t("Remove this page from the reel?"))) { await api(`/api/remakes/${r.id}/posts?postId=${id}`, { method: "DELETE" }); onChange(); } };
+  return (
+    <div>
+      {posts.map((x) => (
+        <div key={x.id} className="posted">
+          <span>📤 <b dir="auto">{x.page_name}</b> · {x.posted_by} · {new Date(x.posted_at).toLocaleDateString(t.lang === "ar" ? "ar-MA" : t.lang)}</span>
+          {x.reel_url && <a className="small" href={x.reel_url} target="_blank" rel="noreferrer">{t("Open the reel")} ↗</a>}
+          <button className="link small" onClick={() => del(x.id)}>{t("remove")}</button>
+        </div>
+      ))}
+      {pages.length === 0 ? <p className="muted small">{t("No Facebook page yet. Add your pages on the Dashboard.")} <a href="/dashboard">📊 {t("Dashboard")}</a></p>
+        : free.length === 0 ? null : (
+        <div className="row" style={{ gap: 8, marginTop: posts.length ? 10 : 0 }}>
+          <select style={{ maxWidth: 260 }} value={chosen} onChange={(e) => setPageId(e.target.value)}>
+            <option value="" disabled>{t("Choose the page")}</option>
+            {free.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.market.toUpperCase()})</option>)}
+          </select>
+          <input type="url" dir="ltr" style={{ maxWidth: 300 }} placeholder={t("Reel link (optional)")} value={url} onChange={(e) => setUrl(e.target.value)} />
+          <button className="primary" disabled={!chosen} onClick={() => send(false)}>{posts.length ? t("Also posted on this page") : t("Mark as posted")}</button>
+        </div>
+      )}
+      {err && <p className="small" style={{ color: "var(--bad)" }}>{err}</p>}
+      {warn && (
+        <div className="alert warn" style={{ marginTop: 10 }}>
+          <b>⚠ {t("Possible duplicate")}</b>
+          <ul className="clean">{warn.map((w, i) => <li key={i} dir="auto">{t(w.t, w.v)}</li>)}</ul>
+          <div className="row" style={{ gap: 8, marginTop: 8 }}>
+            <button onClick={() => setWarn(null)}>{t("Cancel")}</button>
+            <button className="danger" onClick={() => send(true)}>{t("It's not a duplicate, save anyway")}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function RemakePage({ params }: { params: Promise<{ id: string }> }) {
   const t = useT();
   const { id } = use(params);
@@ -110,6 +177,10 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
     const fd = new FormData(); fd.append("image", f);
     try { await api(`/api/remakes/${id}/reference`, { method: "POST", body: fd }); setData(await api(`/api/remakes/${id}`)); } catch (e: any) { setMsg(e.message); }
   };
+  const reload = async () => setData(await api(`/api/remakes/${id}`));
+  const posts: any[] = r.posts || [];
+  const stage = r.skipped ? "skipped" : posts.some((x) => x.link_posted_at) ? "viral" : posts.length ? "posted" : r.final_url || (r.voice_mode === "in_model" && r.video_url) ? "ready" : "progress";
+  const linkPosted = async (postId: string, link: boolean) => { await postJson(`/api/remakes/${id}/posts`, { postId, link }, "PATCH"); reload(); };
   const rerender = async (body: object) => { await patch(body); if (r.voice_path) run("voice", { reuse: true }); };
 
   // The 5 steps an agent follows, and the one thing to do next.
@@ -118,7 +189,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
     { label: "Image", done: !!r.reference_url },
     { label: "Video", done: !!r.video_url },
     { label: "Voice", done: !!r.final_url },
-    { label: "Post", done: !!r.wp?.link },
+    { label: "Post", done: posts.length > 0 },
   ];
   const now = steps.findIndex((s) => !s.done);
   const canPublish = !!p?.website_recipe && (r.wp_sites || []).length > 0;
@@ -128,6 +199,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
     : !r.video_url ? { label: "Generate the video", go: () => run("video") }
     : !r.final_url ? { label: "Add the voice", go: () => run("voice") }
     : !r.wp?.link && canPublish ? { label: "Publish to the website", go: () => run("publish", { siteId }) }
+    : !posts.length ? { label: "Mark as posted", go: () => document.querySelector(".panel.post")?.scrollIntoView({ behavior: "smooth" }) }
     : { label: "Download the final video", href: `${r.final_url}?download` };
   const finalUrl = r.final_url || r.video_url;
 
@@ -136,8 +208,17 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
       <a className="back small" href="/remakes">{t.lang === "ar" ? "→" : "←"} {t("All remakes")}</a>
       <div className="row between" style={{ alignItems: "flex-start" }}>
         <h1 dir="auto">{r.title}</h1>
-        <Badge status={r.status} />
+        <div className="row" style={{ gap: 8 }}><StageTag stage={stage} /><Badge status={r.status} /></div>
       </div>
+      <TagsBar r={r} patch={patch} />
+      {r.same_video?.length > 0 && (
+        <div className="alert warn">
+          ⚠ <b>{t("This original video was already uploaded before")}:</b>
+          <ul className="clean">{r.same_video.map((o: any) => (
+            <li key={o.id} dir="auto">{o.title} · {o.owner} · {(MARKETS as any)[o.market]?.label || o.market} · {o.pages.length ? `${t("posted on")}: ${o.pages.join(", ")}` : t("not posted yet")}</li>
+          ))}</ul>
+        </div>
+      )}
 
       <ol className="stepper">
         {steps.map((s, i) => (
@@ -218,6 +299,10 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
                 : <p className="muted small">{busy ? t("Being written…") : <button className="link" onClick={() => run("caption")}>{t("Write it now")}</button>}</p>}
             </li>
             <li>
+              <b>{t("Mark on which Facebook page you posted it")}</b>
+              <PostedOn r={r} onChange={reload} />
+            </li>
+            <li>
               <div className="row between"><b>{t("Right after, add this first comment (ingredients only)")}</b>{r.reel_comment && <Copy big text={r.reel_comment} label={t("Copy comment")} />}</div>
               {r.reel_comment && <pre dir="auto" className="pre box">{r.reel_comment}</pre>}
               {r.caption && !r.caption.quantities_from_source && <p className="small" style={{ color: "var(--warn)" }}>{t("Quantities are suggestions (no recipe was given). Check them before posting.")}</p>}
@@ -228,6 +313,12 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
                 <p className="muted small">{t("Post it only on reels that take off. Until then, no link.")}</p>
                 <pre dir="auto" className="pre box">{r.reel_link_comment}</pre>
                 {!p?.article_url && <p className="small" style={{ color: "var(--warn)" }}>{t("No website link yet: publish the recipe on the website (step 1) and the link is filled in here.")}</p>}
+                {posts.map((x) => (
+                  <label key={x.id} className="check">
+                    <input type="checkbox" checked={!!x.link_posted_at} onChange={(e) => linkPosted(x.id, e.target.checked)} />
+                    {t("Link comment posted on {page} (marks the reel as viral 🔥)", { page: x.page_name })}
+                  </label>
+                ))}
               </li>
             )}
           </ol>

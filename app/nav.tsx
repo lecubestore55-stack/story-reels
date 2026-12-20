@@ -8,12 +8,13 @@ const TABS = [
   { href: "/", icon: "📖", label: "Stories", match: (p: string) => p === "/" || p.startsWith("/references") },
   { href: "/recipes", icon: "🍰", label: "Recipe reels", match: (p: string) => p === "/recipes" },
   { href: "/recipes/mine", icon: "🔗", label: "From my recipe", match: (p: string) => p.startsWith("/recipes/mine") },
+  { href: "/dashboard", icon: "📊", label: "Dashboard", match: (p: string) => p.startsWith("/dashboard") },
   { href: "/remakes", icon: "🎬", label: "Muse remakes", match: (p: string) => p.startsWith("/remakes") },
   { href: "/sites", icon: "🌐", label: "My sites", match: (p: string) => p.startsWith("/sites") },
   { href: "/agents", icon: "👥", label: "Agents", match: (p: string) => p.startsWith("/agents") },
   { href: "/settings", icon: "⚙️", label: "Settings", match: (p: string) => p.startsWith("/settings") },
 ];
-const AGENT_TABS = new Set(["/remakes", "/sites"]);
+const AGENT_TABS = new Set(["/dashboard", "/remakes", "/sites"]);
 
 export function Tabs() {
   const t = useT();

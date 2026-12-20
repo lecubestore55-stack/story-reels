@@ -149,3 +149,33 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS wp jsonb;
 
 -- Where the captions sit: top (default, away from the food action), middle or bottom.
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS captions_pos text NOT NULL DEFAULT 'top';
+
+-- ---------------------------------------------------------------- dashboard
+-- Fingerprint of the uploaded original, to spot the same video uploaded twice.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS source_hash text;
+CREATE INDEX IF NOT EXISTS remakes_source_hash_idx ON remakes(source_hash);
+-- Work organisation: "skipped" (won't be posted) and free tags.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS skipped boolean NOT NULL DEFAULT false;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS tags jsonb NOT NULL DEFAULT '[]';
+-- The Facebook pages reels are posted on.
+CREATE TABLE IF NOT EXISTS fb_pages (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name        text NOT NULL UNIQUE,
+  market      text NOT NULL DEFAULT 'pl',
+  url         text,
+  created_by  text NOT NULL DEFAULT 'admin',
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+-- Which reel was posted on which page (one row per page), and when the link comment went up.
+CREATE TABLE IF NOT EXISTS remake_posts (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  remake_id       uuid NOT NULL REFERENCES remakes(id) ON DELETE CASCADE,
+  page_id         uuid REFERENCES fb_pages(id) ON DELETE SET NULL,
+  page_name       text NOT NULL,
+  reel_url        text,
+  posted_by       text NOT NULL,
+  posted_at       timestamptz NOT NULL DEFAULT now(),
+  link_posted_at  timestamptz,
+  UNIQUE (remake_id, page_id)
+);
+CREATE INDEX IF NOT EXISTS remake_posts_page_idx ON remake_posts(page_id);
