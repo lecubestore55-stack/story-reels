@@ -1,0 +1,103 @@
+// New Facebook pages for agents: AI names, bios and logos in the market's language, plus a setup checklist.
+import { z } from "zod";
+import { one, q } from "@/lib/db";
+import { getIntegrations } from "@/lib/settings";
+import { submitGen, waitGen } from "@/lib/ai/gen";
+import { downloadTo, fileUrl } from "@/lib/storage";
+import { brainJson } from "./brain";
+import { market as marketDef } from "./markets";
+import { logUsage } from "./usage";
+
+export const STEPS = ["created", "category", "picture", "bio", "address", "admin", "link"] as const;
+
+const PageIdea = z.object({
+  name: z.string().min(2).max(75),
+  username: z.string().max(50).default(""),
+  category: z.string().max(60),
+  bio: z.string().max(255),
+  about: z.string().max(1000).default(""),
+  logo_prompt: z.string().min(10),
+});
+const KitPlan = z.object({ pages: z.array(PageIdea).min(1).max(3) });
+
+const SYSTEM = `You create the identity of new Facebook pages for an easy home-recipe brand (short recipe reels that link to recipe articles).
+Rules:
+- Write the name, bio and about in the TARGET LANGUAGE given (natural, as a native speaker would), with its normal accents.
+- Each name is original, short (1-3 words), warm and easy to remember, clearly about home cooking / desserts / easy recipes. Never copy or imitate a known brand, chef, TV show, magazine or an existing page name from the list given. The pages must all be different from each other.
+- username: a lowercase Latin suggestion (letters, digits, dots), e.g. "slodkiedomowe.przepisy".
+- category: the Facebook Page category in English, e.g. "Recipe website", "Food & beverage", "Kitchen/cooking".
+- bio: 1-2 short sentences (max 150 characters), no emoji spam (one emoji max), no false claims (no "official", no awards, no fake location or address, no "family business since 1980").
+- about: 2-3 sentences describing what the page posts (easy recipes, step-by-step reels, full recipes on the website).
+- logo_prompt (English): a square profile-picture logo, flat modern illustration of a food or kitchen symbol matching the name, warm colors, clean background, centered, readable at small size. NO letters, NO words, NO text, NO people, NO real brand logos.
+Return ONLY JSON: {"pages": [{"name": string, "username": string, "category": string, "bio": string, "about": string, "logo_prompt": string}]}`;
+
+export async function kitPlan(kitId: string) {
+  const k = await one<any>(`SELECT * FROM page_kits WHERE id=$1`, [kitId]);
+  if (!k) return;
+  const s = await getIntegrations();
+  const m = marketDef(k.market);
+  const taken = (await q<{ name: string }>(
+    `SELECT name FROM fb_pages UNION SELECT p->>'name' FROM page_kits, jsonb_array_elements(pages) p WHERE page_kits.id <> $1`, [kitId],
+  )).map((r) => r.name).filter(Boolean).slice(0, 300);
+  try {
+    const { data, usage } = await brainJson(s, {
+      system: SYSTEM,
+      intro: `Target country: ${m.label}. TARGET LANGUAGE: ${m.language}. Number of pages: ${k.count}.\nTheme: ${k.niche || "easy home recipes and desserts"}.\nNames already used (do not reuse or imitate): ${taken.join(" | ") || "none"}.`,
+      groups: [],
+      parse: (d) => KitPlan.parse(d),
+      maxTokens: 3000,
+    });
+    const lower = new Set(taken.map((n) => n.toLowerCase()));
+    const pages = data.pages.slice(0, k.count).filter((p) => !lower.has(p.name.toLowerCase())).map((p) => ({
+      ...p, logo_path: null, logo_state: "pending", logo_error: null, logo_n: 0, steps: {}, fb_url: null,
+    }));
+    if (!pages.length) throw new Error("All the names proposed already exist. Click Try again.");
+    await q(`UPDATE page_kits SET pages=$2, status='ready', error=NULL WHERE id=$1`, [kitId, JSON.stringify(pages)]);
+    await logUsage({ userId: k.owner_id, remakeId: null, kind: "page", provider: s.brainProvider, model: usage.model, costUsd: usage.costUsd });
+    for (let i = 0; i < pages.length; i++) await enqueueKit("page_kit_logo", kitId, { idx: i });
+  } catch (e: any) {
+    await q(`UPDATE page_kits SET status='failed', error=$2 WHERE id=$1`, [kitId, String(e.message).slice(0, 500)]);
+    throw e;
+  }
+}
+
+async function setPage(kitId: string, idx: number, fields: object) {
+  await q(`UPDATE page_kits SET pages = jsonb_set(pages, ARRAY[$2::text], (pages->$2::int) || $3::jsonb) WHERE id=$1`, [kitId, String(idx), JSON.stringify(fields)]);
+}
+
+export async function kitLogo(kitId: string, idx: number) {
+  const k = await one<any>(`SELECT * FROM page_kits WHERE id=$1`, [kitId]);
+  const p = k?.pages?.[idx];
+  if (!p) return;
+  const s = await getIntegrations();
+  const n = (p.logo_n || 0) + 1;
+  await setPage(kitId, idx, { logo_state: "making", logo_error: null });
+  try {
+    const task = await submitGen(s, "image", { prompt: p.logo_prompt, aspect: "1:1" }, `kit_${kitId}_${idx}_${n}`);
+    const url = await waitGen(s, task, 8 * 60_000);
+    const rel = `pagekits/${kitId}/logo_${idx}_${n}.png`;
+    await downloadTo(url, rel);
+    await setPage(kitId, idx, { logo_path: rel, logo_state: "done", logo_n: n });
+    await logUsage({ userId: k.owner_id, remakeId: null, kind: "page", provider: task.provider, model: s.image.model, costUsd: s.prices.imageUsd });
+  } catch (e: any) {
+    await setPage(kitId, idx, { logo_state: "failed", logo_error: String(e.message).slice(0, 300), logo_n: n });
+    throw e;
+  }
+}
+
+export async function enqueueKit(type: "page_kit_plan" | "page_kit_logo", kitId: string, payload: object = {}) {
+  await q(`INSERT INTO jobs(type, kit_id, payload) VALUES ($1,$2,$3)`, [type, kitId, JSON.stringify(payload)]);
+}
+
+export { setPage };
+
+/** Page sets the user may see (agents: their own), with the logo links. */
+export async function kitsFor(u: { role: string; uid: string }) {
+  const rows = await q<any>(
+    `SELECT k.*, COALESCE(us.username, k.owner_id) AS owner,
+            (SELECT count(*)::int FROM jobs j WHERE j.kit_id = k.id AND j.status IN ('queued','running')) AS busy
+       FROM page_kits k LEFT JOIN users us ON us.id::text = k.owner_id
+      WHERE ($1 = 'admin' OR k.owner_id = $2) ORDER BY k.created_at DESC LIMIT 100`, [u.role, u.uid]);
+  return rows.map((k) => ({ ...k, pages: (k.pages || []).map((p: any) => ({ ...p, logo_url: fileUrl(p.logo_path) })) }));
+}
+

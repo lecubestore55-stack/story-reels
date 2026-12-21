@@ -421,3 +421,16 @@ html[data-theme=dark] input[type=datetime-local] { color-scheme: dark; }
 .grules { margin-top: 16px; border-color: var(--ok); }
 .grules li { font-size: 16px; line-height: 1.8; }
 @media (max-width: 560px) { .gstep { grid-template-columns: 1fr; } .gnum { width: 46px; height: 46px; font-size: 22px; } }
+
+/* ---------- new pages ---------- */
+.kit-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
+.kit-page { display: grid; gap: 12px; align-content: start; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--input); }
+.kit-page.done { border-color: var(--ok); }
+.kp-head { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; }
+.kp-logo img, .kp-logo .placeholder { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--panel-2); min-height: 0; border: 0; }
+.kp-name { font-weight: 700; font-size: 17px; }
+.kp-text { display: grid; gap: 4px; font-size: 14.5px; }
+.kp-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 14px; }
+.kp-steps li.on { color: var(--ok); }
+.kp-steps input[type=url] { margin-top: 6px; min-height: 34px; padding: 5px 10px; font-size: 13px; }
+.small-btn { min-height: 30px; padding: 4px 10px; font-size: 13px; }

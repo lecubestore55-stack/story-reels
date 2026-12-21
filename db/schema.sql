@@ -205,3 +205,21 @@ CREATE INDEX IF NOT EXISTS remake_posts_status_idx ON remake_posts(status, sched
 -- Which Facebook profile (or system user) connected the page, and a token that stopped working.
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS connected_by text;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS token_error text;
+
+-- ---------------------------------------------------------------- new Facebook pages (agents)
+-- A set of up to 3 new pages an agent creates on one Facebook profile: names, bios and logos made by AI,
+-- and the setup checklist of each page. pages: [{name, username, category, bio, about, logo_prompt,
+-- logo_path, logo_state, logo_error, logo_n, steps:{...}, fb_url}]
+CREATE TABLE IF NOT EXISTS page_kits (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id     text NOT NULL,
+  profile_name text NOT NULL,
+  market       text NOT NULL,
+  niche        text NOT NULL DEFAULT '',
+  count        int NOT NULL DEFAULT 3,
+  status       text NOT NULL DEFAULT 'planning',   -- planning | ready | failed
+  error        text,
+  pages        jsonb NOT NULL DEFAULT '[]',
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS kit_id uuid REFERENCES page_kits(id) ON DELETE CASCADE;

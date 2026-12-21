@@ -1,0 +1,54 @@
+import { rm } from "node:fs/promises";
+import { one, q } from "@/lib/db";
+import { fail, isUuid, json, route } from "@/lib/http";
+import { currentUser } from "@/lib/currentUser";
+import { abs } from "@/lib/storage";
+import { STEPS, enqueueKit, kitsFor, setPage } from "@/lib/remake/pageKit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+type Ctx = { params: Promise<{ id: string }> };
+
+async function load(req: Request, ctx: Ctx) {
+  const { id } = await ctx.params;
+  const u = await currentUser(req);
+  const k = isUuid(id) ? await one<any>(`SELECT * FROM page_kits WHERE id=$1`, [id]) : null;
+  if (!k || (u.role !== "admin" && k.owner_id !== u.uid)) throw Object.assign(new Error("Not found"), { status: 404 });
+  return { u, k };
+}
+
+// { action: "retry" } new names · { idx, action: "logo" } new logo · { idx, steps: {created: true} } · { idx, fb_url }
+export const PATCH = route(async (req: Request, ctx: Ctx) => {
+  const { u, k } = await load(req, ctx);
+  const b = await req.json();
+  if (b.action === "retry") {
+    await q(`UPDATE page_kits SET status='planning', error=NULL, pages='[]' WHERE id=$1`, [k.id]);
+    await enqueueKit("page_kit_plan", k.id);
+    return json({ kits: await kitsFor(u) });
+  }
+  const idx = Number(b.idx);
+  const p = k.pages?.[idx];
+  if (!p) return fail("Page not found", 404);
+  if (b.action === "logo") {
+    await setPage(k.id, idx, { logo_state: "pending" });
+    await enqueueKit("page_kit_logo", k.id, { idx });
+  }
+  if (b.steps && typeof b.steps === "object") {
+    const steps = { ...(p.steps || {}) };
+    for (const [key, v] of Object.entries(b.steps)) if ((STEPS as readonly string[]).includes(key)) steps[key] = !!v;
+    await setPage(k.id, idx, { steps });
+  }
+  if (typeof b.fb_url === "string") {
+    const url = b.fb_url.trim();
+    if (url && !/^https?:\/\/(www\.|m\.|web\.)?facebook\.com\//i.test(url)) return fail("Paste the link of the page on facebook.com");
+    await setPage(k.id, idx, { fb_url: url || null, steps: { ...(p.steps || {}), link: !!url } });
+  }
+  return json({ kits: await kitsFor(u) });
+});
+
+export const DELETE = route(async (req: Request, ctx: Ctx) => {
+  const { u, k } = await load(req, ctx);
+  await q(`DELETE FROM page_kits WHERE id=$1`, [k.id]);
+  await rm(abs(`pagekits/${k.id}`), { recursive: true, force: true }).catch(() => {});
+  return json({ kits: await kitsFor(u) });
+});

@@ -76,7 +76,8 @@ export type StoryCharacter = z.infer<typeof CharacterSchema>;
 export type StoryScene = z.infer<typeof SceneSchema>;
 
 export type JobType = "analyze" | "write" | "characters" | "frames" | "clips" | "voice" | "render"
-  | "remake_analyze" | "remake_image" | "remake_video" | "remake_review" | "remake_caption" | "remake_recipe" | "remake_voice" | "remake_publish";
+  | "remake_analyze" | "remake_image" | "remake_video" | "remake_review" | "remake_caption" | "remake_recipe" | "remake_voice" | "remake_publish"
+  | "page_kit_plan" | "page_kit_logo";
 
 export interface AssetRow {
   id: number;

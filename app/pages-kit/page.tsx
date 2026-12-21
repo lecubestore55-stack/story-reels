@@ -1,0 +1,141 @@
+"use client";
+
+import { useState } from "react";
+import { api, postJson, usePolling } from "../ui";
+import { useT } from "../i18n";
+import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
+
+interface KitPage { name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
+interface Kit { count: number; id: string; profile_name: string; market: string; niche: string; status: string; error: string | null; pages: KitPage[]; owner: string; busy: number; created_at: string }
+interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; role: string }
+
+const STEP_KEYS = ["created", "category", "picture", "bio", "address", "admin", "link"];
+const mLabel = (k: string) => (MARKETS as any)[k]?.label || k;
+
+function Copy({ text }: { text: string }) {
+  const t = useT();
+  const [ok, setOk] = useState(false);
+  return <button className="link small" onClick={async () => { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1400); }}>{ok ? `✓ ${t("Copied")}` : t("Copy")}</button>;
+}
+
+export default function PagesKit() {
+  const t = useT();
+  const { data, error, setData } = usePolling<Data>("/api/page-kits", (d) => d.kits.some((k) => k.status === "planning" || k.busy > 0 || k.pages.some((p) => ["pending", "making"].includes(p.logo_state))), 4000);
+  const [form, setForm] = useState({ profile_name: "", market: "pl", niche: "", count: 3 });
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setMsg("");
+    try { await postJson("/api/page-kits", form); setData(await api("/api/page-kits")); setForm({ ...form, profile_name: "" }); }
+    catch (err: any) { setMsg(err.message); } finally { setBusy(false); }
+  };
+  const patch = async (id: string, body: object) => {
+    try { const r = await postJson(`/api/page-kits/${id}`, body, "PATCH"); setData({ ...data!, kits: r.kits }); }
+    catch (err: any) { setMsg(err.message); }
+  };
+  if (error) return <div className="alert bad">{error}</div>;
+  if (!data) return <p className="muted">{t("Loading…")}</p>;
+  const admin = data.pageAdmin;
+
+  const stepText = (key: string, p: KitPage) => {
+    switch (key) {
+      case "created": return <>{t("Create the page on Facebook with this name")} · <a href="https://www.facebook.com/pages/creation/" target="_blank" rel="noreferrer">facebook.com/pages/creation ↗</a></>;
+      case "category": return <>{t("Category")}: <b>{p.category}</b></>;
+      case "picture": return <>{t("Profile picture: download the logo and upload it")}</>;
+      case "bio": return <>{t("Bio: copy it and paste it")}</>;
+      case "address": return <>{t("Address: leave it empty. Never write an address that is not real.")}</>;
+      case "admin": return admin.name
+        ? <>{t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin.name })}{admin.url && <> · <a href={admin.url} target="_blank" rel="noreferrer">{t("profile")} ↗</a></>}{admin.note && <span className="muted"> · {admin.note}</span>}</>
+        : <span style={{ color: "var(--warn)" }}>{t("Ask the admin which profile to add as admin (not set in Settings yet)")}</span>;
+      case "link": return <>{t("Paste the link of the page")}</>;
+    }
+  };
+
+  return (
+    <>
+      <h1>🧩 {t("New pages")}</h1>
+      <p className="muted">{t("Create up to 3 new pages on one Facebook profile. Claude writes the names and bios in the language of the country, and makes a logo for each page. Then follow the checklist.")}</p>
+      {admin.name && <div className="alert run">👤 {t("Admin to add on every new page this period")}: <b>{admin.name}</b>{admin.note && ` · ${admin.note}`}</div>}
+      {msg && <div className="alert bad">{msg}</div>}
+
+      <form className="panel" onSubmit={create}>
+        <h2>{t("New set of pages")}</h2>
+        <div className="grid g4">
+          <div className="field"><label>{t("Facebook profile used")}</label><input type="text" dir="auto" required value={form.profile_name} onChange={(e) => setForm({ ...form, profile_name: e.target.value })} placeholder="Chaimae Damaoune" /></div>
+          <div className="field"><label>{t("Country of the pages")}</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
+          <div className="field"><label>{t("Theme (optional)")}</label><input type="text" dir="auto" value={form.niche} onChange={(e) => setForm({ ...form, niche: e.target.value })} placeholder={t("e.g. no-bake desserts")} /></div>
+          <div className="field"><label>{t("How many pages")}</label><select value={form.count} onChange={(e) => setForm({ ...form, count: Number(e.target.value) })}><option value={3}>3</option><option value={2}>2</option><option value={1}>1</option></select></div>
+        </div>
+        <button className="primary big" disabled={busy}>{busy ? t("Working…") : t("Create the page ideas")}</button>
+      </form>
+
+      {data.kits.length === 0 && <p className="muted">{t("No pages yet.")}</p>}
+      {data.kits.map((k) => {
+        const done = k.pages.filter((p) => STEP_KEYS.every((s) => p.steps?.[s])).length;
+        return (
+          <div key={k.id} className="panel kit">
+            <div className="row between">
+              <div>
+                <h2 style={{ margin: 0 }} dir="auto">👤 {k.profile_name} <span className="chip">{mLabel(k.market)}</span></h2>
+                <div className="muted small">{data.role === "admin" && `${k.owner} · `}{new Date(k.created_at).toLocaleDateString(t.lang === "ar" ? "ar-MA" : t.lang)}{k.niche && ` · ${k.niche}`} · {t("{d} of {n} pages ready", { d: done, n: k.pages.length || k.count })}</div>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                {k.status !== "planning" && <button className="link small" onClick={() => { if (confirm(t("Make new names? The current ones are replaced."))) patch(k.id, { action: "retry" }); }}>{t("Other names")}</button>}
+                <button className="link small" onClick={async () => { if (confirm(t("Delete this set of pages?"))) { const r = await api(`/api/page-kits/${k.id}`, { method: "DELETE" }); setData({ ...data, kits: r.kits }); } }}>{t("remove")}</button>
+              </div>
+            </div>
+            {k.status === "planning" && <div className="alert run" style={{ marginTop: 12 }}><span className="spin" style={{ width: 11, height: 11, verticalAlign: -1 }} /> {t("Claude is writing the names and bios (about 30 s)…")}</div>}
+            {k.status === "failed" && <div className="alert bad" style={{ marginTop: 12 }}>{k.error} <button className="link" onClick={() => patch(k.id, { action: "retry" })}>{t("Try again")}</button></div>}
+            <div className="kit-pages">
+              {k.pages.map((p, i) => {
+                const all = STEP_KEYS.every((s) => p.steps?.[s]);
+                return (
+                  <div key={i} className={`kit-page${all ? " done" : ""}`}>
+                    <div className="kp-head">
+                      <div className="kp-logo">
+                        {p.logo_url ? <img src={p.logo_url} alt="" /> : <div className="placeholder">{p.logo_state === "failed" ? "⚠" : <span className="spin" />}</div>}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="kp-name" dir="auto">{p.name} <Copy text={p.name} /></div>
+                        <div className="muted small" dir="ltr">@{p.username} <Copy text={p.username} /></div>
+                        <div className="row" style={{ gap: 8, marginTop: 6 }}>
+                          {p.logo_url && <a className="btn small-btn" href={`${p.logo_url}?download`}>⬇ {t("Logo")}</a>}
+                          <button className="link small" disabled={["pending", "making"].includes(p.logo_state)} onClick={() => patch(k.id, { idx: i, action: "logo" })}>{["pending", "making"].includes(p.logo_state) ? t("Making the logo…") : t("Another logo")}</button>
+                        </div>
+                        {p.logo_error && <div className="small" style={{ color: "var(--bad)" }}>{p.logo_error}</div>}
+                      </div>
+                    </div>
+                    <div className="kp-text">
+                      <div className="row between"><b className="small">{t("Bio")}</b><Copy text={p.bio} /></div>
+                      <div dir="auto">{p.bio}</div>
+                      {p.about && <details><summary className="small muted">{t("Long description (About)")}</summary><div dir="auto" className="small">{p.about} <Copy text={p.about} /></div></details>}
+                    </div>
+                    <ol className="kp-steps">
+                      {STEP_KEYS.map((s) => (
+                        <li key={s} className={p.steps?.[s] ? "on" : ""}>
+                          {s === "link" ? (
+                            <div style={{ width: "100%" }}>
+                              <div>{stepText(s, p)}</div>
+                              <input type="url" dir="ltr" placeholder="https://www.facebook.com/…" defaultValue={p.fb_url || ""} onBlur={(e) => e.target.value !== (p.fb_url || "") && patch(k.id, { idx: i, fb_url: e.target.value })} />
+                            </div>
+                          ) : (
+                            <label className="check" style={{ marginTop: 0 }}>
+                              <input type="checkbox" checked={!!p.steps?.[s]} onChange={(e) => patch(k.id, { idx: i, steps: { [s]: e.target.checked } })} />
+                              <span>{stepText(s, p)}</span>
+                            </label>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                    {all && <div className="alert ok" style={{ margin: 0 }}>✅ {t("Page ready. Tell the admin: he connects it on the Dashboard (Connect Facebook pages).")}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}

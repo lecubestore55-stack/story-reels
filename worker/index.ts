@@ -9,6 +9,7 @@ import { analyzeStep, charactersStep, clipsStep, framesStep, renderStep, voiceSt
 import { remakeAnalyze, remakeCaption, remakeImage, remakePublish, remakeRecipe, remakeReview, remakeVideo, remakeVoice } from "./remakeSteps";
 import { setRemake } from "../lib/remake/store";
 import { fbTick } from "../lib/remake/fbAuto";
+import { kitLogo, kitPlan } from "../lib/remake/pageKit";
 
 let stopping = false;
 
@@ -39,6 +40,8 @@ async function handle(job: any) {
     case "remake_recipe": return remakeRecipe(job.remake_id);
     case "remake_voice": return remakeVoice(job.remake_id, payload);
     case "remake_publish": return remakePublish(job.remake_id, payload);
+    case "page_kit_plan": return kitPlan(job.kit_id);
+    case "page_kit_logo": return kitLogo(job.kit_id, Number(payload.idx));
     default: throw new Error(`Unknown job type ${job.type}`);
   }
 }

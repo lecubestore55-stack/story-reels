@@ -12,11 +12,17 @@ export interface ProviderTask {
 export async function submitGen(
   s: Integrations,
   role: "image" | "video",
-  vars: { prompt: string; image_url?: string; duration?: number },
+  vars: { prompt: string; image_url?: string; duration?: number; aspect?: string },
   idempotencyKey: string,
 ): Promise<ProviderTask> {
   const r: GenRole = s[role];
-  const filled = fillTemplate(r.template, { model: r.model, prompt: vars.prompt, image_url: vars.image_url || "", duration: vars.duration ?? 8 });
+  let filled = fillTemplate(r.template, { model: r.model, prompt: vars.prompt, image_url: vars.image_url || "", duration: vars.duration ?? 8 });
+  // e.g. square page logos with a template made for 9:16 reference images
+  if (vars.aspect) {
+    const walk = (v: any): any => Array.isArray(v) ? v.map(walk) : v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /^(aspect_ratio|aspectRatio|ratio)$/.test(k) ? vars.aspect : walk(x)])) : v;
+    filled = walk(filled);
+  }
   if (r.provider === "kie") {
     return { role, provider: "kie", id: await kieSubmit(s.kieApiKey, r.model, filled) };
   }

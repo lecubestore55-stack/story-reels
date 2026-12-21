@@ -37,7 +37,9 @@ export interface Integrations {
   metaAppId: string;
   metaAppSecret: string;   // stored encrypted
   metaGraphVersion: string;
-  metaConfigId: string;    // Facebook Login for Business configuration (replaces the list of permissions)
+  metaConfigId: string;
+  /** New pages: the Facebook profile agents add as admin (changes from period to period). */
+  pageAdmin: { name: string; url: string; note: string };    // Facebook Login for Business configuration (replaces the list of permissions)
   /** What new remakes start with (each remake can still change it). */
   captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   /** Estimated prices, only used for the usage/cost counters per agent. */
@@ -98,6 +100,7 @@ export const DEFAULTS: Integrations = {
   metaAppSecret: "",
   metaGraphVersion: "v27.0",
   metaConfigId: "",
+  pageAdmin: { name: "", url: "", note: "" },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
@@ -115,6 +118,7 @@ export async function getIntegrations(): Promise<Integrations> {
     prices: { ...DEFAULTS.prices, ...(v.prices || {}) },
     voices: Array.isArray(v.voices) ? v.voices : [],
     captionsDefault: { ...DEFAULTS.captionsDefault, ...(v.captionsDefault || {}) },
+    pageAdmin: { ...DEFAULTS.pageAdmin, ...(v.pageAdmin || {}) },
     wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ mode: "rest", ...w, appPassword: decrypt(w.appPassword), siteKey: decrypt(w.siteKey) })),
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
@@ -192,6 +196,11 @@ export async function saveIntegrations(input: Partial<Integrations>) {
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
     yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
     metaAppSecret: keyField(input.metaAppSecret, old.metaAppSecret),
+    pageAdmin: input.pageAdmin ? {
+      name: String(input.pageAdmin.name || "").trim().slice(0, 80),
+      url: /^https?:\/\//i.test(String(input.pageAdmin.url || "")) ? String(input.pageAdmin.url).trim() : "",
+      note: String(input.pageAdmin.note || "").trim().slice(0, 300),
+    } : old.pageAdmin || DEFAULTS.pageAdmin,
     metaConfigId: input.metaConfigId !== undefined ? String(input.metaConfigId).replace(/\D/g, "") : old.metaConfigId || "",
     metaAppId: input.metaAppId !== undefined ? String(input.metaAppId).replace(/\D/g, "") : old.metaAppId || "",
   };

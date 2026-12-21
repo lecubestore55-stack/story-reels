@@ -7,6 +7,7 @@ import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
+  pageAdmin: { name: string; url: string; note: string };
   metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
@@ -206,6 +207,16 @@ export default function SettingsPage() {
           <button onClick={() => test("kie")}>Test kie.ai</button>
           <button onClick={() => test("yir")}>Test yir.ai</button>
           <button onClick={() => test("brain")}>Test brain (Claude)</button>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>New pages: admin to add</h2>
+        <p className="muted small">Agents see this on the New pages screen and add this profile as admin (full control) on every page they create. Change it when the admin changes.</p>
+        <div className="grid g3">
+          <div className="field"><label>Profile name</label><input type="text" value={s.pageAdmin?.name || ""} placeholder="Sanae Mourikan" onChange={(e) => setS({ ...s, pageAdmin: { ...s.pageAdmin, name: e.target.value } })} /></div>
+          <div className="field"><label>Profile link (optional)</label><input type="url" value={s.pageAdmin?.url || ""} placeholder="https://www.facebook.com/…" onChange={(e) => setS({ ...s, pageAdmin: { ...s.pageAdmin, url: e.target.value } })} /></div>
+          <div className="field"><label>Note for agents (optional)</label><input type="text" value={s.pageAdmin?.note || ""} placeholder="until end of January" onChange={(e) => setS({ ...s, pageAdmin: { ...s.pageAdmin, note: e.target.value } })} /></div>
         </div>
       </div>
 
