@@ -122,14 +122,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   return head + lines.join("\n") + "\n";
 }
 
-export async function burnCaptions(video: string, assFile: string, output: string, ass: string) {
-  await writeFile(assFile, ass, "utf8");
-  const esc = assFile.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+/** Final reel size: Facebook Reels full HD, vertical. */
+export const FINAL_W = 1080, FINAL_H = 1920;
+
+/**
+ * Final encode at 1080x1920: upscale (lanczos), pad to 9:16 if needed, burn the captions when an .ass is given.
+ * Only this step re-encodes, so the generated video is never compressed twice.
+ */
+export async function renderFinal(video: string, output: string, captions?: { assFile: string; ass: string }) {
+  const filters = [`scale=${FINAL_W}:${FINAL_H}:force_original_aspect_ratio=decrease:flags=lanczos`, `pad=${FINAL_W}:${FINAL_H}:(ow-iw)/2:(oh-ih)/2:color=black`, "setsar=1"];
+  if (captions) {
+    await writeFile(captions.assFile, captions.ass, "utf8");
+    const esc = captions.assFile.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+    filters.push(`subtitles='${esc}'`);
+  }
   await new Promise<void>((resolve, reject) => {
-    const p = spawn("ffmpeg", ["-y", "-i", video, "-vf", `subtitles='${esc}'`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", output], { stdio: ["ignore", "ignore", "pipe"] });
+    const p = spawn("ffmpeg", ["-y", "-i", video, "-vf", filters.join(","), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "copy", output], { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
     p.stderr.on("data", (d) => (err += d));
     p.on("error", reject);
-    p.on("close", (c) => (c === 0 ? resolve() : reject(new Error(`captions failed: ${err.slice(-600)}`))));
+    p.on("close", (c) => (c === 0 ? resolve() : reject(new Error(`final render failed: ${err.slice(-600)}`))));
   });
+}
+
+/** Kept for callers that only burn captions. */
+export async function burnCaptions(video: string, assFile: string, output: string, ass: string) {
+  await renderFinal(video, output, { assFile, ass });
 }

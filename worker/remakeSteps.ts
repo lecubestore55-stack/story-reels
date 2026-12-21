@@ -19,8 +19,7 @@ import { fetchRecipe } from "../lib/recipeSource";
 import { ALL_VOICES, IMAGE_TIERS, TTS_ENDPOINT, TTS_PRICE_PER_CHAR, config } from "../lib/config";
 import { falError, firstImageUrl, run as falRun } from "../lib/ai/fal";
 import { addVoiceOver } from "../lib/remake/media";
-import { buildAss, burnCaptions, wordsFromTts } from "../lib/remake/captions";
-import { videoSize } from "../lib/ffmpeg";
+import { FINAL_H, FINAL_W, buildAss, renderFinal, wordsFromTts } from "../lib/remake/captions";
 import { wpPublishPost, wpUploadImage } from "../lib/wordpress";
 
 const tmp = (id: string, name: string) => path.join(abs(`remakes/${id}`), `tmp_${name}_${Date.now()}`);
@@ -265,13 +264,13 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
 
   const mixed = `remakes/${id}/mixed_${n}.mp4`;
   const fit = await addVoiceOver(abs(r.video_path), abs(voiceRel), abs(mixed));
-  let finalRel = mixed;
-  if (r.captions && words?.words.length) {
-    const { width, height } = await videoSize(abs(mixed));
-    const ass = buildAss(words.words, { width, height, delay: 0.2, tempo: fit.tempo, videoSeconds: fit.videoSeconds, rtl: !!(MARKETS[r.market] as any)?.rtl, pos: r.captions_pos || "top" });
-    finalRel = `remakes/${id}/final_${n}.mp4`;
-    await burnCaptions(abs(mixed), abs(`remakes/${id}/captions_${n}.ass`), abs(finalRel), ass);
-  }
+  // Always one final encode at 1080x1920 (full HD), with the captions burned in when they are on.
+  const finalRel = `remakes/${id}/final_${n}.mp4`;
+  const withCaptions = r.captions && words?.words.length;
+  const ass = withCaptions
+    ? buildAss(words!.words, { width: FINAL_W, height: FINAL_H, delay: 0.2, tempo: fit.tempo, videoSeconds: fit.videoSeconds, rtl: !!(MARKETS[r.market] as any)?.rtl, pos: r.captions_pos || "top" })
+    : null;
+  await renderFinal(abs(mixed), abs(finalRel), ass ? { assFile: abs(`remakes/${id}/captions_${n}.ass`), ass } : undefined);
   const notes = [
     fit.tooLong ? `the voice (${fit.speechSeconds.toFixed(1)} s) is longer than the video (${fit.videoSeconds.toFixed(1)} s) even sped up; shorten the voice script and add the voice again` : "",
     r.captions && words && !words.timed ? "captions timed approximately (the voice came without word timings)" : "",
