@@ -400,3 +400,24 @@ html[data-theme=dark] input[type=datetime-local] { color-scheme: dark; }
 .brand-name { font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
 .brand-by { font-size: 11.5px; font-weight: 550; color: var(--muted); letter-spacing: 0.02em; }
 .brand .logo { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* ---------- guide ---------- */
+.guide { max-width: 980px; margin: 0 auto; }
+.guide ol, .guide ul { padding-inline-start: 22px; margin: 8px 0; display: grid; gap: 6px; }
+.gbtn { display: inline-block; padding: 1px 10px; margin: 0 2px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--input); font-weight: 600; font-size: .92em; white-space: nowrap; }
+.gbtn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gtab { color: var(--accent-text); }
+.quick .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.flow-step { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--input); border: 1px solid var(--line); font-weight: 600; }
+.flow-step + .flow-step::before { content: "←"; color: var(--muted); margin-inline-end: 6px; }
+.flow-step .fi { font-size: 18px; }
+.gsteps { display: grid; gap: 14px; }
+.gstep { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 16px; margin: 0; align-items: start; }
+.gnum { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; background: var(--accent-soft); }
+.gbody h2 { margin: 2px 0 8px; }
+.gtext { line-height: 1.9; font-size: 16px; }
+.gtip { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--info-soft); font-size: 15px; line-height: 1.8; }
+.gwarn { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--bad-soft); font-weight: 600; }
+.grules { margin-top: 16px; border-color: var(--ok); }
+.grules li { font-size: 16px; line-height: 1.8; }
+@media (max-width: 560px) { .gstep { grid-template-columns: 1fr; } .gnum { width: 46px; height: 46px; font-size: 22px; } }

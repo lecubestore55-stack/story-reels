@@ -29,7 +29,10 @@ export default function RemakesPage() {
 
   return (
     <>
-      <h1>{t("Muse remakes")}</h1>
+      <div className="row between" style={{ alignItems: "center" }}>
+        <h1>{t("Muse remakes")}</h1>
+        <a className="btn" href="/guide">❓ {t("How it works")}</a>
+      </div>
       <p className="muted">{t("Upload a food video that already works. Claude plans the remake, then you make the image, the video and the voice, and post it.")}</p>
       <form className="panel" onSubmit={upload}>
         <h2>{t("New remake")}</h2>

@@ -12,9 +12,10 @@ const TABS = [
   { href: "/remakes", icon: "🎬", label: "Muse remakes", match: (p: string) => p.startsWith("/remakes") },
   { href: "/sites", icon: "🌐", label: "My sites", match: (p: string) => p.startsWith("/sites") },
   { href: "/agents", icon: "👥", label: "Agents", match: (p: string) => p.startsWith("/agents") },
+  { href: "/guide", icon: "❓", label: "Guide", match: (p: string) => p.startsWith("/guide") },
   { href: "/settings", icon: "⚙️", label: "Settings", match: (p: string) => p.startsWith("/settings") },
 ];
-const AGENT_TABS = new Set(["/dashboard", "/remakes", "/sites"]);
+const AGENT_TABS = new Set(["/dashboard", "/remakes", "/sites", "/guide"]);
 
 export function Tabs() {
   const t = useT();

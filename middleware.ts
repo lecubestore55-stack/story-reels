@@ -7,7 +7,7 @@ const AGENT_OK = (p: string) =>
   p === "/remakes" || p.startsWith("/remakes/") || p.startsWith("/api/remakes") || p.startsWith("/api/files/") ||
   p === "/sites" || p.startsWith("/api/sites") ||
   p === "/dashboard" || p.startsWith("/api/dashboard") || p.startsWith("/api/pages") ||
-  p === "/api/me" || p === "/api/logout";
+  p === "/guide" || p === "/api/me" || p === "/api/logout";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
