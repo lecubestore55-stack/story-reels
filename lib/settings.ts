@@ -1,3 +1,4 @@
+import { KIE_RENAMED } from "./ai/imageModels";
 import { one, q } from "./db";
 import { decrypt, encrypt, mask } from "./secrets";
 
@@ -53,6 +54,11 @@ export interface Integrations {
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
 }
 
+/** Settings saved with a kie.ai model name that was renamed keep working. */
+function renamedImage(r: GenRole): GenRole {
+  return r.provider === "kie" && KIE_RENAMED[r.model] ? { ...r, model: KIE_RENAMED[r.model] } : r;
+}
+
 export interface WpSite {
   id: string;            // short id, e.g. "pl-main"
   name: string;
@@ -82,7 +88,7 @@ export const DEFAULTS: Integrations = {
   brainModel: "claude-opus-5-5",
   image: {
     provider: "kie",
-    model: "gpt-image-2.6",
+    model: "gpt-image-2-6/flare-text-to-image",
     template: JSON.stringify({ prompt: "{{prompt}}", aspect_ratio: "9:16" }, null, 2),
   },
   video: {
@@ -123,7 +129,7 @@ export async function getIntegrations(): Promise<Integrations> {
   return {
     ...DEFAULTS,
     ...v,
-    image: { ...DEFAULTS.image, ...(v.image || {}) },
+    image: renamedImage({ ...DEFAULTS.image, ...(v.image || {}) }),
     video: { ...DEFAULTS.video, ...(v.video || {}) },
     prices: { ...DEFAULTS.prices, ...(v.prices || {}) },
     voices: Array.isArray(v.voices) ? v.voices : [],

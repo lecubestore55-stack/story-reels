@@ -12,8 +12,8 @@ export interface ImageModelChoice {
 }
 
 export const IMAGE_MODELS: ImageModelChoice[] = [
-  { id: "gpt-image-2.6", label: "GPT Image 2.6", maker: "OpenAI", note: "Best quality", model: "gpt-image-2.6",
-    template: { prompt: "{{prompt}}", aspect_ratio: "9:16" }, priceUsd: 0.05 },
+  { id: "gpt-image-2.6", label: "GPT Image 2.6", maker: "OpenAI", note: "Best quality", model: "gpt-image-2-6/flare-text-to-image",
+    template: { prompt: "{{prompt}}", aspect_ratio: "9:16", resolution: "1K", quality: "medium", output_format: "png" }, priceUsd: 0.05 },
   { id: "nano-banana-3", label: "Nano Banana 3", maker: "Google", note: "Very realistic food", model: "nano-banana-3",
     template: { prompt: "{{prompt}}", aspect_ratio: "9:16", resolution: "1K" }, priceUsd: 0.02 },
   { id: "seedream-5.5", label: "Seedream 5.5", maker: "ByteDance", note: "Cheapest", model: "seedream/5-5-text-to-image",
@@ -21,3 +21,6 @@ export const IMAGE_MODELS: ImageModelChoice[] = [
 ];
 
 export const imageModel = (id: string | null | undefined) => IMAGE_MODELS.find((m) => m.id === id) || null;
+
+/** Old model names that kie.ai no longer accepts, and their current id. */
+export const KIE_RENAMED: Record<string, string> = { "gpt-image-2.6": "gpt-image-2-6/flare-text-to-image" };
