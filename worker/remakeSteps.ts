@@ -16,8 +16,8 @@ import { getRemake, setRemake, type RemakeRow } from "../lib/remake/store";
 import { enqueueRemake } from "../lib/jobs";
 import { logUsage } from "../lib/remake/usage";
 import { fetchRecipe } from "../lib/recipeSource";
-import { ALL_VOICES, TTS_ENDPOINT, TTS_PRICE_PER_CHAR } from "../lib/config";
-import { falError, run as falRun } from "../lib/ai/fal";
+import { ALL_VOICES, IMAGE_TIERS, TTS_ENDPOINT, TTS_PRICE_PER_CHAR, config } from "../lib/config";
+import { falError, firstImageUrl, run as falRun } from "../lib/ai/fal";
 import { addVoiceOver } from "../lib/remake/media";
 import { buildAss, burnCaptions, wordsFromTts } from "../lib/remake/captions";
 import { videoSize } from "../lib/ffmpeg";
@@ -116,9 +116,40 @@ async function generate(id: string, role: "image" | "video", attempt: number, va
 export async function remakeImage(id: string) {
   const r = await getRemake(id);
   if (!r.plan) throw new Error("Analyze the video first");
-  const g = await generate(id, "image", r.image_attempt, { prompt: r.plan.reference_image_prompt }, `remakes/${id}/reference_${r.image_attempt}.png`, 10 * 60_000);
-  await logUsage({ userId: r.owner_id, remakeId: id, kind: "image", provider: g.provider, model: g.model, costUsd: g.prices.imageUsd });
-  await setRemake(id, { reference_path: g.rel, status: "image_ready" });
+  const outRel = `remakes/${id}/reference_${r.image_attempt}.png`;
+  try {
+    const g = await generate(id, "image", r.image_attempt, { prompt: r.plan.reference_image_prompt }, outRel, 10 * 60_000);
+    await logUsage({ userId: r.owner_id, remakeId: id, kind: "image", provider: g.provider, model: g.model, costUsd: g.prices.imageUsd });
+    await setRemake(id, { reference_path: g.rel, status: "image_ready" });
+    return;
+  } catch (e: any) {
+    // The main image service failed (wrong key, no credits, down): try fal.ai before giving up.
+    const first = String(e?.message || e);
+    await setRemake(id, { provider_task: null });
+    if (!config.falKey) throw new Error(friendlyImageError(first));
+    const errors = [first];
+    for (const tierId of ["standard", "seedream"] as const) {
+      const tier = IMAGE_TIERS[tierId];
+      try {
+        const out = await falRun(tier.textToImage, tier.buildInput({ prompt: r.plan.reference_image_prompt, aspect: "9:16" }));
+        await downloadTo(firstImageUrl(out), outRel);
+        await logUsage({ userId: r.owner_id, remakeId: id, kind: "image", provider: "fal", model: tier.textToImage, costUsd: tier.priceUsd });
+        await setRemake(id, { reference_path: outRel, status: "image_ready" });
+        console.log(`[image] ${id}: main service failed (${first.slice(0, 80)}), made with fal ${tier.textToImage}`);
+        return;
+      } catch (fe: any) {
+        errors.push(`fal ${tier.id}: ${falError(fe)}`);
+      }
+    }
+    throw new Error(friendlyImageError(errors.join(" | ")));
+  }
+}
+
+/** Plain words for the usual image failures. */
+function friendlyImageError(m: string) {
+  if (/401|unauthori[sz]ed|authentication failed|invalid api key/i.test(m)) return `The image service refused the key (401): the admin must check the kie.ai key in Settings (and FAL_KEY). Details: ${m.slice(0, 200)}`;
+  if (/402|credit|balance|insufficient/i.test(m)) return `No credits left on the image service: top up kie.ai or fal.ai. Details: ${m.slice(0, 200)}`;
+  return m.slice(0, 400);
 }
 
 export async function remakeVideo(id: string) {
