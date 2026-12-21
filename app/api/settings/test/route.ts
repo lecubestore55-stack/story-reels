@@ -1,3 +1,4 @@
+import { currentUser, requireAdmin } from "@/lib/currentUser";
 import { fail, json, route } from "@/lib/http";
 import { getIntegrations } from "@/lib/settings";
 import { kieTest } from "@/lib/ai/kie";
@@ -9,6 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = route(async (req: Request) => {
+  requireAdmin(await currentUser(req));
   const { target, siteId } = await req.json();
   const s = await getIntegrations();
   try {

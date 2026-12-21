@@ -1,12 +1,17 @@
+import { currentUser, requireAdmin } from "@/lib/currentUser";
 import { json, route } from "@/lib/http";
 import { getIntegrationsPublic, saveIntegrations } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export const GET = route(async () => json(await getIntegrationsPublic()));
+export const GET = route(async (req: Request) => {
+  requireAdmin(await currentUser(req));
+  return json(await getIntegrationsPublic());
+});
 
 export const PUT = route(async (req: Request) => {
+  requireAdmin(await currentUser(req));
   const body = await req.json();
   const allowed = ["kieApiKey", "yirApiKey", "brainBaseUrl", "brainModel", "image", "video", "publicBaseUrl", "brainFallbackModels", "prices", "brainProvider", "falBrainModel", "voices", "defaultVoice", "wpSites", "captionsDefault", "metaAppId", "metaAppSecret", "metaGraphVersion", "metaConfigId"];
   const input = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));

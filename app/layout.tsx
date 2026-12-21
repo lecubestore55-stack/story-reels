@@ -5,7 +5,7 @@ import { Tabs, ThemeToggle } from "./nav";
 import { I18n, LangSelect } from "./i18n";
 import { currentLang } from "@/lib/lang";
 
-export const metadata = { title: "Reels Studio" };
+export const metadata = { title: "Reelmaker by Amine", description: "AI recipe reels: plan, image, video, voice and posting" };
 
 // Set the saved theme before the page paints, so there is no flash.
 const themeScript = `try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}`;
@@ -21,7 +21,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <I18n lang={lang}>
           <header className="topbar">
-            <a className="brand" href="/"><span className="logo">▶</span>Reels Studio</a>
+            <a className="brand" href="/"><span className="logo">▶</span><span className="brand-text"><span className="brand-name">Reelmaker</span><span className="brand-by">by Amine</span></span></a>
             <Tabs />
             <div className="tools">
               <LangSelect />
