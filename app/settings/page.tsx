@@ -7,7 +7,7 @@ import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
-  metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string;
+  metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   voices: { name: string; id: string; market: string }[];
@@ -212,12 +212,13 @@ export default function SettingsPage() {
       <div className="panel">
         <h2>Facebook (Meta app): automatic posting</h2>
         <p className="muted small">Used to post reels on your pages, read their views and add the link comment. Setup steps are in the README (section "Automatic Facebook posting"). After saving, connect the pages on the Dashboard.</p>
-        <div className="grid g3">
+        <div className="grid g4">
           <div className="field"><label>App ID</label><input type="text" value={s.metaAppId || ""} placeholder="1234567890" onChange={(e) => setS({ ...s, metaAppId: e.target.value })} /></div>
           <div className="field">
             <label>App secret {s.hasMetaSecret && <span className="muted">(saved: {s.metaAppSecret})</span>}</label>
             <input type="password" value={metaSecret} placeholder={s.hasMetaSecret ? "keep saved secret" : "paste secret"} onChange={(e) => setMetaSecret(e.target.value)} />
           </div>
+          <div className="field"><label>Configuration ID (Facebook Login for Business)</label><input type="text" value={s.metaConfigId || ""} placeholder="e.g. 1122334455" onChange={(e) => setS({ ...s, metaConfigId: e.target.value })} /></div>
           <div className="field"><label>Graph API version</label><input type="text" value={s.metaGraphVersion || "v25.0"} onChange={(e) => setS({ ...s, metaGraphVersion: e.target.value })} /></div>
         </div>
         {redirect && (

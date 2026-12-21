@@ -35,7 +35,8 @@ export async function oauthUrl(redirectUri: string, state: string) {
   const { s } = await base();
   if (!s.metaAppId) throw new MetaError("Add the Meta App ID in Settings first");
   const scope = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "pages_manage_engagement", "read_insights", "business_management"].join(",");
-  const qs = new URLSearchParams({ client_id: s.metaAppId, redirect_uri: redirectUri, state, scope, response_type: "code" });
+  // Facebook Login for Business: a configuration id replaces the scope list.
+  const qs = new URLSearchParams({ client_id: s.metaAppId, redirect_uri: redirectUri, state, response_type: "code", ...(s.metaConfigId ? { config_id: s.metaConfigId, override_default_response_type: "true" } : { scope }) });
   return `https://www.facebook.com/${s.metaGraphVersion}/dialog/oauth?${qs}`;
 }
 

@@ -37,6 +37,7 @@ export interface Integrations {
   metaAppId: string;
   metaAppSecret: string;   // stored encrypted
   metaGraphVersion: string;
+  metaConfigId: string;    // Facebook Login for Business configuration (replaces the list of permissions)
   /** What new remakes start with (each remake can still change it). */
   captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   /** Estimated prices, only used for the usage/cost counters per agent. */
@@ -96,6 +97,7 @@ export const DEFAULTS: Integrations = {
   metaAppId: process.env.META_APP_ID || "",
   metaAppSecret: "",
   metaGraphVersion: "v25.0",
+  metaConfigId: "",
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
@@ -190,6 +192,7 @@ export async function saveIntegrations(input: Partial<Integrations>) {
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
     yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
     metaAppSecret: keyField(input.metaAppSecret, old.metaAppSecret),
+    metaConfigId: input.metaConfigId !== undefined ? String(input.metaConfigId).replace(/\D/g, "") : old.metaConfigId || "",
     metaAppId: input.metaAppId !== undefined ? String(input.metaAppId).replace(/\D/g, "") : old.metaAppId || "",
   };
   await q(
