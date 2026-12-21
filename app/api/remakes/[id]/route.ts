@@ -41,6 +41,7 @@ async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser
   return {
     ...r,
     source_url: fileUrl(r.source_path),
+    source_link: r.source_url,
     reference_url: fileUrl(r.reference_path),
     video_url: fileUrl(r.video_path),
     final_url: fileUrl(r.final_path),

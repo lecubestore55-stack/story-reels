@@ -7,7 +7,7 @@ import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface Row { id: string; title: string; status: string; error: string | null; market: string; dish: string | null; owner: string | null; source_url: string; video_url: string | null; reference_url: string | null }
 
-const RUNNING = ["uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
+const RUNNING = ["importing", "uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
 
 export default function RemakesPage() {
   const t = useT();
@@ -16,6 +16,8 @@ export default function RemakesPage() {
   const [msg, setMsg] = useState("");
   const [file, setFile] = useState("");
   const [autoFiles, setAutoFiles] = useState<string[]>([]);
+  const [autoLinks, setAutoLinks] = useState("");
+  const linkCount = autoLinks.split(/[\s,]+/).filter((x) => /^https?:\/\//.test(x)).length;
   const [autoMsg, setAutoMsg] = useState<{ cls: string; text: string } | null>(null);
   async function uploadAuto(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -23,8 +25,9 @@ export default function RemakesPage() {
     setBusy(true); setAutoMsg(null);
     try {
       const r = await api<{ ids: string[] }>("/api/remakes", { method: "POST", body: new FormData(form) });
-      setAutoMsg({ cls: "ok", text: t("{n} videos added to the Autopilot queue. Follow them on the Dashboard.", { n: r.ids.length }) });
-      form.reset(); setAutoFiles([]);
+      const sk = (r as any).skipped?.length || 0;
+      setAutoMsg({ cls: "ok", text: t("{n} videos added to the Autopilot queue. Follow them on the Dashboard.", { n: r.ids.length }) + (sk ? ` ${t("{n} links were already imported and were skipped.", { n: sk })}` : "") });
+      form.reset(); setAutoFiles([]); setAutoLinks("");
     } catch (err: any) { setAutoMsg({ cls: "bad", text: err.message }); }
     finally { setBusy(false); }
   }
@@ -53,14 +56,19 @@ export default function RemakesPage() {
         <h2>🤖 {t("Autopilot: upload many viral videos")}</h2>
         <p className="muted small">{t("The platform makes them one by one during the day (image, video, check, voice, texts, website) and schedules them on a Facebook page of the country. Nothing to click.")}</p>
         <label className={`dropzone${autoFiles.length ? " has" : ""}`} style={{ minHeight: 120 }}>
-          <input type="file" name="video" multiple accept="video/mp4,video/quicktime,video/webm,.m4v" required onChange={(e) => setAutoFiles(Array.from(e.target.files || []).map((f) => f.name))} />
+          <input type="file" name="video" multiple accept="video/mp4,video/quicktime,video/webm,.m4v" onChange={(e) => setAutoFiles(Array.from(e.target.files || []).map((f) => f.name))} />
           <span className="dz-ico">📥</span>
           <b>{autoFiles.length ? t("{n} videos chosen", { n: autoFiles.length }) : t("Choose the videos (up to 30)")}</b>
           <span className="muted small">{autoFiles.slice(0, 4).join(" · ")}{autoFiles.length > 4 ? " …" : ""}</span>
         </label>
+        <div className="field" style={{ marginTop: 14 }}>
+          <label>🔗 {t("Or paste reel links, one per line (Facebook, Instagram, TikTok)")}</label>
+          <textarea name="urls" dir="ltr" rows={4} value={autoLinks} onChange={(e) => setAutoLinks(e.target.value)} placeholder={"https://www.facebook.com/reel/1498087125791698\nhttps://www.instagram.com/reel/…"} />
+          <span className="muted small">{t("The platform downloads each video and uses the reel's description as the recipe.")}</span>
+        </div>
         <div className="row" style={{ gap: 12, marginTop: 14, alignItems: "flex-end" }}>
           <div className="field" style={{ margin: 0, minWidth: 220 }}><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
-          <button className="primary big" disabled={busy || !autoFiles.length}>{busy ? t("Uploading…") : t("Add to the Autopilot")}</button>
+          <button className="primary big" disabled={busy || !(autoFiles.length || linkCount)}>{busy ? t("Uploading…") : t("Add to the Autopilot")}{autoFiles.length + linkCount > 0 ? ` (${autoFiles.length + linkCount})` : ""}</button>
         </div>
         {autoMsg && <div className={`alert ${autoMsg.cls}`} style={{ marginTop: 12, marginBottom: 0 }}>{autoMsg.text} {autoMsg.cls === "ok" && <a href="/dashboard">📊 {t("Dashboard")}</a>}</div>}
       </form>
@@ -68,11 +76,15 @@ export default function RemakesPage() {
       <form className="panel" onSubmit={upload}>
         <h2>{t("New remake")}</h2>
         <label className={`dropzone${file ? " has" : ""}`}>
-          <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm,.m4v" required onChange={(e) => setFile(e.target.files?.[0]?.name || "")} />
+          <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm,.m4v" onChange={(e) => setFile(e.target.files?.[0]?.name || "")} />
           <span className="dz-ico">🎬</span>
           <b>{file || t("Choose the video")}</b>
           <span className="muted small">{file ? t("Tap to change") : t("MP4, MOV or WEBM, up to 300 MB")}</span>
         </label>
+        <div className="field" style={{ marginTop: 12 }}>
+          <label>🔗 {t("Or the link of the reel (instead of the file)")}</label>
+          <input type="url" name="urls" dir="ltr" placeholder="https://www.facebook.com/reel/…" />
+        </div>
         <div className="grid g4" style={{ marginTop: 16 }}>
           <div className="field"><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
           <div className="field"><label>{t("Captions")}</label><select name="captions" value={captionsOn === false ? "off" : "on"} onChange={(e) => setCaptionsOn(e.target.value === "on")}><option value="on">{t("Show captions")}</option><option value="off">{t("No captions")}</option></select></div>

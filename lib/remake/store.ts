@@ -35,6 +35,8 @@ export interface RemakeRow {
   auto_note: string | null;
   auto_tries: Record<string, number>;
   auto_started_at: string | null;
+  source_url: string | null;
+  import_state: "pending" | "done" | "failed" | null;
   source_hash: string | null;
   wp: { siteId: string; postId: number | null; link: string | null; status: string | null; mediaId: number | null; mediaPath: string | null; at: string; state?: "queued" | "done" | "error"; error?: string } | null;
   voice_words: { words: { text: string; start: number; end: number }[]; timed: boolean } | null;

@@ -11,6 +11,7 @@ import { setRemake } from "../lib/remake/store";
 import { fbTick } from "../lib/remake/fbAuto";
 import { kitLogo, kitPlan } from "../lib/remake/pageKit";
 import { autopilotTick } from "../lib/remake/autopilot";
+import { remakeImport } from "../lib/remake/importer";
 
 let stopping = false;
 
@@ -41,6 +42,7 @@ async function handle(job: any) {
     case "remake_recipe": return remakeRecipe(job.remake_id);
     case "remake_voice": return remakeVoice(job.remake_id, payload);
     case "remake_publish": return remakePublish(job.remake_id, payload);
+    case "remake_import": return remakeImport(job.remake_id);
     case "page_kit_plan": return kitPlan(job.kit_id);
     case "page_kit_logo": return kitLogo(job.kit_id, Number(payload.idx));
     default: throw new Error(`Unknown job type ${job.type}`);

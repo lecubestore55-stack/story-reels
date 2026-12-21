@@ -5,7 +5,7 @@ import { Badge, StageTag, api, kfmt, postJson, usePolling } from "../../ui";
 import { useT } from "../../i18n";
 import { MARKETS, MARKET_KEYS, market as marketDef } from "@/lib/remake/markets";
 
-const RUNNING = ["uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
+const RUNNING = ["importing", "uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
 
 function Copy({ text, label, big }: { text: string; label?: string; big?: boolean }) {
   const t = useT();
@@ -294,7 +294,9 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
       <div className="media-row">
         <div className="panel tile">
           <h3>1 · {t("Original")}</h3>
-          <video className="media vert" src={r.source_url} controls preload="metadata" playsInline />
+          {r.import_state === "pending" ? <div className="placeholder"><span><span className="spin" /> {t("Downloading the reel…")}</span></div>
+            : <video className="media vert" src={r.source_url} controls preload="metadata" playsInline />}
+          {r.source_link && <a className="small" dir="ltr" href={r.source_link} target="_blank" rel="noreferrer" style={{ marginTop: 6, wordBreak: "break-all" }}>🔗 {r.source_link}</a>}
           <div className="grid g2 tight" style={{ marginTop: 10 }}>
             <select value={r.market} onChange={(e) => patch({ market: e.target.value })} title={t("Country")}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select>
             <input type="number" min={3} max={30} placeholder={t("length s")} defaultValue={r.target_seconds || ""} onBlur={(e) => patch({ target_seconds: Number(e.target.value) || null })} />

@@ -59,6 +59,9 @@ async function advance(s: Integrations, id: string) {
   if (r.autopilot !== "running") return;
   const p: any = r.plan;
 
+  // A reel link: wait for the download (the import job), stop if it failed.
+  if (r.import_state === "pending") return setRemake(id, { auto_note: "downloading the reel…" });
+  if (r.import_state === "failed") return stop(id, r.error || "The reel could not be downloaded");
   if (!p) return attempt(r, "plan", async () => { await setRemake(id, { status: "analyzing", error: null }); await enqueueRemake("remake_analyze", id); });
   if (!r.reference_path) return attempt(r, "image", async () => {
     await setRemake(id, { status: "image_generating", error: null, image_attempt: r.image_attempt + 1, provider_task: null });

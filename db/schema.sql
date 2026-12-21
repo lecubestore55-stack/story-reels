@@ -238,3 +238,10 @@ CREATE INDEX IF NOT EXISTS remakes_autopilot_idx ON remakes(autopilot, created_a
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS paused_at timestamptz;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS paused_reason text;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS resumed_at timestamptz;
+
+-- ---------------------------------------------------------------- import from a reel link
+-- The original video can come from a link (Facebook / Instagram / TikTok reel) instead of a file:
+-- the worker downloads it with yt-dlp and uses its description as the recipe.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS source_url text;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS import_state text;   -- pending | done | failed
+CREATE INDEX IF NOT EXISTS remakes_source_url_idx ON remakes(source_url);

@@ -7,6 +7,7 @@ import { fileUrl, saveBuffer } from "@/lib/storage";
 import { currentUser } from "@/lib/currentUser";
 import { isMarket } from "@/lib/remake/markets";
 import { getIntegrations } from "@/lib/settings";
+import { cleanReelUrl } from "@/lib/remake/importer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,14 +32,20 @@ export const POST = route(async (req: Request) => {
   const u = await currentUser(req);
   const form = await req.formData();
   const videos = form.getAll("video").filter((v): v is File => v instanceof File && v.size > 0);
-  if (!videos.length) return fail("Choose a video file");
+  // Reel links (one per line): the worker downloads them.
+  const lines = String(form.get("urls") || "").split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+  const bad = lines.filter((x) => !cleanReelUrl(x));
+  if (bad.length) return fail(`Not a Facebook, Instagram, TikTok or YouTube link: ${bad.slice(0, 3).join(", ")}`);
+  const urls = [...new Set(lines.map((x) => cleanReelUrl(x)!))];
+  if (!videos.length && !urls.length) return fail("Choose a video file or paste a reel link");
+  if (videos.length + urls.length > 30) return fail("30 videos at most at once");
   if (videos.length > 30) return fail("30 videos at most at once");
   for (const v of videos) {
     if (v.size > 300 * 1024 * 1024) return fail(`${v.name}: larger than 300 MB`);
     if (!ALLOWED.has((path.extname(v.name) || ".mp4").toLowerCase())) return fail(`${v.name}: upload an MP4, MOV, WEBM or M4V video`);
   }
   // Autopilot: the videos wait in line and the worker makes and posts them, one after another.
-  const auto = form.get("autopilot") === "on" || videos.length > 1;
+  const auto = form.get("autopilot") === "on" || videos.length + urls.length > 1;
   const market = isMarket(form.get("market")) ? String(form.get("market")) : "pl";
   const secs = Number(form.get("target_seconds") || 0);
   const voice = form.get("voice_mode") === "in_model" ? "in_model" : form.get("voice_mode") === "elevenlabs" || auto ? "elevenlabs" : "in_model";
@@ -66,5 +73,21 @@ export const POST = route(async (req: Request) => {
     if (!auto) await enqueueRemake("remake_analyze", id);
     ids.push(id);
   }
-  return json({ id: ids[0], ids, autopilot: auto }, 201);
+  // Links: skip the ones already imported, then queue the downloads.
+  const skipped: string[] = [];
+  for (const url of urls) {
+    if (await one(`SELECT 1 FROM remakes WHERE source_url=$1`, [url])) { skipped.push(url); continue; }
+    const id = randomUUID();
+    const single = videos.length === 0 && urls.length === 1;
+    await one(
+      `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, autopilot, source_url, import_state, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending','importing') RETURNING id`,
+      [id, (single && String(form.get("title") || "").trim()) || `Reel ${url.match(/(\d{6,})/)?.[1] || ids.length + 1}`, `remakes/${id}/source.mp4`, notes, market,
+       secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, single ? recipeText : null, single ? recipeUrl : null, captions, cd.pos, auto ? "waiting" : null, url],
+    );
+    await enqueueRemake("remake_import", id);
+    ids.push(id);
+  }
+  if (!ids.length) return fail("These links were already imported");
+  return json({ id: ids[0], ids, autopilot: auto, skipped }, 201);
 });

@@ -40,6 +40,8 @@ export interface Integrations {
   metaConfigId: string;
   /** New pages: the Facebook profile agents add as admin (changes from period to period). */
   pageAdmin: { name: string; url: string; note: string };
+  /** Optional cookies.txt (Netscape format) for reels that need a login to download. Stored encrypted. */
+  downloadCookies: string;
   /** Autopilot: uploaded viral videos go through every step and get posted, within these limits. */
   autopilot: { on: boolean; from: number; to: number; tz: string; perDay: number; perPage: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean;
     healthReels: number; healthViews: number };    // Facebook Login for Business configuration (replaces the list of permissions)
@@ -104,6 +106,7 @@ export const DEFAULTS: Integrations = {
   metaGraphVersion: "v27.0",
   metaConfigId: "",
   pageAdmin: { name: "", url: "", note: "" },
+  downloadCookies: "",
   autopilot: { on: false, from: 8, to: 22, tz: "Africa/Casablanca", perDay: 0, perPage: 2, parallel: 2, budgetUsd: 15, website: true, facebook: true, healthReels: 5, healthViews: 500 },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
@@ -129,6 +132,7 @@ export async function getIntegrations(): Promise<Integrations> {
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
     yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
     metaAppSecret: decrypt(v.metaAppSecret) || process.env.META_APP_SECRET || "",
+    downloadCookies: decrypt(v.downloadCookies) || "",
     metaGraphVersion: /^v\d+\.\d+$/.test(v.metaGraphVersion || "") ? v.metaGraphVersion : DEFAULTS.metaGraphVersion,
     publicBaseUrl: (v.publicBaseUrl || DEFAULTS.publicBaseUrl || "").replace(/\/+$/, ""),
   };
@@ -140,6 +144,7 @@ export async function getIntegrationsPublic() {
   return {
     ...s, kieApiKey: mask(s.kieApiKey), yirApiKey: mask(s.yirApiKey), hasKie: !!s.kieApiKey, hasYir: !!s.yirApiKey,
     metaAppSecret: mask(s.metaAppSecret), hasMetaSecret: !!s.metaAppSecret,
+    downloadCookies: s.downloadCookies ? "(saved)" : "", hasDownloadCookies: !!s.downloadCookies,
     // The site key stays visible to the admin: it must be pasted into the plugin.
     wpSites: s.wpSites.map((w) => ({ ...w, appPassword: mask(w.appPassword), hasPassword: !!w.appPassword })),
   };
@@ -201,6 +206,7 @@ export async function saveIntegrations(input: Partial<Integrations>) {
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
     yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
     metaAppSecret: keyField(input.metaAppSecret, old.metaAppSecret),
+    downloadCookies: input.downloadCookies === undefined || input.downloadCookies === "(saved)" ? old.downloadCookies || "" : input.downloadCookies.trim() === "-" ? "" : input.downloadCookies.trim() ? encrypt(input.downloadCookies.trim()) : old.downloadCookies || "",
     autopilot: input.autopilot ? (() => {
       const a: any = input.autopilot, n = (v: any, min: number, max: number, d: number) => Math.min(max, Math.max(min, Number.isFinite(Number(v)) ? Math.round(Number(v)) : d));
       return {

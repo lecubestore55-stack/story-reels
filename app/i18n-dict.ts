@@ -418,4 +418,11 @@ export const DICT: Record<string, [string, string]> = {
   "Paused": ["En pause", "موقوفة"],
   "Pause": ["Mettre en pause", "وقّف الصفحة"],
   "average of the last reels": ["moyenne des derniers reels", "معدل آخر الريلز"],
+
+  "Or paste reel links, one per line (Facebook, Instagram, TikTok)": ["Ou collez des liens de reels, un par ligne (Facebook, Instagram, TikTok)", "ولا لصق روابط الريلز، رابط فكل سطر (فيسبوك، إنستغرام، تيك توك)"],
+  "The platform downloads each video and uses the reel's description as the recipe.": ["La plateforme télécharge chaque vidéo et utilise la description du reel comme recette.", "المنصة كتحمل كل فيديو وكتاخد الوصف ديال الريل كوصفة."],
+  "{n} links were already imported and were skipped.": ["{n} liens étaient déjà importés et ont été ignorés.", "{n} روابط كانو مستوردين من قبل وتجاوزناهم."],
+  "Or the link of the reel (instead of the file)": ["Ou le lien du reel (au lieu du fichier)", "ولا الرابط ديال الريل (بلاصة الملف)"],
+  "Downloading the reel…": ["Téléchargement du reel…", "كيتحمل الريل…"],
+  "downloading the reel": ["téléchargement du reel", "كيتحمل الريل"],
 };

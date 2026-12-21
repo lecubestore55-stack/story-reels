@@ -194,3 +194,11 @@ Notes:
 - Meta may require the **AI info** label on photorealistic AI videos. The API publish does not set it: check your
   page's reels in Meta Business Suite.
 - Page tokens are stored encrypted. To disconnect a page, remove the app in Facebook → Settings → Business integrations.
+
+## Import from reel links
+
+Instead of a video file, paste reel links (Facebook, Instagram, TikTok, YouTube Shorts), one per line, in the
+Autopilot upload or the normal upload. The worker downloads each video with **yt-dlp** (installed by the
+Dockerfile), and the reel's description becomes the recipe text. The same link is never imported twice.
+If a site asks to log in for some reels, paste a cookies.txt (Netscape format) in Settings → Reel links,
+from a separate account made for this.

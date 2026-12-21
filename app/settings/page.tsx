@@ -8,6 +8,7 @@ type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
   pageAdmin: { name: string; url: string; note: string };
+  downloadCookies: string; hasDownloadCookies: boolean;
   autopilot: { perPage: number; healthReels: number; healthViews: number; on: boolean; from: number; to: number; tz: string; perDay: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean };
   metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
@@ -235,6 +236,13 @@ export default function SettingsPage() {
           </div>
           <p className="muted small">If the last {a.healthReels} reels of a page, each counted at least 24 h after it was posted, all stayed under {a.healthViews} views, the page is paused: no new reels, and its scheduled reels move to another active page of the same country. Resume it on the Dashboard when you want to try again (views count again from that moment).</p>
         </>); })()}
+      </div>
+
+      <div className="panel">
+        <h2>Reel links: download cookies (optional)</h2>
+        <p className="muted small">Public reels download without anything. If Facebook or Instagram asks to log in for some reels, paste a cookies.txt file here (Netscape format, exported with a browser extension such as "Get cookies.txt"). Use a separate account made for this, not your main profile or a page admin: downloading many videos with an account can get it checked by Facebook. Stored encrypted. Type - to remove.</p>
+        <textarea rows={4} style={{ fontFamily: "monospace", fontSize: 12 }} placeholder={s.hasDownloadCookies ? "(saved: leave empty to keep)" : "# Netscape HTTP Cookie File\n.facebook.com\tTRUE\t/\tTRUE\t…"} value={s.downloadCookies === "(saved)" ? "" : s.downloadCookies || ""} onChange={(e) => setS({ ...s, downloadCookies: e.target.value })} />
+        {s.hasDownloadCookies && <p className="small ok-text">● Cookies saved</p>}
       </div>
 
       <div className="panel">
