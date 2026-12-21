@@ -82,8 +82,18 @@ export async function publishReel(pageId: string, token: string, file: string, d
   });
   const upData: any = await up.json().catch(() => ({}));
   if (!up.ok || upData.success === false || upData.error) throw new MetaError(`Facebook upload: ${upData.error?.message || upData.debug_info?.message || `HTTP ${up.status}`}`);
-  await graph("POST", `/${pageId}/video_reels`, { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description, access_token: token });
-  return start.video_id as string;
+  // is_ai_generated: Meta's "AI info" disclosure, set when the reel is published (Reels Publishing API, finish step).
+  const finish = { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description, access_token: token };
+  let aiLabel: true | string = true;
+  try {
+    await graph("POST", `/${pageId}/video_reels`, { ...finish, is_ai_generated: true });
+  } catch (e: any) {
+    // An older Graph version may not know the field: publish anyway and report it.
+    if (!/is_ai_generated|param/i.test(e.message)) throw e;
+    await graph("POST", `/${pageId}/video_reels`, finish);
+    aiLabel = e.message;
+  }
+  return { videoId: start.video_id as string, aiLabel };
 }
 
 /** "published", "processing" or "error: …" */
@@ -104,13 +114,6 @@ export async function reelPlays(videoId: string, token: string): Promise<number 
   const val = (name: string) => r.data?.find((m: any) => m.name === name)?.values?.[0]?.value;
   const v = val("fb_reels_total_plays") ?? val("blue_reels_play_count");
   return typeof v === "number" ? v : null;
-}
-
-/** Add Meta's "AI info" label to the Page post of a reel (Graph API v27+: is_ai_generated on the post). */
-export async function labelAi(videoId: string, token: string) {
-  const v = await graph("GET", `/${videoId}`, { fields: "post_id", access_token: token }).catch(() => ({} as any));
-  const target = v.post_id || videoId;
-  await graph("POST", `/${target}`, { is_ai_generated: true, access_token: token }, "v27.0");
 }
 
 export const comment = async (objectId: string, token: string, message: string) =>

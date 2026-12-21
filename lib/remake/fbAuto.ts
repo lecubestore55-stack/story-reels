@@ -6,7 +6,7 @@
 import { one, q } from "@/lib/db";
 import { abs } from "@/lib/storage";
 import { decrypt, encrypt } from "@/lib/secrets";
-import { MetaError, comment, editComment, graph, labelAi, longLived, managedPages, publishReel, reelPlays, reelState, videoIdFromUrl } from "@/lib/meta";
+import { MetaError, comment, editComment, graph, longLived, managedPages, publishReel, reelPlays, reelState, videoIdFromUrl } from "@/lib/meta";
 import { getRemake } from "./store";
 import { captionComment, captionDescription, captionLinkComment } from "./comment";
 
@@ -131,8 +131,9 @@ async function publishDue() {
       const file = r.final_path || r.video_path;
       if (!p.token || !p.fb_page_id) throw new MetaError("The page is not connected to Facebook");
       if (!file || !r.caption) throw new MetaError("The video or the Facebook description is missing");
-      const videoId = await publishReel(p.fb_page_id, p.token, abs(file), captionDescription(r.caption));
-      await q(`UPDATE remake_posts SET status='processing', fb_video_id=$2 WHERE id=$1`, [x.id, videoId]);
+      const { videoId, aiLabel } = await publishReel(p.fb_page_id, p.token, abs(file), captionDescription(r.caption));
+      await q(`UPDATE remake_posts SET status='processing', fb_video_id=$2, error=$3 WHERE id=$1`,
+        [x.id, videoId, aiLabel === true ? null : `The AI info label could not be added (${String(aiLabel).slice(0, 200)}): add it on Facebook (edit the reel)`]);
       console.log(`[fb] reel ${videoId} sent to ${p.name}`);
     } catch (e: any) {
       if (await tokenBroken(x.page_id, e)) {
@@ -159,13 +160,11 @@ async function finishProcessing() {
       }
       if (state.startsWith("error")) throw new MetaError(`Facebook: ${state.slice(7)}`);
       const r = await getRemake(x.remake_id);
-      // The reels are photorealistic AI video: disclose it with Meta's "AI info" label.
-      const labelled = await labelAi(x.fb_video_id, token).then(() => true).catch((e) => { console.error(`[fb] AI label failed: ${e.message}`); return false; });
       let commentId: string | null = null;
       if (r.caption) commentId = await comment(x.fb_video_id, token, captionComment(r.market, r.caption)).catch((e) => { console.error(`[fb] comment failed: ${e.message}`); return null; });
       await q(`UPDATE remake_posts SET status='published', posted_at=now(), fb_comment_id=$2, reel_url=COALESCE(reel_url, $3), error=$4 WHERE id=$1`,
         [x.id, commentId, `https://www.facebook.com/reel/${x.fb_video_id}`,
-          [!commentId && "Posted, but the ingredients comment failed: add it by hand", !labelled && "The AI info label could not be added: add it on Facebook (edit the reel)"].filter(Boolean).join(" · ") || null]);
+          [!commentId && "Posted, but the ingredients comment failed: add it by hand", x.error].filter(Boolean).join(" · ") || null]);
       console.log(`[fb] reel ${x.fb_video_id} published`);
     } catch (e: any) {
       await q(`UPDATE remake_posts SET status='failed', error=$2 WHERE id=$1`, [x.id, String(e.message).slice(0, 500)]);
