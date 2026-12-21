@@ -551,3 +551,104 @@ html[data-theme=dark] input[type=datetime-local] { color-scheme: dark; }
 .alert-banner-x { background: rgba(0,0,0,.18); color: inherit; border: 0; border-radius: 50%; width: 28px; height: 28px; min-height: 0; padding: 0; cursor: pointer; flex: none; }
 @keyframes banner-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(217,58,43,.55), 0 8px 24px rgba(0,0,0,.25); } 50% { box-shadow: 0 0 0 10px rgba(217,58,43,0), 0 8px 24px rgba(0,0,0,.25); } }
 @media (max-width: 640px) { .alert-banner { bottom: 84px; border-radius: 14px; } }
+
+/* =====================================================================
+ * Studio look: near-black canvas, one neon lime accent, side menu,
+ * big rounded cards, pill buttons. Loaded last, so it wins.
+ * ===================================================================== */
+:root,
+[data-theme="dark"] {
+  --bg: #0a0a0b;
+  --panel: #131315;
+  --panel-2: #1b1b1e;
+  --input: #101012;
+  --line: #222226;
+  --line-strong: #303036;
+  --text: #f2f2f3;
+  --muted: #8d8d96;
+  --accent: #c8f031;
+  --accent-soft: rgba(200, 240, 49, 0.12);
+  --accent-text: #d7f76a;
+  --on-accent: #0a0a0b;
+  --ok: #4fd38a;
+  --info: #7cc4ff;
+  --shadow: none;
+  --radius: 18px;
+}
+[data-theme="light"] {
+  --bg: #f5f5f2;
+  --panel: #ffffff;
+  --panel-2: #f1f1ec;
+  --input: #ffffff;
+  --line: #e6e6e0;
+  --line-strong: #d3d3cb;
+  --text: #121212;
+  --muted: #6c6c66;
+  --accent: #b6e01a;
+  --accent-soft: rgba(150, 190, 10, 0.14);
+  --accent-text: #4d6b00;
+  --on-accent: #121212;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --radius: 18px;
+}
+html, body { font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.005em; }
+h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.025em; }
+h2 { font-weight: 750; letter-spacing: -0.015em; }
+
+/* pill buttons; the main action is lime with dark text */
+button, .btn { border-radius: 999px; padding: 9px 18px; border-color: var(--line-strong); background: var(--panel-2); }
+button:hover, .btn:hover { border-color: var(--text); }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 750; }
+button.primary:hover, .btn.primary:hover { color: var(--on-accent); filter: brightness(1.08); }
+.copy-big { border-radius: 999px; }
+input[type=text], input[type=password], input[type=number], input[type=url], input[type=email], input[type=datetime-local], input[type=search], textarea, select { border-radius: 12px; border-color: var(--line); }
+input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.panel { border-color: var(--line); box-shadow: var(--shadow); }
+.card { border-radius: 16px; background: var(--panel); }
+.card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.brand .logo { background: var(--accent); color: var(--on-accent); border-radius: 10px; }
+.brand-by { color: var(--muted); }
+.tp-dot { color: var(--text); }
+.tp-stat b, .u-balance-val { letter-spacing: -0.03em; }
+.tp-stat.hot { background: var(--accent-soft); border-color: var(--accent); }
+.tp-when.now { color: #1a1205; }
+.img-model-note, .stage-viral { color: var(--accent-text); }
+
+/* ---------- side menu on computers ---------- */
+@media (min-width: 901px) {
+  .topbar {
+    position: fixed; inset-block: 0; inset-inline-start: 0; width: 236px; z-index: 40;
+    flex-direction: column; align-items: stretch; gap: 14px; padding: 18px 14px;
+    background: var(--panel); border-bottom: 0; border-inline-end: 1px solid var(--line); backdrop-filter: none; overflow-y: auto;
+  }
+  .brand { padding: 4px 8px 10px; }
+  .tabs {
+    flex-direction: column; gap: 14px; margin: 0; padding: 0; background: none; border: 0; border-radius: 0;
+    overflow: visible; min-width: 0; flex: 1;
+  }
+  .tab-group { display: flex; flex-direction: column; gap: 2px; }
+  .tab-group-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 0 10px 4px; }
+  .tabs a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; font-size: 14.5px; color: var(--muted); }
+  .tabs a .ico { margin: 0; width: 22px; text-align: center; font-size: 16px; }
+  .tabs a:hover { background: var(--panel-2); color: var(--text); }
+  .tabs a.active { background: var(--accent-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); font-weight: 700; }
+  [dir=rtl] .tabs a.active { box-shadow: inset -3px 0 0 var(--accent); }
+  .topbar .tools { flex-wrap: wrap; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .topbar .tools .lang-select { flex: 1; }
+  .wrap { margin-inline-start: 236px; max-width: none; padding: 34px 40px 72px; }
+  .wrap > * { max-width: 1240px; margin-inline: auto; }
+  .alert-banner { margin-inline-start: 118px; }
+}
+@media (min-width: 901px) and (max-width: 1450px) { .tabs a { padding: 9px 10px; font-size: 14px; } }
+
+/* ---------- phones: bottom menu, no group titles ---------- */
+@media (max-width: 900px) {
+  .tab-group { display: contents; }
+  .tab-group-title { display: none; }
+  .tabs { background: color-mix(in srgb, var(--panel) 96%, transparent); }
+  .tabs a.active { color: var(--accent-text); background: none; box-shadow: none; }
+  .tabs a.active .ico { filter: drop-shadow(0 0 6px var(--accent-soft)); }
+}
+/* Banner at the top, so it never covers the sticky action bar at the bottom */
+.alert-banner { bottom: auto; top: 12px; }
+@media (max-width: 900px) { .alert-banner { bottom: auto; top: 8px; border-radius: 14px; } }

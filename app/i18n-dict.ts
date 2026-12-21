@@ -522,4 +522,8 @@ export const DICT: Record<string, [string, string]> = {
   "My AI usage": ["Mon utilisation IA", "الاستهلاك ديالي ديال الذكاء الاصطناعي"],
   "{n} reels need the recipe link now": ["{n} reels ont besoin du lien de la recette maintenant", "{n} ريلز خاصهم لينك الوصفة دابا"],
   "Hide": ["Masquer", "خبي"],
+  "Create": ["Créer", "صاوب"],
+  "Publish": ["Publier", "انشر"],
+  "Grow": ["Développer", "كبّر"],
+  "Account": ["Compte", "الحساب"],
 };
