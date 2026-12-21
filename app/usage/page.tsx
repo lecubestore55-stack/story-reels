@@ -6,6 +6,7 @@ import { useT } from "../i18n";
 
 interface Data {
   days: number;
+  mine: boolean;
   totals: { today: number; week: number; month: number; all_time: number };
   perReel: number;
   byService: { service: string; calls: number; cost_usd: number }[];
@@ -53,7 +54,7 @@ export default function UsagePage() {
   return (
     <main className="container usage-page">
       <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
-        <h1>💰 {t("AI usage")}</h1>
+        <h1>💰 {d.mine ? t("My AI usage") : t("AI usage")}</h1>
         <select style={{ width: 180 }} value={days} onChange={(e) => setDays(Number(e.target.value))}>
           <option value={1}>{t("Today")}</option><option value={7}>{t("Last 7 days")}</option><option value={30}>{t("Last 30 days")}</option><option value={0}>{t("All time")}</option>
         </select>
@@ -66,7 +67,7 @@ export default function UsagePage() {
         <div className="tp-stat hot"><b>{money(d.perReel)}</b><span>{t("Average per reel")}</span></div>
       </div>
 
-      <section className="panel">
+      {!d.mine && <section className="panel">
         <h2>🏦 {t("Credits left")}</h2>
         <div className="u-balances">
           {d.balances.map((b) => (
@@ -76,7 +77,7 @@ export default function UsagePage() {
             </a>
           ))}
         </div>
-      </section>
+      </section>}
 
       <section className="panel">
         <h2>📈 {t("Spend per day (last 30 days)")}</h2>
@@ -102,7 +103,7 @@ export default function UsagePage() {
         </section>
       </div>
 
-      <section className="panel">
+      {!d.mine && <section className="panel">
         <h2>👥 {t("Per agent")}</h2>
         <div className="table-scroll">
           <table className="usage">
@@ -118,7 +119,7 @@ export default function UsagePage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
       {d.topReels.length > 0 && (
         <section className="panel">

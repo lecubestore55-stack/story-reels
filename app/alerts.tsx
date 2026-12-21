@@ -17,20 +17,28 @@ function audio() {
   return ctx;
 }
 
-/** Three rising notes, twice. */
+/** Loud two-tone alarm (about 3 s), hard to miss even with other tabs playing. */
 export function chime() {
   const c = audio();
   if (!c) return;
-  const notes = [660, 880, 1100, 660, 880, 1100];
-  notes.forEach((f, i) => {
-    const t0 = c.currentTime + i * 0.22 + (i >= 3 ? 0.35 : 0);
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = "sine"; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
-    o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + 0.22);
-  });
+  const comp = c.createDynamicsCompressor();
+  comp.threshold.value = -10; comp.ratio.value = 4;
+  const master = c.createGain(); master.gain.value = 0.9;
+  master.connect(comp).connect(c.destination);
+  const start = c.currentTime + 0.02;
+  for (let i = 0; i < 8; i++) {
+    const t0 = start + i * 0.36;
+    for (const [type, f, vol] of [["square", i % 2 ? 740 : 988, 0.35], ["sawtooth", i % 2 ? 370 : 494, 0.25]] as const) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+      g.gain.setValueAtTime(vol, t0 + 0.28);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.33);
+      o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.34);
+    }
+  }
+  try { navigator.vibrate?.([300, 120, 300, 120, 600]); } catch { /* not supported */ }
 }
 
 /** Ask for desktop notifications and unlock the sound (needs a click). */
@@ -49,6 +57,7 @@ export function AlertCenter() {
   const path = usePathname();
   const [a, setA] = useState<Alerts | null>(null);
   const [open, setOpen] = useState(false);
+  const [bannerOff, setBannerOff] = useState("");
   const stop = useRef(false);
 
   useEffect(() => {
@@ -84,11 +93,25 @@ export function AlertCenter() {
     return () => { clearInterval(i); window.removeEventListener("focus", onFocus); window.removeEventListener("pointerdown", unlock); };
   }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!open || !a) return null;
+  if (!a) return null;
+  const nLinks = a.links.length, nPosts = a.manual ? a.posts.length : 0;
+  const sig = `${nLinks}-${nPosts}-${a.links.map((x) => x.id).join(",")}`;
+  const banner = (nLinks > 0 || nPosts > 0) && bannerOff !== sig && path !== "/login" ? (
+    <div className={`alert-banner${nLinks ? " hot" : ""}`} role="status">
+      <a href="/to-post" className="alert-banner-text">
+        {nLinks > 0 && <span>🔥 {t("{n} reels need the recipe link now", { n: nLinks })}</span>}
+        {nPosts > 0 && <span>📤 {t("{n} reels to post now", { n: nPosts })}</span>}
+        <b>{t("Open To post")} →</b>
+      </a>
+      <button className="alert-banner-x" aria-label={t("Hide")} onClick={() => setBannerOff(sig)}>✕</button>
+    </div>
+  ) : null;
+  if (!open) return banner;
   const later = () => { store.set("alertSnooze", String(Date.now() + SNOOZE_MIN * 60_000)); setOpen(false); };
   const go = () => { store.set("alertSnooze", String(Date.now() + SNOOZE_MIN * 60_000)); window.location.href = "/to-post"; };
   const posts = a.manual ? a.posts : [];
   return (
+    <>{banner}
     <div className="alert-overlay" role="alertdialog">
       <div className="alert-box">
         {a.links.length > 0 && (
@@ -109,5 +132,6 @@ export function AlertCenter() {
         </div>
       </div>
     </div>
+    </>
   );
 }

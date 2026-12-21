@@ -12,14 +12,18 @@ const KIND = `CASE WHEN e.kind IN ('plan','caption','review') THEN 'brain' WHEN 
 
 // AI spend for the admin: totals, per service, per step, per agent, per day, most expensive reels, live balances.
 export const GET = route(async (req: Request) => {
-  requireAdmin(await currentUser(req));
+  const u = await currentUser(req);
+  const admin = u.role === "admin";
+  if (!admin && u.role !== "agent") requireAdmin(u);
   const days = Math.max(0, Math.min(3650, Number(new URL(req.url).searchParams.get("days") ?? 30)));
-  const since = days ? `e.created_at >= now() - make_interval(days => ${days})` : "true";
+  // Agents see only their own usage (no balances, no other agents).
+  const mine = admin ? "true" : `e.user_id = '${String(u.uid).replace(/'/g, "''")}'`;
+  const since = `${mine} AND ${days ? `e.created_at >= now() - make_interval(days => ${days})` : "true"}`;
   const [totals] = await q<any>(
     `SELECT COALESCE(sum(cost_usd) FILTER (WHERE created_at >= date_trunc('day', now())),0)::float AS today,
             COALESCE(sum(cost_usd) FILTER (WHERE created_at >= now() - interval '7 days'),0)::float AS week,
             COALESCE(sum(cost_usd) FILTER (WHERE created_at >= now() - interval '30 days'),0)::float AS month,
-            COALESCE(sum(cost_usd),0)::float AS all_time FROM usage_events`);
+            COALESCE(sum(cost_usd),0)::float AS all_time FROM usage_events e WHERE ${mine}`);
   const byService = await q(
     `SELECT ${KIND} AS service, count(*)::int AS calls, COALESCE(sum(cost_usd),0)::float AS cost_usd
        FROM usage_events e WHERE ${since} GROUP BY 1 ORDER BY 3 DESC`);
@@ -37,7 +41,7 @@ export const GET = route(async (req: Request) => {
   const daily = await q(
     `SELECT to_char(d, 'YYYY-MM-DD') AS day, COALESCE(sum(e.cost_usd),0)::float AS cost_usd, count(DISTINCT e.remake_id)::int AS reels
        FROM generate_series(date_trunc('day', now()) - interval '29 days', date_trunc('day', now()), interval '1 day') d
-       LEFT JOIN usage_events e ON date_trunc('day', e.created_at) = d
+       LEFT JOIN usage_events e ON date_trunc('day', e.created_at) = d AND ${mine}
       GROUP BY d ORDER BY d`);
   const topReels = await q(
     `SELECT e.remake_id, r.title, COALESCE(u.username, e.user_id) AS username, COALESCE(sum(e.cost_usd),0)::float AS cost_usd, count(*)::int AS calls
@@ -46,6 +50,7 @@ export const GET = route(async (req: Request) => {
   const [avg] = await q<any>(
     `SELECT COALESCE(avg(c),0)::float AS per_reel FROM (SELECT sum(cost_usd) c FROM usage_events e WHERE e.remake_id IS NOT NULL AND ${since} GROUP BY e.remake_id) x`);
 
+  if (!admin) return json({ days, mine: true, totals, perReel: avg?.per_reel || 0, byService, byStep, byAgent, daily, topReels, balances: [] });
   // Live balances (best effort: a wrong key shows its error instead of failing the page).
   const s = await getIntegrations();
   const balances: { service: string; value: string | null; error?: string; url: string }[] = [];
@@ -57,5 +62,5 @@ export const GET = route(async (req: Request) => {
       .catch((e) => balances.push({ service: "yir.ai", value: null, error: String(e.message).slice(0, 160), url: "https://yir.ai" })) : null,
   ]);
   balances.push({ service: "fal.ai", value: null, url: "https://fal.ai/dashboard/billing" });
-  return json({ days, totals, perReel: avg?.per_reel || 0, byService, byStep, byAgent, daily, topReels, balances });
+  return json({ days, mine: false, totals, perReel: avg?.per_reel || 0, byService, byStep, byAgent, daily, topReels, balances });
 });

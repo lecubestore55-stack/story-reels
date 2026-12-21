@@ -519,4 +519,7 @@ export const DICT: Record<string, [string, string]> = {
   "Very realistic food": ["Nourriture très réaliste", "ماكلة واقعية بزاف"],
   "Cheapest": ["Le moins cher", "الأرخص"],
   "Waiting for the site to pick it up (under a minute with plugin 1.2, else within 5 minutes).": ["En attente du site (moins d'une minute avec le plugin 1.2, sinon dans les 5 minutes).", "كنتسناو الموقع ياخدها (أقل من دقيقة مع plugin 1.2، وإلا فـ 5 دقايق)."],
+  "My AI usage": ["Mon utilisation IA", "الاستهلاك ديالي ديال الذكاء الاصطناعي"],
+  "{n} reels need the recipe link now": ["{n} reels ont besoin du lien de la recette maintenant", "{n} ريلز خاصهم لينك الوصفة دابا"],
+  "Hide": ["Masquer", "خبي"],
 };

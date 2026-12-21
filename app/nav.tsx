@@ -18,7 +18,7 @@ const TABS = [
   { href: "/guide", icon: "❓", label: "Guide", match: (p: string) => p.startsWith("/guide") },
   { href: "/settings", icon: "⚙️", label: "Settings", match: (p: string) => p.startsWith("/settings") },
 ];
-const AGENT_TABS = new Set(["/dashboard", "/to-post", "/remakes", "/sites", "/pages-kit", "/guide"]);
+const AGENT_TABS = new Set(["/dashboard", "/to-post", "/remakes", "/sites", "/pages-kit", "/usage", "/guide"]);
 
 export function Tabs() {
   const t = useT();

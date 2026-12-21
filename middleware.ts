@@ -7,6 +7,7 @@ const AGENT_OK = (p: string) =>
   p === "/remakes" || p.startsWith("/remakes/") || p.startsWith("/api/remakes") || p.startsWith("/api/files/") ||
   p === "/sites" || p.startsWith("/api/sites") ||
   p === "/to-post" || p.startsWith("/api/to-post") ||
+  p === "/usage" || p === "/api/usage/summary" ||
   p === "/dashboard" || p.startsWith("/api/dashboard") || p.startsWith("/api/pages") ||
   p === "/guide" || p === "/pages-kit" || p.startsWith("/api/page-kits") || p === "/api/me" || p === "/api/logout";
 
