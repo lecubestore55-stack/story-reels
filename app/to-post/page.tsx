@@ -8,7 +8,7 @@ import { enableAlerts } from "../alerts";
 interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; description: string; comment: string }
 interface Link { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; reel_url: string | null; plays: number | null; title: string; message: string | null }
 interface Posted { id: string; remake_id: string; page_name: string; market: string | null; reel_url: string | null; plays: number | null; plays_checked_at: string | null; posted_at: string; title: string; threshold: number; connected: boolean }
-interface Data { manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
+interface Data { viewsProfile: { name: string; url: string } | null; manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
 
 const STEPS = 5;
 const doneKey = (id: string) => `toPostSteps:${id}`;
@@ -95,7 +95,7 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
   );
 }
 
-function PostedRow({ x, onDone }: { x: Posted; onDone: (d: Data) => void }) {
+function PostedRow({ x, onDone, admin }: { x: Posted; onDone: (d: Data) => void; admin: string | null }) {
   const t = useT();
   const [v, setV] = useState("");
   const [err, setErr] = useState("");
@@ -124,6 +124,7 @@ function PostedRow({ x, onDone }: { x: Posted; onDone: (d: Data) => void }) {
           </span>
         )}
       </div>
+      {!x.connected && admin && <div className="small views-hint">👀 {t("To read the views automatically: add {name} as admin of this page, then the admin clicks Connect.", { name: admin })}</div>}
       {err && <p className="bad small">{t(err)}</p>}
     </div>
   );
@@ -210,7 +211,7 @@ export default function ToPost() {
         <section id="watch" className="tp-section">
           <h2>👀 {t("Posted reels: watching the views")} ({d.posted.length})</h2>
           <p className="muted small">{t("When a reel reaches the goal, a big alert with a sound asks you to add the recipe link. For pages not connected, open the reel and type its views here.")}</p>
-          {d.posted.map((x) => <PostedRow key={x.id} x={x} onDone={setD} />)}
+          {d.posted.map((x) => <PostedRow key={x.id} x={x} onDone={setD} admin={d.viewsProfile?.name || null} />)}
         </section>
       )}
     </main>

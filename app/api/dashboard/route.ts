@@ -1,3 +1,4 @@
+import { viewsProfile } from "@/lib/remake/fbAuto";
 import { q } from "@/lib/db";
 import { json, route } from "@/lib/http";
 import { fileUrl } from "@/lib/storage";
@@ -28,6 +29,7 @@ export const GET = route(async (req: Request) => {
   );
   return json({
     role: u.role,
+    viewsProfile: await viewsProfile(),
     pages: await listPages(),
     autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz, (await getIntegrations()).autopilot.perPage)) },
     agents: u.role === "admin" ? await q(`SELECT id, username FROM users ORDER BY username`) : [],

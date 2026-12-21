@@ -7,7 +7,7 @@ import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface KitPage { fb_page_id?: string | null; name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
 interface Kit { count: number; id: string; profile_name: string; market: string; niche: string; status: string; error: string | null; pages: KitPage[]; owner: string; busy: number; created_at: string }
-interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; role: string }
+interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; viewsProfile: { name: string; url: string } | null; role: string }
 
 const STEP_KEYS = ["created", "category", "picture", "bio", "address", "admin", "link"];
 const mLabel = (k: string) => { const d = (MARKETS as any)[k]; return d ? `${d.flag} ${d.label}` : k; };
@@ -52,7 +52,7 @@ export default function PagesKit() {
   };
   if (error) return <div className="alert bad">{error}</div>;
   if (!data) return <p className="muted">{t("Loading…")}</p>;
-  const admin = data.pageAdmin;
+  const admin = data.pageAdmin?.name ? data.pageAdmin : { name: data.viewsProfile?.name || "", url: data.viewsProfile?.url || "", note: "" };
 
   const stepText = (key: string, p: KitPage) => {
     switch (key) {
@@ -62,7 +62,7 @@ export default function PagesKit() {
       case "bio": return <>{t("Bio: copy it and paste it")}</>;
       case "address": return <>{t("Address: leave it empty. Never write an address that is not real.")}</>;
       case "admin": return admin.name
-        ? <>{t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin.name })}{admin.url && <> · <a href={admin.url} target="_blank" rel="noreferrer">{t("profile")} ↗</a></>}{admin.note && <span className="muted"> · {admin.note}</span>}</>
+        ? <><span className="views-admin">👤 <b>{admin.name}</b></span> {t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin.name })}<div className="muted small">👀 {t("This profile reads the views of the reels automatically.")}</div>{admin.url && <> · <a href={admin.url} target="_blank" rel="noreferrer">{t("profile")} ↗</a></>}{admin.note && <span className="muted"> · {admin.note}</span>}</>
         : <span style={{ color: "var(--warn)" }}>{t("Ask the admin which profile to add as admin (not set in Settings yet)")}</span>;
       case "link": return <>{t("Paste the link of the page")}</>;
     }

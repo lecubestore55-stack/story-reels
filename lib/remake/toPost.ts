@@ -4,7 +4,7 @@ import { fileUrl } from "@/lib/storage";
 import type { CurrentUser } from "@/lib/currentUser";
 import { getRemake } from "./store";
 import { captionComment, captionDescription } from "./comment";
-import { linkMessage, manualMode } from "./fbAuto";
+import { linkMessage, manualMode, viewsProfile } from "./fbAuto";
 
 const mine = `($1 = 'admin' OR r.owner_id = $2)`;
 
@@ -33,6 +33,7 @@ export async function toPostList(u: CurrentUser) {
   const remake = async (id: string) => cache.get(id) || cache.set(id, await getRemake(id).catch(() => null)).get(id);
   return {
     manual: await manualMode(),
+    viewsProfile: await viewsProfile(),
     later: later[0]?.n || 0,
     due: await Promise.all(due.map(async (x) => {
       const r = await remake(x.remake_id);

@@ -511,4 +511,6 @@ export const DICT: Record<string, [string, string]> = {
   "Added to your pages: the Autopilot can now plan reels on it.": ["Ajoutée à vos pages : l'Autopilot peut maintenant y prévoir des reels.", "تزادت للصفحات ديالك: الأوتوبايلوت يقدر دابا يبرمج عليها الريلز."],
   "See it on the Dashboard": ["La voir dans le tableau de bord", "شوفها فلوحة التحكم"],
   "A page with this name already exists in the platform": ["Une page avec ce nom existe déjà dans la plateforme", "كاينة صفحة بهاد السمية ديجا فالمنصة"],
+  "This profile reads the views of the reels automatically.": ["Ce profil lit automatiquement les vues des reels.", "هاد البروفايل هو اللي كيقرا المشاهدات ديال الريلز أوتوماتيك."],
+  "To read the views automatically: add {name} as admin of this page, then the admin clicks Connect.": ["Pour lire les vues automatiquement : ajoutez {name} comme admin de cette page, puis l'admin clique sur Connecter.", "باش تتقرا المشاهدات أوتوماتيك: زيد {name} admin فهاد الصفحة، ومن بعد الأدمين يضغط Connect."],
 };

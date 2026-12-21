@@ -1,3 +1,4 @@
+import { viewsProfile } from "@/lib/remake/fbAuto";
 import { one } from "@/lib/db";
 import { fail, json, route } from "@/lib/http";
 import { currentUser } from "@/lib/currentUser";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = route(async (req: Request) => {
   const u = await currentUser(req);
-  return json({ kits: await kitsFor(u), pageAdmin: (await getIntegrations()).pageAdmin, role: u.role });
+  return json({ kits: await kitsFor(u), pageAdmin: (await getIntegrations()).pageAdmin, viewsProfile: await viewsProfile(), role: u.role });
 });
 
 export const POST = route(async (req: Request) => {
