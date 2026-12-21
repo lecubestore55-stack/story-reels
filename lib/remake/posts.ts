@@ -2,6 +2,7 @@
 import { one, q } from "@/lib/db";
 import type { CurrentUser } from "@/lib/currentUser";
 import { isMarket } from "./markets";
+import { linkManualPost, schedulePost } from "./fbAuto";
 
 const err = (message: string, status = 400, extra?: object) => Object.assign(new Error(message), { status, ...extra });
 
@@ -9,12 +10,15 @@ const err = (message: string, status = 400, extra?: object) => Object.assign(new
 export const STAGE_SQL = `CASE
   WHEN r.skipped THEN 'skipped'
   WHEN EXISTS (SELECT 1 FROM remake_posts x WHERE x.remake_id = r.id AND x.link_posted_at IS NOT NULL) THEN 'viral'
-  WHEN EXISTS (SELECT 1 FROM remake_posts x WHERE x.remake_id = r.id) THEN 'posted'
+  WHEN EXISTS (SELECT 1 FROM remake_posts x WHERE x.remake_id = r.id AND x.status IN ('manual','published')) THEN 'posted'
+  WHEN EXISTS (SELECT 1 FROM remake_posts x WHERE x.remake_id = r.id AND x.status IN ('scheduled','publishing','processing')) THEN 'scheduled'
   WHEN r.final_path IS NOT NULL OR (r.voice_mode = 'in_model' AND r.video_path IS NOT NULL) THEN 'ready'
   ELSE 'progress' END`;
 
 export const listPages = () =>
-  q(`SELECT p.id, p.name, p.market, p.url, p.created_by,
+  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at,
+            p.auto_link, p.threshold, p.max_per_day, p.gap_minutes, p.track_days,
+            (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status = 'scheduled') AS scheduled,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id) AS posts,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.link_posted_at IS NOT NULL) AS viral
        FROM fb_pages p ORDER BY p.market, p.name`);
@@ -38,6 +42,7 @@ export async function removePage(u: CurrentUser, id: string) {
 
 export const postsFor = (remakeId: string) =>
   q(`SELECT x.id, x.page_id, x.page_name, x.reel_url, x.posted_at, x.link_posted_at, p.market AS page_market,
+            x.status, x.scheduled_at, x.plays, x.plays_checked_at, x.error, x.link_state, x.fb_video_id, (p.token IS NOT NULL) AS connected, p.threshold,
             COALESCE(us.username, x.posted_by) AS posted_by
        FROM remake_posts x LEFT JOIN fb_pages p ON p.id = x.page_id LEFT JOIN users us ON us.id::text = x.posted_by
       WHERE x.remake_id = $1 ORDER BY x.posted_at`, [remakeId]);
@@ -52,7 +57,7 @@ export async function sameVideo(remakeId: string) {
 }
 
 /** Mark a reel as posted on a page. Duplicates need force: true (the agent confirmed). */
-export async function addPost(u: CurrentUser, remake: { id: string; market: string }, b: { pageId?: string; reelUrl?: string; force?: boolean }) {
+export async function addPost(u: CurrentUser, remake: { id: string; market: string }, b: { pageId?: string; reelUrl?: string; force?: boolean; auto?: boolean; at?: string }) {
   const page = await one<{ id: string; name: string; market: string }>(`SELECT id, name, market FROM fb_pages WHERE id::text = $1`, [String(b.pageId || "")]);
   if (!page) throw err("Choose the Facebook page");
   const reelUrl = String(b.reelUrl || "").trim() || null;
@@ -70,7 +75,13 @@ export async function addPost(u: CurrentUser, remake: { id: string; market: stri
     if (page.market !== remake.market) warnings.push({ t: "The page \"{page}\" is for another country ({pm}), this reel is {rm}.", v: { page: page.name, pm: page.market.toUpperCase(), rm: remake.market.toUpperCase() } });
     if (warnings.length) throw err("Possible duplicate", 409, { warnings });
   }
-  await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, reel_url, posted_by) VALUES ($1,$2,$3,$4,$5)`, [remake.id, page.id, page.name, reelUrl, u.uid]);
+  if (b.auto) {
+    if (b.at && Number.isNaN(Date.parse(b.at))) throw err("Choose a valid date and time");
+    return { scheduledAt: await schedulePost(remake.id, page.id, u.uid, b.at) };
+  }
+  const row = await one<{ id: string }>(`INSERT INTO remake_posts(remake_id, page_id, page_name, reel_url, posted_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [remake.id, page.id, page.name, reelUrl, u.uid]);
+  if (reelUrl) await linkManualPost(row!.id, reelUrl);
+  return {};
 }
 
 export async function updatePost(remakeId: string, postId: string, b: { link?: boolean; reelUrl?: string }) {
@@ -79,10 +90,33 @@ export async function updatePost(remakeId: string, postId: string, b: { link?: b
     const url = b.reelUrl.trim() || null;
     if (url && !/^https?:\/\//i.test(url)) throw err("The reel link must start with https://");
     await q(`UPDATE remake_posts SET reel_url=$3 WHERE id::text=$1 AND remake_id=$2`, [postId, remakeId, url]);
+    await linkManualPost(postId, url);
   }
 }
 
-export const removePost = (remakeId: string, postId: string) => q(`DELETE FROM remake_posts WHERE id::text=$1 AND remake_id=$2`, [postId, remakeId]);
+/** Remove a post record. A scheduled post is cancelled; a reel already on Facebook stays there (delete it on Facebook). */
+export async function removePost(remakeId: string, postId: string) {
+  const x = await one<{ status: string }>(`SELECT status FROM remake_posts WHERE id::text=$1 AND remake_id=$2`, [postId, remakeId]);
+  if (x && ["publishing", "processing"].includes(x.status)) throw err("This reel is being sent to Facebook right now. Wait a minute.");
+  await q(`DELETE FROM remake_posts WHERE id::text=$1 AND remake_id=$2`, [postId, remakeId]);
+}
+
+/** Pages: country and automation rules (admin). */
+export async function updatePage(id: string, b: any) {
+  const n = (v: any, min: number, max: number) => (v === undefined || v === "" ? undefined : Math.min(max, Math.max(min, Math.round(Number(v)))));
+  const fields: Record<string, unknown> = {
+    market: isMarket(b.market) ? b.market : undefined,
+    auto_link: typeof b.auto_link === "boolean" ? b.auto_link : undefined,
+    threshold: n(b.threshold, 100, 100_000_000),
+    max_per_day: n(b.max_per_day, 1, 30),
+    gap_minutes: n(b.gap_minutes, 10, 1440),
+    track_days: n(b.track_days, 1, 14),
+    token: b.disconnect ? null : undefined,
+  };
+  const keys = Object.keys(fields).filter((k) => fields[k] !== undefined || (k === "token" && b.disconnect));
+  if (!keys.length) return;
+  await q(`UPDATE fb_pages SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(", ")} WHERE id::text=$1`, [id, ...keys.map((k) => fields[k] ?? null)]);
+}
 
 export const cleanTags = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.map((t) => String(t).trim().toLowerCase().replace(/^#/, "").slice(0, 30)).filter(Boolean))].slice(0, 12) : [];

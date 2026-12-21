@@ -8,6 +8,7 @@ import { RetryLater, setProject } from "./shared";
 import { analyzeStep, charactersStep, clipsStep, framesStep, renderStep, voiceStep, writeStep } from "./steps";
 import { remakeAnalyze, remakeCaption, remakeImage, remakePublish, remakeRecipe, remakeReview, remakeVideo, remakeVoice } from "./remakeSteps";
 import { setRemake } from "../lib/remake/store";
+import { fbTick } from "../lib/remake/fbAuto";
 
 let stopping = false;
 
@@ -87,6 +88,10 @@ async function main() {
       `writing via ${config.anthropicKey ? "Anthropic API" : `fal.ai (${config.falLlmModel})`}`,
   );
   console.log(`Worker started with ${config.workerConcurrency} slot(s)`);
+  // Facebook automation: scheduled reels, comments, view tracking and the link comment.
+  const tick = () => { if (!stopping) fbTick().catch((e) => console.error("fb tick", e.message)); };
+  setTimeout(tick, 5_000);
+  setInterval(tick, 60_000).unref();
   await Promise.all(Array.from({ length: config.workerConcurrency }, (_, i) => loop(i + 1)));
   await pg.end();
 }

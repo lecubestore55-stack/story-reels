@@ -1,0 +1,194 @@
+// Automatic Facebook posting for remakes:
+//  1. publish the reel at its time slot (spaced out per page),
+//  2. post the ingredients comment,
+//  3. read the plays every hour for a few days,
+//  4. past the page's threshold, edit the comment to add the recipe link (or wait for the admin's OK).
+import { one, q } from "@/lib/db";
+import { abs } from "@/lib/storage";
+import { decrypt, encrypt } from "@/lib/secrets";
+import { MetaError, comment, editComment, longLived, managedPages, publishReel, reelPlays, reelState, videoIdFromUrl } from "@/lib/meta";
+import { getRemake } from "./store";
+import { captionComment, captionDescription, captionLinkComment } from "./comment";
+
+const HOUR = 3600_000;
+
+/** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
+export async function importPages(userToken: string, alreadyLong = false) {
+  const token = alreadyLong ? userToken : await longLived(userToken).catch(() => userToken);
+  const pages = await managedPages(token);
+  if (!pages.length) throw new MetaError("No Facebook page found for this account. Make sure you chose your pages in the Facebook window.");
+  let added = 0, updated = 0;
+  for (const p of pages) {
+    const hit = await one<{ id: string }>(`SELECT id FROM fb_pages WHERE fb_page_id=$1 OR (fb_page_id IS NULL AND lower(name)=lower($2)) ORDER BY (fb_page_id=$1) DESC NULLS LAST LIMIT 1`, [p.id, p.name]);
+    if (hit) {
+      await q(`UPDATE fb_pages SET fb_page_id=$2, token=$3, connected_at=now() WHERE id=$1`, [hit.id, p.id, encrypt(p.access_token)]);
+      updated++;
+    } else {
+      await q(`INSERT INTO fb_pages(name, market, url, created_by, fb_page_id, token, connected_at) VALUES ($1,'us',$2,'admin',$3,$4,now())`,
+        [p.name, `https://www.facebook.com/${p.id}`, p.id, encrypt(p.access_token)]);
+      added++;
+    }
+  }
+  return { added, updated, pages: pages.map((p) => p.name) };
+}
+
+async function pageOf(id: string) {
+  const p = await one<any>(`SELECT * FROM fb_pages WHERE id::text=$1`, [id]);
+  if (!p) throw new MetaError("Page not found", undefined, 404);
+  return { ...p, token: decrypt(p.token) };
+}
+
+/** First free time at or after `wanted` that keeps the page's gap and its maximum per 24 hours. */
+export async function freeSlot(pageId: string, wanted: Date, excludePostId?: string) {
+  const p = await pageOf(pageId);
+  const rows = await q<{ t: Date }>(
+    `SELECT COALESCE(scheduled_at, posted_at) AS t FROM remake_posts
+      WHERE page_id=$1 AND status IN ('scheduled','publishing','processing','published') AND ($2::text IS NULL OR id::text <> $2)
+        AND COALESCE(scheduled_at, posted_at) > $3::timestamptz - interval '1 day'`,
+    [pageId, excludePostId || null, wanted.toISOString()],
+  );
+  const times = rows.map((r) => new Date(r.t).getTime()).sort((a, b) => a - b);
+  const gap = Math.max(10, p.gap_minutes) * 60_000;
+  const max = Math.min(30, Math.max(1, p.max_per_day)); // Meta allows 30 API reels per page per 24 h
+  let t = Math.max(wanted.getTime(), Date.now());
+  for (let i = 0; i < 500; i++) {
+    const near = times.filter((x) => Math.abs(x - t) < gap);
+    if (near.length) { t = Math.max(...near) + gap; continue; }
+    const inDay = times.filter((x) => x > t - 24 * HOUR && x <= t);
+    if (inDay.length >= max) { t = inDay[0] + 24 * HOUR + 60_000; continue; }
+    break;
+  }
+  return new Date(t);
+}
+
+/** Schedule an automatic post. Returns the time it will go out. */
+export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string) {
+  const p = await pageOf(pageId);
+  if (!p.token) throw new MetaError(`The page "${p.name}" is not connected to Facebook yet (Dashboard → Facebook pages → Connect).`);
+  const r = await getRemake(remakeId);
+  if (!r.final_path && !r.video_path) throw new MetaError("Make the video first");
+  if (!r.caption) throw new MetaError("The Facebook description is not written yet");
+  const at = await freeSlot(pageId, wanted ? new Date(wanted) : new Date());
+  await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, posted_by, status, scheduled_at) VALUES ($1,$2,$3,$4,'scheduled',$5)`,
+    [remakeId, pageId, p.name, uid, at.toISOString()]);
+  return at;
+}
+
+/** The link comment (tease + link + like line) above the ingredients. */
+async function linkMessage(remakeId: string) {
+  const r = await getRemake(remakeId);
+  const url = (r.plan as any)?.article_url;
+  if (!url || !r.caption) return null;
+  return `${captionLinkComment(r.market, r.caption, url)}\n\n${captionComment(r.market, r.caption)}`;
+}
+
+/** Add the recipe link now: edit the platform's comment, or post a new comment when there is none (manual posts). */
+export async function addLinkNow(postId: string) {
+  const x = await one<any>(`SELECT * FROM remake_posts WHERE id::text=$1`, [postId]);
+  if (!x) throw new MetaError("Not found", undefined, 404);
+  const p = x.page_id ? await pageOf(x.page_id) : null;
+  if (!p?.token) throw new MetaError("This page is not connected to Facebook: add the link comment by hand, then tick the box.");
+  const msg = await linkMessage(x.remake_id);
+  if (!msg) {
+    await q(`UPDATE remake_posts SET link_state='no_link' WHERE id=$1`, [x.id]);
+    throw new MetaError("No website link yet: publish the recipe on the website first.");
+  }
+  if (x.fb_comment_id) await editComment(x.fb_comment_id, p.token, msg);
+  else if (x.fb_video_id) await q(`UPDATE remake_posts SET fb_comment_id=$2 WHERE id=$1`, [x.id, await comment(x.fb_video_id, p.token, msg)]);
+  else throw new MetaError("The reel link is missing: paste the reel link on the post first.");
+  await q(`UPDATE remake_posts SET link_posted_at=now(), link_state='posted' WHERE id=$1`, [x.id]);
+}
+
+/** A manual post with a reel link on a connected page gets its views tracked too. */
+export async function linkManualPost(postId: string, reelUrl: string | null) {
+  const id = videoIdFromUrl(reelUrl);
+  await q(`UPDATE remake_posts SET fb_video_id=$2 WHERE id::text=$1 AND status='manual'`, [postId, id]);
+}
+
+// ---------------------------------------------------------------- worker tick (every minute)
+
+async function publishDue() {
+  for (let i = 0; i < 3; i++) {
+    const x = await one<any>(
+      `UPDATE remake_posts SET status='publishing', attempts=attempts+1, error=NULL
+        WHERE id = (SELECT id FROM remake_posts WHERE status='scheduled' AND scheduled_at <= now() ORDER BY scheduled_at FOR UPDATE SKIP LOCKED LIMIT 1)
+        RETURNING *`,
+    );
+    if (!x) return;
+    try {
+      const p = await pageOf(x.page_id);
+      const r = await getRemake(x.remake_id);
+      const file = r.final_path || r.video_path;
+      if (!p.token || !p.fb_page_id) throw new MetaError("The page is not connected to Facebook");
+      if (!file || !r.caption) throw new MetaError("The video or the Facebook description is missing");
+      const videoId = await publishReel(p.fb_page_id, p.token, abs(file), captionDescription(r.caption));
+      await q(`UPDATE remake_posts SET status='processing', fb_video_id=$2 WHERE id=$1`, [x.id, videoId]);
+      console.log(`[fb] reel ${videoId} sent to ${p.name}`);
+    } catch (e: any) {
+      const retry = x.attempts < 3 && !(e instanceof MetaError && /not connected|missing/.test(e.message));
+      await q(`UPDATE remake_posts SET status=$2, error=$3, scheduled_at=CASE WHEN $2='scheduled' THEN now() + interval '15 minutes' ELSE scheduled_at END WHERE id=$1`,
+        [x.id, retry ? "scheduled" : "failed", String(e.message).slice(0, 500)]);
+      console.error(`[fb] publish failed: ${e.message}`);
+    }
+  }
+}
+
+async function finishProcessing() {
+  const rows = await q<any>(`SELECT x.*, p.token FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='processing' LIMIT 10`);
+  for (const x of rows) {
+    const token = decrypt(x.token);
+    try {
+      const state = await reelState(x.fb_video_id, token);
+      if (state === "processing") {
+        if (Date.now() - new Date(x.scheduled_at || x.posted_at).getTime() > 2 * HOUR) throw new MetaError("Facebook is still processing the reel after 2 hours");
+        continue;
+      }
+      if (state.startsWith("error")) throw new MetaError(`Facebook: ${state.slice(7)}`);
+      const r = await getRemake(x.remake_id);
+      let commentId: string | null = null;
+      if (r.caption) commentId = await comment(x.fb_video_id, token, captionComment(r.market, r.caption)).catch((e) => { console.error(`[fb] comment failed: ${e.message}`); return null; });
+      await q(`UPDATE remake_posts SET status='published', posted_at=now(), fb_comment_id=$2, reel_url=COALESCE(reel_url, $3), error=$4 WHERE id=$1`,
+        [x.id, commentId, `https://www.facebook.com/reel/${x.fb_video_id}`, commentId ? null : "Posted, but the ingredients comment failed: add it by hand"]);
+      console.log(`[fb] reel ${x.fb_video_id} published`);
+    } catch (e: any) {
+      await q(`UPDATE remake_posts SET status='failed', error=$2 WHERE id=$1`, [x.id, String(e.message).slice(0, 500)]);
+    }
+  }
+}
+
+async function trackViews() {
+  const rows = await q<any>(
+    `UPDATE remake_posts x SET plays_checked_at=now()
+       FROM fb_pages p
+      WHERE x.id IN (
+        SELECT x2.id FROM remake_posts x2 JOIN fb_pages p2 ON p2.id = x2.page_id
+         WHERE x2.fb_video_id IS NOT NULL AND p2.token IS NOT NULL AND x2.status IN ('published','manual')
+           AND x2.posted_at > now() - make_interval(days => p2.track_days)
+           AND (x2.plays_checked_at IS NULL OR x2.plays_checked_at < now() - interval '55 minutes')
+         ORDER BY x2.plays_checked_at NULLS FIRST LIMIT 25 FOR UPDATE OF x2 SKIP LOCKED)
+        AND p.id = x.page_id
+      RETURNING x.*, p.token, p.threshold, p.auto_link`,
+  );
+  for (const x of rows) {
+    try {
+      const plays = await reelPlays(x.fb_video_id, decrypt(x.token));
+      if (plays === null) continue;
+      await q(`UPDATE remake_posts SET plays=$2 WHERE id=$1`, [x.id, plays]);
+      if (plays < x.threshold || x.link_posted_at || x.link_state === "pending") continue;
+      if (x.auto_link && x.fb_comment_id) {
+        await addLinkNow(x.id).then(() => console.log(`[fb] link added on ${x.page_name} (${plays} plays)`))
+          .catch(async (e) => { await q(`UPDATE remake_posts SET link_state=COALESCE(link_state,'pending'), error=$2 WHERE id=$1`, [x.id, e.message]); });
+      } else {
+        await q(`UPDATE remake_posts SET link_state='pending' WHERE id=$1`, [x.id]);
+      }
+    } catch (e: any) {
+      console.error(`[fb] views failed for ${x.fb_video_id}: ${e.message}`);
+    }
+  }
+}
+
+export async function fbTick() {
+  for (const step of [publishDue, finishProcessing, trackViews]) {
+    await step().catch((e) => console.error(`[fb] ${step.name}: ${e.message}`));
+  }
+}

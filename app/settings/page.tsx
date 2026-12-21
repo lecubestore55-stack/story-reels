@@ -7,6 +7,7 @@ import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
+  metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   voices: { name: string; id: string; market: string }[];
@@ -143,6 +144,9 @@ export default function SettingsPage() {
   const [s, setS] = useState<S | null>(null);
   const [kieKey, setKieKey] = useState("");
   const [yirKey, setYirKey] = useState("");
+  const [metaSecret, setMetaSecret] = useState("");
+  const [redirect, setRedirect] = useState("");
+  useEffect(() => { api<{ redirectUri: string }>("/api/meta/token").then((r) => setRedirect(r.redirectUri)).catch(() => {}); }, []);
   const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
   const [models, setModels] = useState<{ id: string; type?: string; name?: string }[] | null>(null);
   const [params, setParams] = useState<string>("");
@@ -154,10 +158,10 @@ export default function SettingsPage() {
     setMsg(null);
     try {
       const next = await postJson("/api/settings", {
-        ...s, kieApiKey: kieKey, yirApiKey: yirKey,
+        ...s, kieApiKey: kieKey, yirApiKey: yirKey, metaAppSecret: metaSecret,
         publicBaseUrl: s!.publicBaseUrl || window.location.origin,
       }, "PUT");
-      setS(next); setKieKey(""); setYirKey("");
+      setS(next); setKieKey(""); setYirKey(""); setMetaSecret("");
       setMsg({ cls: "ok", text: "Saved." });
     } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
   }
@@ -203,6 +207,25 @@ export default function SettingsPage() {
           <button onClick={() => test("yir")}>Test yir.ai</button>
           <button onClick={() => test("brain")}>Test brain (Claude)</button>
         </div>
+      </div>
+
+      <div className="panel">
+        <h2>Facebook (Meta app): automatic posting</h2>
+        <p className="muted small">Used to post reels on your pages, read their views and add the link comment. Setup steps are in the README (section "Automatic Facebook posting"). After saving, connect the pages on the Dashboard.</p>
+        <div className="grid g3">
+          <div className="field"><label>App ID</label><input type="text" value={s.metaAppId || ""} placeholder="1234567890" onChange={(e) => setS({ ...s, metaAppId: e.target.value })} /></div>
+          <div className="field">
+            <label>App secret {s.hasMetaSecret && <span className="muted">(saved: {s.metaAppSecret})</span>}</label>
+            <input type="password" value={metaSecret} placeholder={s.hasMetaSecret ? "keep saved secret" : "paste secret"} onChange={(e) => setMetaSecret(e.target.value)} />
+          </div>
+          <div className="field"><label>Graph API version</label><input type="text" value={s.metaGraphVersion || "v25.0"} onChange={(e) => setS({ ...s, metaGraphVersion: e.target.value })} /></div>
+        </div>
+        {redirect && (
+          <div className="field">
+            <label>Paste this in the Meta app: Facebook Login → Settings → Valid OAuth Redirect URIs</label>
+            <div className="row" style={{ gap: 8 }}><input type="text" readOnly value={redirect} onFocus={(e) => e.target.select()} /><button onClick={() => navigator.clipboard.writeText(redirect)}>Copy</button></div>
+          </div>
+        )}
       </div>
 
       <div className="panel">

@@ -144,3 +144,53 @@ worker/remakeSteps  remake pipeline: plan → reference image → video → revi
 ```
 
 `scripts/start-all.mjs` runs web + worker in one container (cloud). The worker is restart-safe. Interrupted jobs go back in the queue, and video requests already sent to fal are resumed rather than paid for twice.
+
+## Automatic Facebook posting
+
+The platform can post the reels on your Facebook pages, add the ingredients comment, read the views
+every hour and, once a reel passes the page's threshold, edit the comment to add the recipe link.
+It uses Meta's official Graph API (no browser bot, no cookies).
+
+### 1. Create the Meta app (10 minutes, once)
+
+1. Go to https://developers.facebook.com/apps → **Create app**.
+2. Use case: **Manage everything on your Page**. App type: **Business**. Link it to your Business portfolio if you have one.
+3. In the use case, **Customize** and make sure these permissions are added:
+   `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `read_insights`, `business_management`.
+4. **App settings → Basic**: copy the **App ID** and the **App secret**.
+5. **Facebook Login for Business → Settings → Valid OAuth Redirect URIs**: paste the address shown in the platform's
+   **Settings → Facebook (Meta app)** box, e.g. `https://story-reels-story.up.railway.app/api/meta/callback`.
+6. **App roles**: the person who connects the pages must be **Admin** of the app (you). Agents do not need a role:
+   they never log in to Facebook, the platform posts with the page tokens.
+
+No App Review is needed as long as the app is only used with your own pages by people with a role on the app.
+
+### 2. Save the app in the platform
+
+**Settings → Facebook (Meta app)**: paste the App ID and App secret, then **Save**.
+Check that **Public app URL** (in API keys) is your Railway address, so the redirect address is right.
+
+### 3. Connect the pages
+
+**Dashboard → Facebook pages → Connect Facebook pages**. Facebook opens: choose your pages and accept.
+Back on the Dashboard each page shows **Connected to Facebook**. Set for each page:
+
+- **Country** (new pages start as USA),
+- **Link after (views)**: e.g. 10000,
+- **Then**: *Ask me first* (the reel appears in "Waiting for your OK" on the Dashboard) or *Add the link automatically*,
+- **Max reels / day** (1-30, Meta allows 30 API reels per page per 24 h) and **Minutes between reels**,
+- **Track views (days)**: how long the views are checked (every hour).
+
+If the login window does not work, open the Graph API Explorer, pick your app, add the permissions above,
+**Generate Access Token**, and paste it under **Or paste an access token**.
+
+### 4. Post
+
+On a remake, step **Post on Facebook → Mark on which Facebook page you posted it**: choose a connected page,
+**Post automatically**, optionally a date and time, then **Schedule the post**. The worker publishes it, adds the
+ingredients comment, then follows the views. The duplicate checks run before scheduling, as for manual posts.
+
+Notes:
+- Meta may require the **AI info** label on photorealistic AI videos. The API publish does not set it: check your
+  page's reels in Meta Business Suite.
+- Page tokens are stored encrypted. To disconnect a page, remove the app in Facebook → Settings → Business integrations.

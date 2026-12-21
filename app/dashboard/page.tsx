@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { StageTag, api, postJson } from "../ui";
+import { StageTag, api, kfmt, postJson } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
-interface Post { id: string; page_id: string | null; page: string; at: string; link: boolean; url: string | null }
+interface Post { id: string; page_id: string | null; page: string; at: string; link: boolean; url: string | null; status: string; scheduled_at: string | null; plays: number | null; link_state: string | null; error: string | null }
 interface Row { id: string; title: string; dish: string | null; market: string; created_at: string; tags: string[]; stage: string; owner: string | null; owner_id: string; posts: Post[]; same_video: number; thumb: string | null; video_url: string | null }
-interface Page { id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string }
+interface Page { id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
 interface Data { role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
 
-const STAGES = ["progress", "ready", "posted", "viral", "skipped"];
+const STAGES = ["progress", "ready", "scheduled", "posted", "viral", "skipped"];
+const STAGE_NAMES: Record<string, string> = { progress: "In progress", ready: "Ready to post", scheduled: "Scheduled", posted: "Posted", viral: "Viral", skipped: "Skipped" };
 const mLabel = (k: string) => (MARKETS as any)[k]?.label || k.toUpperCase();
 
 export default function Dashboard() {
@@ -23,6 +24,20 @@ export default function Dashboard() {
 
   const load = () => api<Data>(`/api/dashboard?days=${days}`).then(setD).catch((e) => setMsg({ cls: "bad", text: e.message }));
   useEffect(() => { load(); }, [days]);
+  const [tok, setTok] = useState("");
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    if (u.get("fb_ok")) setMsg({ cls: "ok", text: t("Facebook pages connected: {p}. Check the country of each page below.", { p: u.get("fb_ok")! }) });
+    if (u.get("fb_error")) setMsg({ cls: "bad", text: u.get("fb_error")! });
+    if (u.get("fb_ok") || u.get("fb_error")) window.history.replaceState(null, "", "/dashboard");
+  }, []);
+  const savePage = async (id: string, body: object) => {
+    try { await postJson(`/api/pages/${id}`, body, "PATCH"); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
+  };
+  const addLink = async (rid: string, postId: string) => {
+    try { await postJson(`/api/remakes/${rid}/posts`, { postId, action: "add_link" }, "PATCH"); setMsg({ cls: "ok", text: t("Link added in the comment") }); load(); }
+    catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
+  };
 
   const rows = useMemo(() => (d?.rows || []).filter((r) =>
     (!f.market || r.market === f.market) &&
@@ -40,6 +55,7 @@ export default function Dashboard() {
   const kpis = [
     { label: "Reels made", n: count(["ready", "posted", "viral"]), stage: "" },
     { label: "Ready to post", n: count(["ready"]), stage: "ready" },
+    { label: "Scheduled", n: count(["scheduled"]), stage: "scheduled" },
     { label: "Posted", n: count(["posted", "viral"]), stage: "posted" },
     { label: "Viral (link posted)", n: count(["viral"]), stage: "viral" },
     { label: "In progress", n: count(["progress"]), stage: "progress" },
@@ -68,6 +84,29 @@ export default function Dashboard() {
           </button>
         ))}
       </div>
+
+      {(() => {
+        const waiting = all.flatMap((r) => r.posts.filter((p) => p.link_state === "pending" && !p.link).map((p) => ({ r, p })));
+        if (!waiting.length) return null;
+        return (
+          <div className="panel post">
+            <h2>🔥 {t("Waiting for your OK: add the link")} <span className="muted small">({waiting.length})</span></h2>
+            <p className="muted small">{t("These reels passed the views threshold of their page. Click to add the recipe link in the comment.")}</p>
+            <div className="reel-list">
+              {waiting.map(({ r, p }) => (
+                <div key={p.id} className="reel-row">
+                  {r.thumb ? <img src={r.thumb} alt="" /> : <div className="noimg">🎬</div>}
+                  <div className="info">
+                    <a className="title" dir="auto" href={`/remakes/${r.id}`}>{r.dish || r.title}</a>
+                    <div className="meta"><span className="chip page">{p.page}</span><b>{kfmt(p.plays || 0)} {t("views")}</b>{p.error && <span className="small" style={{ color: "var(--bad)" }}>{p.error}</span>}</div>
+                  </div>
+                  <button className="primary" onClick={() => addLink(r.id, p.id)}>{t("Add the link now")}</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="panel">
         <h2>{t("By country")}</h2>
@@ -102,7 +141,7 @@ export default function Dashboard() {
             <option value="">{t("All pages")}</option><option value="none">{t("Not posted on any page")}</option>
             {d.pages.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.market.toUpperCase()})</option>)}
           </select>
-          <select value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}><option value="">{t("All stages")}</option>{STAGES.map((s) => <option key={s} value={s}>{t({ progress: "In progress", ready: "Ready to post", posted: "Posted", viral: "Viral", skipped: "Skipped" }[s]!)}</option>)}</select>
+          <select value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}><option value="">{t("All stages")}</option>{STAGES.map((s) => <option key={s} value={s}>{t(STAGE_NAMES[s])}</option>)}</select>
           {d.role === "admin" && <select value={f.agent} onChange={(e) => setF({ ...f, agent: e.target.value })}><option value="">{t("All agents")}</option><option value="admin">admin</option>{d.agents.map((a) => <option key={a.id} value={a.id}>{a.username}</option>)}</select>}
           {tags.length > 0 && <select value={f.tag} onChange={(e) => setF({ ...f, tag: e.target.value })}><option value="">{t("All tags")}</option>{tags.map((x) => <option key={x} value={x}>#{x}</option>)}</select>}
           {Object.values(f).some(Boolean) && <button className="link small" onClick={() => setF({ q: "", market: "", page: "", stage: "", agent: "", tag: "" })}>{t("Clear filters")}</button>}
@@ -122,7 +161,13 @@ export default function Dashboard() {
                 </div>
                 <div className="pages">
                   {r.posts.length === 0 ? <span className="muted small">{t("Not posted on any page")}</span>
-                    : r.posts.map((p) => <span key={p.id} className={`chip page${p.link ? " viral" : ""}`}>{p.link ? "🔥" : "📤"} {p.page}</span>)}
+                    : r.posts.map((p) => (
+                      <span key={p.id} className={`chip page${p.link ? " viral" : ""}${p.status === "failed" ? " failed" : ""}`} title={p.error || ""}>
+                        {p.link ? "🔥" : p.status === "scheduled" ? "🕒" : p.status === "failed" ? "❌" : ["publishing", "processing"].includes(p.status) ? "⏫" : "📤"} {p.page}
+                        {p.status === "scheduled" && p.scheduled_at && <span className="muted"> · {new Date(p.scheduled_at).toLocaleString(t.lang === "ar" ? "ar-MA" : t.lang, { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span>}
+                        {p.plays != null && <b> · {kfmt(p.plays)}</b>}
+                      </span>
+                    ))}
                   {r.posts.length > 1 && <span className="stage stage-dup">⚠ {t("On {n} pages", { n: r.posts.length })}</span>}
                 </div>
               </div>
@@ -138,6 +183,19 @@ export default function Dashboard() {
       <div className="panel">
         <h2>{t("Facebook pages")}</h2>
         <p className="muted small">{t("Add each page once with its country. Agents choose the page when they mark a reel as posted.")}</p>
+        {d.role === "admin" && (
+          <div className="connect-box">
+            <a className="btn primary" href="/api/meta/connect">ⓕ {t("Connect Facebook pages")}</a>
+            <span className="muted small">{t("Connected pages can post reels automatically, track views and add the link comment.")}</span>
+            <details>
+              <summary className="small muted">{t("Or paste an access token")}</summary>
+              <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                <input type="password" placeholder="EAAG…" value={tok} onChange={(e) => setTok(e.target.value)} />
+                <button disabled={tok.length < 50} onClick={async () => { try { const r = await postJson("/api/meta/token", { token: tok }); setTok(""); setMsg({ cls: "ok", text: t("Facebook pages connected: {p}. Check the country of each page below.", { p: r.pages.join(", ") }) }); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } }}>{t("Connect")}</button>
+              </div>
+            </details>
+          </div>
+        )}
         {d.pages.length === 0 && <p className="muted">{t("No page yet.")}</p>}
         <div className="page-list">
           {d.pages.map((p) => (
@@ -145,7 +203,20 @@ export default function Dashboard() {
               <div>
                 <b dir="auto">{p.name}</b> <span className="chip">{mLabel(p.market)}</span>
                 {p.url && <a className="small" dir="ltr" href={p.url} target="_blank" rel="noreferrer"> ↗</a>}
-                <div className="muted small">{t("{n} reels posted", { n: p.posts })} · 🔥 {p.viral}</div>
+                <div className="muted small">{t("{n} reels posted", { n: p.posts })} · 🔥 {p.viral}{p.scheduled ? ` · 🕒 ${p.scheduled}` : ""}</div>
+                <div className={`small ${p.connected ? "ok-text" : "muted"}`}>{p.connected ? `● ${t("Connected to Facebook")}` : `○ ${t("Not connected (manual posting only)")}`}</div>
+                {d.role === "admin" && (
+                  <div className="page-rules">
+                    <label>{t("Country")}<select value={p.market} onChange={(e) => savePage(p.id, { market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{mLabel(k)}</option>)}</select></label>
+                    {p.connected && <>
+                      <label>{t("Link after (views)")}<input type="number" min={100} step={1000} defaultValue={p.threshold} onBlur={(e) => Number(e.target.value) !== p.threshold && savePage(p.id, { threshold: e.target.value })} /></label>
+                      <label>{t("Then")}<select value={p.auto_link ? "auto" : "ask"} onChange={(e) => savePage(p.id, { auto_link: e.target.value === "auto" })}><option value="ask">{t("Ask me first")}</option><option value="auto">{t("Add the link automatically")}</option></select></label>
+                      <label>{t("Max reels / day")}<input type="number" min={1} max={30} defaultValue={p.max_per_day} onBlur={(e) => Number(e.target.value) !== p.max_per_day && savePage(p.id, { max_per_day: e.target.value })} /></label>
+                      <label>{t("Minutes between reels")}<input type="number" min={10} max={1440} step={10} defaultValue={p.gap_minutes} onBlur={(e) => Number(e.target.value) !== p.gap_minutes && savePage(p.id, { gap_minutes: e.target.value })} /></label>
+                      <label>{t("Track views (days)")}<input type="number" min={1} max={14} defaultValue={p.track_days} onBlur={(e) => Number(e.target.value) !== p.track_days && savePage(p.id, { track_days: e.target.value })} /></label>
+                    </>}
+                  </div>
+                )}
               </div>
               <div className="row" style={{ gap: 6 }}>
                 <button className="link small" onClick={() => setF({ ...f, page: p.id })}>{t("See reels")}</button>

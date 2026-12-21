@@ -102,9 +102,11 @@ export function LogoutButton() {
 
 export const money = (n: number | string | null | undefined) => `$${Number(n || 0).toFixed(2)}`;
 
-const STAGE_LABEL: Record<string, string> = { progress: "In progress", ready: "Ready to post", posted: "Posted", viral: "Viral", skipped: "Skipped" };
-const STAGE_ICON: Record<string, string> = { progress: "⏳", ready: "✅", posted: "📤", viral: "🔥", skipped: "⏸" };
+const STAGE_LABEL: Record<string, string> = { progress: "In progress", ready: "Ready to post", scheduled: "Scheduled", posted: "Posted", viral: "Viral", skipped: "Skipped" };
+const STAGE_ICON: Record<string, string> = { progress: "⏳", ready: "✅", scheduled: "🕒", posted: "📤", viral: "🔥", skipped: "⏸" };
 export function StageTag({ stage }: { stage: string }) {
   const t = useT();
   return <span className={`stage stage-${stage}`}>{STAGE_ICON[stage]} {t(STAGE_LABEL[stage] || stage)}</span>;
 }
+
+export const kfmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K` : String(n));

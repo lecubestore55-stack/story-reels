@@ -16,7 +16,7 @@ export const GET = route(async (req: Request) => {
             r.final_path, r.video_path, r.reference_path, r.owner_id,
             COALESCE(us.username, CASE WHEN r.owner_id='admin' THEN 'admin' END) AS owner,
             ${STAGE_SQL} AS stage,
-            COALESCE((SELECT json_agg(json_build_object('id', x.id, 'page_id', x.page_id, 'page', x.page_name, 'at', x.posted_at, 'link', x.link_posted_at IS NOT NULL, 'url', x.reel_url) ORDER BY x.posted_at)
+            COALESCE((SELECT json_agg(json_build_object('id', x.id, 'page_id', x.page_id, 'page', x.page_name, 'at', x.posted_at, 'link', x.link_posted_at IS NOT NULL, 'url', x.reel_url, 'status', x.status, 'scheduled_at', x.scheduled_at, 'plays', x.plays, 'link_state', x.link_state, 'error', x.error) ORDER BY x.posted_at)
                         FROM remake_posts x WHERE x.remake_id = r.id), '[]') AS posts,
             (SELECT count(*)::int FROM remakes o WHERE o.source_hash = r.source_hash AND o.id <> r.id) AS same_video
        FROM remakes r LEFT JOIN users us ON us.id::text = r.owner_id

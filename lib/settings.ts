@@ -33,6 +33,10 @@ export interface Integrations {
   defaultVoice: Record<string, string>;
   /** WordPress recipe sites the remakes can publish to (Application Passwords, stored encrypted). */
   wpSites: WpSite[];
+  /** Meta app used to post reels on the Facebook pages, read their views and edit the comment. */
+  metaAppId: string;
+  metaAppSecret: string;   // stored encrypted
+  metaGraphVersion: string;
   /** What new remakes start with (each remake can still change it). */
   captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   /** Estimated prices, only used for the usage/cost counters per agent. */
@@ -89,6 +93,9 @@ export const DEFAULTS: Integrations = {
   voices: [],
   wpSites: [],
   captionsDefault: { on: true, pos: "top" },
+  metaAppId: process.env.META_APP_ID || "",
+  metaAppSecret: "",
+  metaGraphVersion: "v25.0",
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
@@ -110,6 +117,8 @@ export async function getIntegrations(): Promise<Integrations> {
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
     yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
+    metaAppSecret: decrypt(v.metaAppSecret) || process.env.META_APP_SECRET || "",
+    metaGraphVersion: /^v\d+\.\d+$/.test(v.metaGraphVersion || "") ? v.metaGraphVersion : DEFAULTS.metaGraphVersion,
     publicBaseUrl: (v.publicBaseUrl || DEFAULTS.publicBaseUrl || "").replace(/\/+$/, ""),
   };
 }
@@ -119,6 +128,7 @@ export async function getIntegrationsPublic() {
   const s = await getIntegrations();
   return {
     ...s, kieApiKey: mask(s.kieApiKey), yirApiKey: mask(s.yirApiKey), hasKie: !!s.kieApiKey, hasYir: !!s.yirApiKey,
+    metaAppSecret: mask(s.metaAppSecret), hasMetaSecret: !!s.metaAppSecret,
     // The site key stays visible to the admin: it must be pasted into the plugin.
     wpSites: s.wpSites.map((w) => ({ ...w, appPassword: mask(w.appPassword), hasPassword: !!w.appPassword })),
   };
@@ -179,6 +189,8 @@ export async function saveIntegrations(input: Partial<Integrations>) {
       : old.wpSites || [],
     kieApiKey: keyField(input.kieApiKey, old.kieApiKey),
     yirApiKey: keyField(input.yirApiKey, old.yirApiKey),
+    metaAppSecret: keyField(input.metaAppSecret, old.metaAppSecret),
+    metaAppId: input.metaAppId !== undefined ? String(input.metaAppId).replace(/\D/g, "") : old.metaAppId || "",
   };
   await q(
     `INSERT INTO app_settings(key, value) VALUES ($1,$2)

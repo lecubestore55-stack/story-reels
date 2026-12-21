@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { Badge, StageTag, api, postJson, usePolling } from "../../ui";
+import { Badge, StageTag, api, kfmt, postJson, usePolling } from "../../ui";
 import { useT } from "../../i18n";
 import { MARKETS, MARKET_KEYS, market as marketDef } from "@/lib/remake/markets";
 
@@ -104,36 +104,80 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
   const free = pages.filter((p) => !posts.some((x) => x.page_id === p.id)).sort((a, b) => Number(b.market === r.market) - Number(a.market === r.market));
   const [pageId, setPageId] = useState("");
   const [url, setUrl] = useState("");
+  const [when, setWhen] = useState("");
+  const [ok, setOk] = useState("");
   const [warn, setWarn] = useState<{ t: string; v: Record<string, string> }[] | null>(null);
   const [err, setErr] = useState("");
   const chosen = pageId || free.find((p) => p.market === r.market)?.id || "";
+  const page = pages.find((p) => p.id === chosen);
+  const [auto, setAuto] = useState(true);
+  const isAuto = !!page?.connected && auto;
   const send = async (force = false) => {
-    setErr("");
-    try { await postJson(`/api/remakes/${r.id}/posts`, { pageId: chosen, reelUrl: url, force }); setWarn(null); setUrl(""); setPageId(""); onChange(); }
+    setErr(""); setOk("");
+    try {
+      const res = await postJson(`/api/remakes/${r.id}/posts`, { pageId: chosen, reelUrl: url, force, auto: isAuto, at: isAuto && when ? new Date(when).toISOString() : undefined });
+      setWarn(null); setUrl(""); setPageId(""); setWhen("");
+      if (res.scheduledAt) setOk(t("Scheduled on {page}: {time}", { page: page?.name || "", time: new Date(res.scheduledAt).toLocaleString(t.lang === "ar" ? "ar-MA" : t.lang) }));
+      onChange();
+    }
     catch (e: any) { if (e.status === 409 && e.warnings) setWarn(e.warnings); else setErr(e.message); }
   };
+  const act = async (postId: string, action: string) => {
+    setErr("");
+    try { await postJson(`/api/remakes/${r.id}/posts`, { postId, action }, "PATCH"); onChange(); } catch (e: any) { setErr(e.message); }
+  };
+  const fmt = (d: string) => new Date(d).toLocaleString(t.lang === "ar" ? "ar-MA" : t.lang, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const del = async (id: string) => { if (confirm(t("Remove this page from the reel?"))) { await api(`/api/remakes/${r.id}/posts?postId=${id}`, { method: "DELETE" }); onChange(); } };
   return (
     <div>
       {posts.map((x) => (
         <div key={x.id} className="posted">
-          <span>📤 <b dir="auto">{x.page_name}</b> · {x.posted_by} · {new Date(x.posted_at).toLocaleDateString(t.lang === "ar" ? "ar-MA" : t.lang)}</span>
+          <span>{x.status === "scheduled" ? "🕒" : x.status === "failed" ? "❌" : ["publishing", "processing"].includes(x.status) ? "⏫" : x.link_posted_at ? "🔥" : "📤"} <b dir="auto">{x.page_name}</b> · {x.posted_by}</span>
+          <span className={`post-status${x.status === "failed" ? " failed" : ""}`}>
+            {x.status === "scheduled" ? t("Will be posted automatically: {time}", { time: fmt(x.scheduled_at) })
+              : x.status === "publishing" ? t("Sending to Facebook…")
+              : x.status === "processing" ? t("Facebook is processing the reel…")
+              : x.status === "failed" ? `${t("Failed")}: ${x.error}`
+              : fmt(x.posted_at)}
+          </span>
+          {x.plays != null && <b>👁 {kfmt(x.plays)} {t("views")}</b>}
+          {x.status === "published" && x.error && <span className="small" style={{ color: "var(--warn)" }}>{x.error}</span>}
           {x.reel_url && <a className="small" href={x.reel_url} target="_blank" rel="noreferrer">{t("Open the reel")} ↗</a>}
-          <button className="link small" onClick={() => del(x.id)}>{t("remove")}</button>
+          {x.status === "scheduled" && <button className="link small" onClick={() => act(x.id, "now")}>{t("Post now")}</button>}
+          {x.status === "failed" && <button className="link small" onClick={() => act(x.id, "retry")}>{t("Try again")}</button>}
+          {x.link_state === "pending" && !x.link_posted_at && <button className="primary" onClick={() => act(x.id, "add_link")}>🔥 {t("Add the link now")}</button>}
+          <button className="link small" onClick={() => del(x.id)}>{x.status === "scheduled" ? t("Cancel") : t("remove")}</button>
         </div>
       ))}
       {pages.length === 0 ? <p className="muted small">{t("No Facebook page yet. Add your pages on the Dashboard.")} <a href="/dashboard">📊 {t("Dashboard")}</a></p>
         : free.length === 0 ? null : (
-        <div className="row" style={{ gap: 8, marginTop: posts.length ? 10 : 0 }}>
-          <select style={{ maxWidth: 260 }} value={chosen} onChange={(e) => setPageId(e.target.value)}>
-            <option value="" disabled>{t("Choose the page")}</option>
-            {free.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.market.toUpperCase()})</option>)}
-          </select>
-          <input type="url" dir="ltr" style={{ maxWidth: 300 }} placeholder={t("Reel link (optional)")} value={url} onChange={(e) => setUrl(e.target.value)} />
-          <button className="primary" disabled={!chosen} onClick={() => send(false)}>{posts.length ? t("Also posted on this page") : t("Mark as posted")}</button>
+        <div className="auto-box" style={{ marginTop: posts.length ? 10 : 0 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <select style={{ maxWidth: 280 }} value={chosen} onChange={(e) => setPageId(e.target.value)}>
+              <option value="" disabled>{t("Choose the page")}</option>
+              {free.map((p) => <option key={p.id} value={p.id}>{p.connected ? "ⓕ " : ""}{p.name} ({p.market.toUpperCase()})</option>)}
+            </select>
+            {page?.connected && (
+              <div className="seg" style={{ marginTop: 0, minWidth: 280 }}>
+                <button className={auto ? "on" : ""} onClick={() => setAuto(true)}>🤖 {t("Post automatically")}</button>
+                <button className={!auto ? "on" : ""} onClick={() => setAuto(false)}>✋ {t("I posted it myself")}</button>
+              </div>
+            )}
+          </div>
+          {isAuto ? (
+            <div className="row" style={{ gap: 8 }}>
+              <input type="datetime-local" style={{ maxWidth: 240 }} value={when} onChange={(e) => setWhen(e.target.value)} />
+              <span className="muted small">{when ? "" : t("Empty = as soon as possible.")} {t("The time moves if the page needs a gap ({gap} min, max {max}/day).", { gap: page.gap_minutes, max: page.max_per_day })}</span>
+            </div>
+          ) : (
+            <input type="url" dir="ltr" style={{ maxWidth: 420 }} placeholder={t("Reel link (optional)")} value={url} onChange={(e) => setUrl(e.target.value)} />
+          )}
+          {isAuto && <p className="muted small" style={{ margin: 0 }}>{t("The platform posts the final video with the description, adds the ingredients comment, then checks the views every hour. Past {n} views the link is added to the comment ({mode}).", { n: kfmt(page.threshold), mode: page.auto_link ? t("automatically") : t("after your OK on the Dashboard") })}</p>}
+          <div><button className="primary" disabled={!chosen} onClick={() => send(false)}>{isAuto ? t("Schedule the post") : posts.length ? t("Also posted on this page") : t("Mark as posted")}</button></div>
         </div>
       )}
       {err && <p className="small" style={{ color: "var(--bad)" }}>{err}</p>}
+      {ok && <p className="small" style={{ color: "var(--ok)" }}>✓ {ok}</p>}
       {warn && (
         <div className="alert warn" style={{ marginTop: 10 }}>
           <b>⚠ {t("Possible duplicate")}</b>
@@ -151,7 +195,7 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
 export default function RemakePage({ params }: { params: Promise<{ id: string }> }) {
   const t = useT();
   const { id } = use(params);
-  const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0 || d.wp?.state === "queued");
+  const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0 || d.wp?.state === "queued" || d.posts?.some((x: any) => ["publishing", "processing"].includes(x.status)));
   const [msg, setMsg] = useState("");
   const [siteId, setSiteId] = useState("");
   useEffect(() => { if (r && !siteId) setSiteId(r.wp?.siteId || r.wp_sites?.[0]?.id || ""); }, [r, siteId]);

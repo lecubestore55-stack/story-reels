@@ -179,3 +179,26 @@ CREATE TABLE IF NOT EXISTS remake_posts (
   UNIQUE (remake_id, page_id)
 );
 CREATE INDEX IF NOT EXISTS remake_posts_page_idx ON remake_posts(page_id);
+
+-- ---------------------------------------------------------------- automatic Facebook posting
+-- A page connected through the Meta app: its Facebook id, page token (encrypted) and automation rules.
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS fb_page_id text;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS token text;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS connected_at timestamptz;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS auto_link boolean NOT NULL DEFAULT false;  -- false: ask before adding the link
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS threshold int NOT NULL DEFAULT 10000;      -- views before the link goes in the comment
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS max_per_day int NOT NULL DEFAULT 6;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS gap_minutes int NOT NULL DEFAULT 120;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS track_days int NOT NULL DEFAULT 3;
+CREATE UNIQUE INDEX IF NOT EXISTS fb_pages_fb_id_idx ON fb_pages(fb_page_id) WHERE fb_page_id IS NOT NULL;
+-- A post made by the platform: manual | scheduled | publishing | processing | published | failed.
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'manual';
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS scheduled_at timestamptz;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS fb_video_id text;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS fb_comment_id text;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS error text;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS attempts int NOT NULL DEFAULT 0;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays int;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays_checked_at timestamptz;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_state text;  -- pending (waiting for OK) | no_link | posted
+CREATE INDEX IF NOT EXISTS remake_posts_status_idx ON remake_posts(status, scheduled_at);
