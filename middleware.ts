@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, readSession } from "./lib/auth";
 
-const PUBLIC = (p: string) => p === "/icon.svg" || p === "/apple-icon.png" || p === "/login" || p === "/api/login" || p === "/api/health" || p.startsWith("/api/pub/") || p.startsWith("/api/wp-feed");
+const PUBLIC = (p: string) => p.startsWith("/flags/") || p === "/icon.svg" || p === "/apple-icon.png" || p === "/login" || p === "/api/login" || p === "/api/health" || p.startsWith("/api/pub/") || p.startsWith("/api/wp-feed");
 // What an agent may open: Muse remakes only (plus its files and own account info).
 const AGENT_OK = (p: string) =>
   p === "/remakes" || p.startsWith("/remakes/") || p.startsWith("/api/remakes") || p.startsWith("/api/files/") ||

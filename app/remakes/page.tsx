@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, api, usePolling } from "../ui";
+import { Badge, Flag, api, usePolling } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
@@ -67,7 +67,7 @@ export default function RemakesPage() {
           <span className="muted small">{t("The platform downloads each video and uses the reel's description as the recipe.")}</span>
         </div>
         <div className="row" style={{ gap: 12, marginTop: 14, alignItems: "flex-end" }}>
-          <div className="field" style={{ margin: 0, minWidth: 220 }}><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
+          <div className="field" style={{ margin: 0, minWidth: 220 }}><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
           <button className="primary big" disabled={busy || !(autoFiles.length || linkCount)}>{busy ? t("Uploading…") : t("Add to the Autopilot")}{autoFiles.length + linkCount > 0 ? ` (${autoFiles.length + linkCount})` : ""}</button>
         </div>
         {autoMsg && <div className={`alert ${autoMsg.cls}`} style={{ marginTop: 12, marginBottom: 0 }}>{autoMsg.text} {autoMsg.cls === "ok" && <a href="/dashboard">📊 {t("Dashboard")}</a>}</div>}
@@ -86,7 +86,7 @@ export default function RemakesPage() {
           <input type="url" name="urls" dir="ltr" placeholder="https://www.facebook.com/reel/…" />
         </div>
         <div className="grid g4" style={{ marginTop: 16 }}>
-          <div className="field"><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
+          <div className="field"><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
           <div className="field"><label>{t("Captions")}</label><select name="captions" value={captionsOn === false ? "off" : "on"} onChange={(e) => setCaptionsOn(e.target.value === "on")}><option value="on">{t("Show captions")}</option><option value="off">{t("No captions")}</option></select></div>
           <div className="field"><label>{t("Name (optional)")}</label><input type="text" dir="auto" name="title" placeholder={t("e.g. Caramel cheesecake bars")} /></div>
           <div className="field"><label>{t("Length (s, max 30)")}</label><input type="number" name="target_seconds" min={3} max={30} placeholder={t("same")} /></div>
@@ -115,7 +115,7 @@ export default function RemakesPage() {
               : r.reference_url ? <img className="media vert" src={r.reference_url} alt="" />
               : <video className="media vert" src={r.source_url} preload="metadata" muted playsInline />}
             <span className="title" dir="auto">{r.title}</span>
-            <div className="row between"><Badge status={r.status} /><span className="muted small">{(MARKETS as any)[r.market]?.label || r.market}{r.owner ? ` · ${r.owner}` : ""}</span></div>
+            <div className="row between"><Badge status={r.status} /><span className="muted small"><Flag m={r.market} size={16} /> {(MARKETS as any)[r.market]?.label || r.market}{r.owner ? ` · ${r.owner}` : ""}</span></div>
             {r.error && <p className="small" style={{ color: "var(--bad)" }}>{r.error}</p>}
           </a>
         ))}

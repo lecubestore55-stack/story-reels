@@ -56,7 +56,7 @@ export default function SitesPage() {
         <div className="grid g3">
           <div className="field"><label>{t("Site address")}</label><input type="url" dir="ltr" required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://my-recipes.com" /></div>
           <div className="field"><label>{t("Name (for you)")}</label><input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("e.g. Polish recipes")} /></div>
-          <div className="field"><label>{t("Country of the site")}</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select></div>
+          <div className="field"><label>{t("Country of the site")}</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label}</option>)}</select></div>
           <div className="field"><label>{t("Category (optional, created if missing)")}</label><input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="e.g. Desery" /></div>
           <div className="field"><label>{t("When I click Publish")}</label><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="draft">{t("Save as draft (I check it in WordPress)")}</option><option value="publish">{t("Publish directly")}</option></select></div>
         </div>

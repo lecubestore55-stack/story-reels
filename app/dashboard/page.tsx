@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { StageTag, api, kfmt, postJson } from "../ui";
+import { Flag, MarketChip, StageTag, api, kfmt, postJson } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
@@ -12,7 +12,7 @@ interface Data { autopilot: { perPage: number; markets: { market: string; pages:
 
 const STAGES = ["progress", "ready", "scheduled", "posted", "viral", "skipped"];
 const STAGE_NAMES: Record<string, string> = { progress: "In progress", ready: "Ready to post", scheduled: "Scheduled", posted: "Posted", viral: "Viral", skipped: "Skipped" };
-const mLabel = (k: string) => (MARKETS as any)[k]?.label || k.toUpperCase();
+const mLabel = (k: string) => { const d = (MARKETS as any)[k]; return d ? `${d.flag} ${d.label}` : k.toUpperCase(); };
 
 export default function Dashboard() {
   const t = useT();
@@ -108,7 +108,7 @@ export default function Dashboard() {
               <div className="row" style={{ gap: 8, marginBottom: 10 }}>
                 {ap.markets.filter((m) => m.pages > 0 || m.started > 0).map((m) => (
                   <span key={m.market} className={`chip${m.left > 0 ? "" : " failed"}`}>
-                    {mLabel(m.market)}: {t("{p} pages × {n} = {c} reels today", { p: m.pages, n: ap.perPage, c: m.perDay })} · {t("{s} started", { s: m.started })}
+                    <Flag m={m.market} /> {(MARKETS as any)[m.market]?.label || m.market}: {t("{p} pages × {n} = {c} reels today", { p: m.pages, n: ap.perPage, c: m.perDay })} · {t("{s} started", { s: m.started })}
                   </span>
                 ))}
               </div>
@@ -155,7 +155,7 @@ export default function Dashboard() {
           <p className="muted small">{t("The Autopilot does not post on these pages any more, and moved their scheduled reels to another page of the country.")}</p>
           {d.pages.filter((p) => p.paused_at).map((p) => (
             <div key={p.id} className="posted">
-              <b dir="auto">{p.name}</b> <span className="chip">{mLabel(p.market)}</span>
+              <b dir="auto">{p.name}</b> <MarketChip m={p.market} />
               <span className="small" style={{ color: "var(--bad)" }}>{p.paused_reason}</span>
               {d.role === "admin" && <button className="link small" onClick={() => savePage(p.id, { pause: false })}>{t("Resume the page")}</button>}
             </div>
@@ -173,7 +173,7 @@ export default function Dashboard() {
                 const rs = all.filter((r) => r.market === k);
                 return (
                   <tr key={k} className={`clickable${f.market === k ? " on" : ""}`} onClick={() => setF({ ...f, market: f.market === k ? "" : k })}>
-                    <td><b>{mLabel(k)}</b></td>
+                    <td><b><Flag m={k} /> {(MARKETS as any)[k]?.label || k}</b></td>
                     <td>{rs.filter((r) => ["ready", "posted", "viral"].includes(r.stage)).length}</td>
                     <td>{rs.filter((r) => r.stage === "ready").length}</td>
                     <td>{rs.filter((r) => ["posted", "viral"].includes(r.stage)).length}</td>
@@ -209,7 +209,7 @@ export default function Dashboard() {
               <div className="info">
                 <div className="title" dir="auto">{r.dish || r.title}</div>
                 <div className="meta">
-                  <span className="chip">{mLabel(r.market)}</span>
+                  <MarketChip m={r.market} />
                   <StageTag stage={r.stage} />
                   {r.same_video > 0 && <span className="stage stage-dup">⚠ {t("Same video made {n}x", { n: r.same_video + 1 })}</span>}
                   {r.tags.map((x) => <span key={x} className="chip tagchip">#{x}</span>)}
@@ -257,7 +257,7 @@ export default function Dashboard() {
           {d.pages.map((p) => (
             <div key={p.id} className="page-item">
               <div>
-                <b dir="auto">{p.name}</b> <span className="chip">{mLabel(p.market)}</span>
+                <b dir="auto">{p.name}</b> <MarketChip m={p.market} />
                 {p.url && <a className="small" dir="ltr" href={p.url} target="_blank" rel="noreferrer"> ↗</a>}
                 <div className="muted small">{t("{n} reels posted", { n: p.posts })} · 🔥 {p.viral}{p.scheduled ? ` · 🕒 ${p.scheduled}` : ""}</div>
                 {p.paused_at && <div className="small bad-text">⛔ {t("Paused")}: {p.paused_reason}</div>}

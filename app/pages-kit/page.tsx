@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, postJson, usePolling } from "../ui";
+import { MarketChip, api, postJson, usePolling } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
@@ -10,7 +10,7 @@ interface Kit { count: number; id: string; profile_name: string; market: string;
 interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; role: string }
 
 const STEP_KEYS = ["created", "category", "picture", "bio", "address", "admin", "link"];
-const mLabel = (k: string) => (MARKETS as any)[k]?.label || k;
+const mLabel = (k: string) => { const d = (MARKETS as any)[k]; return d ? `${d.flag} ${d.label}` : k; };
 
 function Copy({ text }: { text: string }) {
   const t = useT();
@@ -63,7 +63,7 @@ export default function PagesKit() {
         <h2>{t("New set of pages")}</h2>
         <div className="grid g4">
           <div className="field"><label>{t("Facebook profile used")}</label><input type="text" dir="auto" required value={form.profile_name} onChange={(e) => setForm({ ...form, profile_name: e.target.value })} placeholder="Chaimae Damaoune" /></div>
-          <div className="field"><label>{t("Country of the pages")}</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
+          <div className="field"><label>{t("Country of the pages")}</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
           <div className="field"><label>{t("Theme (optional)")}</label><input type="text" dir="auto" value={form.niche} onChange={(e) => setForm({ ...form, niche: e.target.value })} placeholder={t("e.g. no-bake desserts")} /></div>
           <div className="field"><label>{t("How many pages")}</label><select value={form.count} onChange={(e) => setForm({ ...form, count: Number(e.target.value) })}><option value={3}>3</option><option value={2}>2</option><option value={1}>1</option></select></div>
         </div>
@@ -77,7 +77,7 @@ export default function PagesKit() {
           <div key={k.id} className="panel kit">
             <div className="row between">
               <div>
-                <h2 style={{ margin: 0 }} dir="auto">👤 {k.profile_name} <span className="chip">{mLabel(k.market)}</span></h2>
+                <h2 style={{ margin: 0 }} dir="auto">👤 {k.profile_name} <MarketChip m={k.market} /></h2>
                 <div className="muted small">{data.role === "admin" && `${k.owner} · `}{new Date(k.created_at).toLocaleDateString(t.lang === "ar" ? "ar-MA" : t.lang)}{k.niche && ` · ${k.niche}`} · {t("{d} of {n} pages ready", { d: done, n: k.pages.length || k.count })}</div>
               </div>
               <div className="row" style={{ gap: 8 }}>

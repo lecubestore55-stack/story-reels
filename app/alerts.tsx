@@ -4,8 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useT } from "./i18n";
+import { Flag } from "./ui";
 
-interface Item { id: string; page_name: string; title: string; plays?: number | null }
+interface Item { id: string; page_name: string; title: string; market?: string | null; plays?: number | null }
 interface Alerts { manual: boolean; posts: Item[]; links: Item[] }
 
 const SNOOZE_MIN = 10;
@@ -93,13 +94,13 @@ export function AlertCenter() {
         {a.links.length > 0 && (
           <>
             <div className="alert-big">🔥 {t("Add the recipe link now!")}</div>
-            <ul>{a.links.slice(0, 5).map((x) => <li key={x.id}><b>{x.page_name}</b> · {x.title} — {Number(x.plays || 0).toLocaleString()} {t("views")}</li>)}</ul>
+            <ul className="alert-list">{a.links.slice(0, 5).map((x) => <li key={x.id}>{x.market && <Flag m={x.market} size={18} />} <b>{x.page_name}</b> · {x.title} — {Number(x.plays || 0).toLocaleString()} {t("views")}</li>)}</ul>
           </>
         )}
         {posts.length > 0 && (
           <>
             <div className="alert-big">📤 {t("{n} reels to post now", { n: posts.length })}</div>
-            <ul>{posts.slice(0, 5).map((x) => <li key={x.id}><b>{x.page_name}</b> · {x.title}</li>)}</ul>
+            <ul className="alert-list">{posts.slice(0, 5).map((x) => <li key={x.id}>{x.market && <Flag m={x.market} size={18} />} <b>{x.page_name}</b> · {x.title}</li>)}</ul>
           </>
         )}
         <div className="row" style={{ gap: 10, justifyContent: "center", marginTop: 14 }}>

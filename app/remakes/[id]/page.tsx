@@ -298,7 +298,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
             : <video className="media vert" src={r.source_url} controls preload="metadata" playsInline />}
           {r.source_link && <a className="small" dir="ltr" href={r.source_link} target="_blank" rel="noreferrer" style={{ marginTop: 6, wordBreak: "break-all" }}>🔗 {r.source_link}</a>}
           <div className="grid g2 tight" style={{ marginTop: 10 }}>
-            <select value={r.market} onChange={(e) => patch({ market: e.target.value })} title={t("Country")}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label}</option>)}</select>
+            <select value={r.market} onChange={(e) => patch({ market: e.target.value })} title={t("Country")}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label}</option>)}</select>
             <input type="number" min={3} max={30} placeholder={t("length s")} defaultValue={r.target_seconds || ""} onBlur={(e) => patch({ target_seconds: Number(e.target.value) || null })} />
           </div>
           <button style={{ marginTop: 8, width: "100%" }} disabled={busy} onClick={() => run("analyze")}>{p ? t("Re-plan with Claude") : t("Plan with Claude")}</button>

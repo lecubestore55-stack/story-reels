@@ -1,5 +1,7 @@
 "use client";
 
+import { MARKETS } from "@/lib/remake/markets";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
 
@@ -110,3 +112,16 @@ export function StageTag({ stage }: { stage: string }) {
 }
 
 export const kfmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}K` : String(n));
+
+/** Country flag as an image (emoji flags don't show on Windows). Market ids are ISO country codes. */
+export function Flag({ m, size = 20 }: { m: string; size?: number }) {
+  const def = (MARKETS as Record<string, { label: string }>)[m];
+  if (!def) return null;
+  return <img className="flag" src={`/flags/${m}.svg`} alt={def.label} title={def.label} width={size} height={Math.round(size * 0.75)} loading="lazy" />;
+}
+
+/** Flag + country name, in a chip. */
+export function MarketChip({ m }: { m: string }) {
+  const def = (MARKETS as Record<string, { label: string }>)[m];
+  return <span className="chip market-chip"><Flag m={m} size={16} />{def?.label || m.toUpperCase()}</span>;
+}
