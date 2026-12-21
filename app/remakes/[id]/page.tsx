@@ -232,7 +232,8 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
     { label: "Plan", done: !!p },
     { label: "Image", done: !!r.reference_url },
     { label: "Video", done: !!r.video_url },
-    { label: "Voice", done: !!r.final_url },
+    // Voice inside the video model: the generated video already speaks, no voice step.
+    { label: "Voice", done: !!r.final_url || (r.voice_mode === "in_model" && !!r.video_url) },
     { label: "Post", done: posts.length > 0 },
   ];
   const now = steps.findIndex((s) => !s.done);
@@ -241,7 +242,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
     !p ? { label: "Plan with Claude", go: () => run("analyze") }
     : !r.reference_url ? { label: "Generate the image", go: () => run("image") }
     : !r.video_url ? { label: "Generate the video", go: () => run("video") }
-    : !r.final_url ? { label: "Add the voice", go: () => run("voice") }
+    : !r.final_url && r.voice_mode !== "in_model" ? { label: "Add the voice", go: () => run("voice") }
     : !r.wp?.link && canPublish ? { label: "Publish to the website", go: () => run("publish", { siteId }) }
     : !posts.length ? { label: "Mark as posted", go: () => document.querySelector(".panel.post")?.scrollIntoView({ behavior: "smooth" }) }
     : { label: "Download the final video", href: `${r.final_url}?download` };

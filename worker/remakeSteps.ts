@@ -196,8 +196,9 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   const r = await getRemake(id);
   if (!r.plan) throw new Error("Analyze the video first");
   if (!r.video_path) throw new Error("Generate the video first");
-  const text = r.plan.voice_text.replace(/\s+/g, " ").trim();
-  if (!text) throw new Error("The plan has no voice script");
+  // The full text, or else the timed lines of the script put together.
+  const text = (r.plan.voice_text || (r.plan.voice_script || []).map((l: any) => l.text).join(" ")).replace(/\s+/g, " ").trim();
+  if (!text) throw new Error("The plan has no voice script: click Re-plan with Claude (voice: Sounds only + ElevenLabs voice)");
   const n = Date.now().toString(36);
   let voiceRel = r.voice_path;
   let words = r.voice_words;
