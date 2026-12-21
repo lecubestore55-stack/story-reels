@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { api, kfmt, postJson } from "../ui";
 import { useT } from "../i18n";
+import { enableAlerts } from "../alerts";
 
 interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; scheduled_at: string; status: string; error: string | null; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; description: string; comment: string }
 interface Link { id: string; remake_id: string; page_name: string; page_url: string | null; reel_url: string | null; plays: number | null; title: string; message: string | null }
-interface Data { manual: boolean; later: number; due: Due[]; links: Link[] }
+interface Posted { id: string; remake_id: string; page_name: string; reel_url: string | null; plays: number | null; plays_checked_at: string | null; posted_at: string; title: string; threshold: number; connected: boolean }
+interface Data { manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
 
 function Copy({ text, label }: { text: string; label: string }) {
   const t = useT();
@@ -59,6 +61,37 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
   );
 }
 
+function PostedRow({ x, onDone }: { x: Posted; onDone: (d: Data) => void }) {
+  const t = useT();
+  const [v, setV] = useState("");
+  const [err, setErr] = useState("");
+  const save = async () => {
+    setErr("");
+    try { onDone(await postJson("/api/to-post", { postId: x.id, action: "views", plays: Number(v.replace(/[^0-9]/g, "")) })); setV(""); }
+    catch (e: any) { setErr(e.message); }
+  };
+  const pct = Math.min(100, Math.round(((x.plays || 0) / x.threshold) * 100));
+  return (
+    <div className="panel">
+      <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <div><b>{x.page_name}</b> · {x.title} <span className="muted small">· {new Date(x.posted_at).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></div>
+        {x.reel_url && <a className="btn" href={x.reel_url} target="_blank" rel="noreferrer">{t("Open the reel")} ↗</a>}
+      </div>
+      <div className="views-bar"><span style={{ width: `${pct}%` }} /></div>
+      <div className="row small" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <span><b>{kfmt(x.plays || 0)}</b> / {kfmt(x.threshold)} {t("views")} {x.connected ? <span className="muted">· {t("checked every hour")}</span> : null}</span>
+        {!x.connected && (
+          <span className="row" style={{ gap: 6 }}>
+            <input type="text" inputMode="numeric" dir="ltr" style={{ width: 110 }} value={v} placeholder={t("views now")} onChange={(e) => setV(e.target.value)} />
+            <button disabled={!v.trim()} onClick={save}>{t("Update")}</button>
+          </span>
+        )}
+      </div>
+      {err && <p className="bad small">{t(err)}</p>}
+    </div>
+  );
+}
+
 export default function ToPost() {
   const t = useT();
   const [d, setD] = useState<Data | null>(null);
@@ -82,7 +115,10 @@ export default function ToPost() {
 
   return (
     <main className="container">
-      <h1>📤 {t("To post")}</h1>
+      <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <h1>📤 {t("To post")}</h1>
+        <button onClick={enableAlerts}>🔔 {t("Turn on sound and alerts")}</button>
+      </div>
       {!d.manual && <p className="panel muted">{t("Posting is automatic (Settings → Facebook). This page only lists the link comments to add by hand.")}</p>}
       {msg && <p className="bad">{msg}</p>}
 
@@ -113,6 +149,14 @@ export default function ToPost() {
             </div>
           ))}
           {groups.length > 0 && d.later > 0 && <p className="muted small">{t("{n} more reels are planned for the next days.", { n: d.later })}</p>}
+        </section>
+      )}
+
+      {d.posted.length > 0 && (
+        <section>
+          <h2>👀 {t("Posted reels: watching the views")} ({d.posted.length})</h2>
+          <p className="muted small">{t("When a reel reaches the goal, a big alert with a sound asks you to add the recipe link. For pages not connected, open the reel and type its views here.")}</p>
+          {d.posted.map((x) => <PostedRow key={x.id} x={x} onDone={setD} />)}
         </section>
       )}
     </main>

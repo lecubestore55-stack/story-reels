@@ -2,7 +2,7 @@ import { json, route } from "@/lib/http";
 import { currentUser } from "@/lib/currentUser";
 import { one } from "@/lib/db";
 import { toPostList } from "@/lib/remake/toPost";
-import { markLinkDone, markPostedByHand } from "@/lib/remake/fbAuto";
+import { markLinkDone, markPostedByHand, setViewsByHand } from "@/lib/remake/fbAuto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +18,7 @@ export const POST = route(async (req: Request) => {
     [String(b.postId || ""), u.role, u.uid]);
   if (!own) throw Object.assign(new Error("Not found"), { status: 404 });
   if (b.action === "posted") await markPostedByHand(own.id, b.reelUrl);
+  else if (b.action === "views") await setViewsByHand(own.id, b.plays);
   else if (b.action === "link_done") await markLinkDone(own.id);
   else throw Object.assign(new Error("Unknown action"), { status: 400 });
   return json(await toPostList(u));

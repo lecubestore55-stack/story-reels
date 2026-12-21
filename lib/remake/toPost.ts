@@ -19,6 +19,13 @@ export async function toPostList(u: CurrentUser) {
        FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.link_state = 'pending' AND x.link_posted_at IS NULL
       ORDER BY x.plays DESC NULLS LAST LIMIT 100`, [u.role, u.uid]);
+  const posted = await q<any>(
+    `SELECT x.id, x.remake_id, x.page_name, x.reel_url, x.plays, x.plays_checked_at, x.posted_at, r.title,
+            COALESCE(p.threshold, 10000) AS threshold, (p.token IS NOT NULL AND p.token_error IS NULL) AS connected
+       FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
+      WHERE ${mine} AND x.status IN ('published','manual') AND x.link_posted_at IS NULL AND x.link_state IS DISTINCT FROM 'pending'
+        AND x.posted_at > now() - make_interval(days => COALESCE(p.track_days, 3))
+      ORDER BY x.posted_at DESC LIMIT 100`, [u.role, u.uid]);
   const later = await q<{ n: number }>(
     `SELECT count(*)::int AS n FROM remake_posts x JOIN remakes r ON r.id = x.remake_id
       WHERE ${mine} AND x.status = 'scheduled' AND x.scheduled_at >= now() + interval '2 days'`, [u.role, u.uid]);
@@ -37,6 +44,18 @@ export async function toPostList(u: CurrentUser) {
         comment: r?.caption ? captionComment(r.market, r.caption) : "",
       };
     })),
+    posted,
     links: await Promise.all(links.map(async (x) => ({ ...x, message: await linkMessage(x.remake_id).catch(() => null) }))),
   };
+}
+
+/** Light list for the alert shown on every page: reels to post now and link comments to add. */
+export async function toPostAlerts(u: CurrentUser) {
+  const posts = await q<any>(
+    `SELECT x.id, x.page_name, r.title FROM remake_posts x JOIN remakes r ON r.id = x.remake_id
+      WHERE ${mine} AND x.status = 'scheduled' AND x.scheduled_at <= now() ORDER BY x.scheduled_at LIMIT 20`, [u.role, u.uid]);
+  const links = await q<any>(
+    `SELECT x.id, x.page_name, x.plays, r.title FROM remake_posts x JOIN remakes r ON r.id = x.remake_id
+      WHERE ${mine} AND x.link_state = 'pending' AND x.link_posted_at IS NULL ORDER BY x.plays DESC NULLS LAST LIMIT 20`, [u.role, u.uid]);
+  return { manual: await manualMode(), posts, links };
 }

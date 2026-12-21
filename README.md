@@ -211,4 +211,7 @@ Reels and comments made by a Meta app in Development mode are only visible to th
 - Agents open **📤 To post**: download the video, copy the description, post the reel (turn on the AI label), copy the ingredients comment, then paste the reel link and press **Posted**.
 - The views are still read every hour. When a reel passes the page's goal, it shows in **To post → Add the link comment**: copy the text, edit the ingredients comment with it, press **Done**.
 
+- **Posted reels: watching the views** lists every reel still under its goal. Connected pages are checked every hour; for other pages the agent opens the reel and types its views.
+- A big alert with a sound (and a desktop notification, after **🔔 Turn on sound and alerts**) appears on every page when a reel must be posted now or needs its recipe link. **Later** hides it for 10 minutes.
+
 When the app is Live, switch the setting to **Automatic**.

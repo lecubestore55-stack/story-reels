@@ -130,6 +130,16 @@ export async function markPostedByHand(postId: string, reelUrl: string) {
   if (!r) throw new MetaError("This reel is not waiting to be posted any more", undefined, 409);
 }
 
+/** Views typed by the agent (pages not connected to the API). Past the page goal, the reel asks for its link comment. */
+export async function setViewsByHand(postId: string, plays: number) {
+  const n = Math.round(Number(plays));
+  if (!Number.isFinite(n) || n < 0 || n > 2_000_000_000) throw new MetaError("Type the number of views", undefined, 400);
+  await q(
+    `UPDATE remake_posts x SET plays=$2, plays_checked_at=now(),
+            link_state = CASE WHEN x.link_posted_at IS NULL AND $2 >= COALESCE(p.threshold, 10000) THEN 'pending' ELSE x.link_state END
+       FROM fb_pages p WHERE x.id::text=$1 AND p.id = x.page_id AND x.status IN ('published','manual')`, [postId, n]);
+}
+
 /** The agent added the link comment by hand. */
 export async function markLinkDone(postId: string) {
   await q(`UPDATE remake_posts SET link_posted_at=now(), link_state='posted' WHERE id::text=$1`, [postId]);
