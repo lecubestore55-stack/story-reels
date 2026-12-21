@@ -202,3 +202,13 @@ Autopilot upload or the normal upload. The worker downloads each video with **yt
 Dockerfile), and the reel's description becomes the recipe text. The same link is never imported twice.
 If a site asks to log in for some reels, paste a cookies.txt (Netscape format) in Settings → Reel links,
 from a separate account made for this.
+
+## Posting by hand (until the Meta app is Live)
+
+Reels and comments made by a Meta app in Development mode are only visible to the app's role users. Until the app is Live, keep **Settings → Facebook → How reels get posted** on **By hand** (the default):
+
+- The Autopilot and the "post on page" button still plan each reel on a page and a time (2 per page per day).
+- Agents open **📤 To post**: download the video, copy the description, post the reel (turn on the AI label), copy the ingredients comment, then paste the reel link and press **Posted**.
+- The views are still read every hour. When a reel passes the page's goal, it shows in **To post → Add the link comment**: copy the text, edit the ingredients comment with it, press **Done**.
+
+When the app is Live, switch the setting to **Automatic**.

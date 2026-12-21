@@ -134,7 +134,7 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
         <div key={x.id} className="posted">
           <span>{x.status === "scheduled" ? "🕒" : x.status === "failed" ? "❌" : ["publishing", "processing"].includes(x.status) ? "⏫" : x.link_posted_at ? "🔥" : "📤"} <b dir="auto">{x.page_name}</b> · {x.posted_by}</span>
           <span className={`post-status${x.status === "failed" ? " failed" : ""}`}>
-            {x.status === "scheduled" ? t("Will be posted automatically: {time}", { time: fmt(x.scheduled_at) })
+            {x.status === "scheduled" ? <>{t("Planned: {time}", { time: fmt(x.scheduled_at) })} · <a href="/to-post">📤 {t("To post")}</a></>
               : x.status === "publishing" ? t("Sending to Facebook…")
               : x.status === "processing" ? t("Facebook is processing the reel…")
               : x.status === "failed" ? `${t("Failed")}: ${x.error}`

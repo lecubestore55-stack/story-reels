@@ -9,8 +9,12 @@ import { decrypt, encrypt } from "@/lib/secrets";
 import { MetaError, comment, editComment, graph, longLived, managedPages, publishReel, reelPlays, reelState, videoIdFromUrl } from "@/lib/meta";
 import { getRemake } from "./store";
 import { captionComment, captionDescription, captionLinkComment } from "./comment";
+import { getIntegrations } from "@/lib/settings";
 
 const HOUR = 3600_000;
+
+/** Posting by hand (To post page) until the Meta app is Live: reels and comments made by an app in Development mode stay hidden from the public. */
+export const manualMode = async () => (await getIntegrations()).fbMode !== "api";
 
 /** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
 export async function importPages(userToken: string, alreadyLong = false) {
@@ -53,7 +57,7 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
   const p = await pageOf(pageId);
   const rows = await q<{ t: Date }>(
     `SELECT COALESCE(scheduled_at, posted_at) AS t FROM remake_posts
-      WHERE page_id=$1 AND status IN ('scheduled','publishing','processing','published') AND ($2::text IS NULL OR id::text <> $2)
+      WHERE page_id=$1 AND status IN ('scheduled','publishing','processing','published','manual') AND ($2::text IS NULL OR id::text <> $2)
         AND COALESCE(scheduled_at, posted_at) > $3::timestamptz - interval '1 day'`,
     [pageId, excludePostId || null, wanted.toISOString()],
   );
@@ -75,7 +79,7 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
 export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string, maxPerDay?: number) {
   const p = await pageOf(pageId);
   if (p.paused_at) throw new MetaError(`The page "${p.name}" is paused (${p.paused_reason || "low views"}). Choose another page or resume it on the Dashboard.`);
-  if (!p.token) throw new MetaError(`The page "${p.name}" is not connected to Facebook yet (Dashboard → Facebook pages → Connect).`);
+  if (!p.token && !(await manualMode())) throw new MetaError(`The page "${p.name}" is not connected to Facebook yet (Dashboard → Facebook pages → Connect).`);
   const r = await getRemake(remakeId);
   if (!r.final_path && !r.video_path) throw new MetaError("Make the video first");
   if (!r.caption) throw new MetaError("The Facebook description is not written yet");
@@ -86,7 +90,7 @@ export async function schedulePost(remakeId: string, pageId: string, uid: string
 }
 
 /** The link comment (tease + link + like line) above the ingredients. */
-async function linkMessage(remakeId: string) {
+export async function linkMessage(remakeId: string) {
   const r = await getRemake(remakeId);
   const url = (r.plan as any)?.article_url;
   if (!url || !r.caption) return null;
@@ -116,9 +120,25 @@ export async function linkManualPost(postId: string, reelUrl: string | null) {
   await q(`UPDATE remake_posts SET fb_video_id=$2 WHERE id::text=$1 AND status='manual'`, [postId, id]);
 }
 
+/** Posted by hand: the agent pasted the reel link. Views are then tracked like any reel. */
+export async function markPostedByHand(postId: string, reelUrl: string) {
+  const url = String(reelUrl || "").trim();
+  if (!/^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.watch)\//i.test(url)) throw new MetaError("Paste the reel link from Facebook (https://www.facebook.com/reel/…)", undefined, 400);
+  const r = await one<any>(
+    `UPDATE remake_posts SET status='manual', posted_at=now(), reel_url=$2, fb_video_id=$3, error=NULL
+      WHERE id::text=$1 AND status IN ('scheduled','failed') RETURNING id`, [postId, url, videoIdFromUrl(url)]);
+  if (!r) throw new MetaError("This reel is not waiting to be posted any more", undefined, 409);
+}
+
+/** The agent added the link comment by hand. */
+export async function markLinkDone(postId: string) {
+  await q(`UPDATE remake_posts SET link_posted_at=now(), link_state='posted' WHERE id::text=$1`, [postId]);
+}
+
 // ---------------------------------------------------------------- worker tick (every minute)
 
 async function publishDue() {
+  if (await manualMode()) return; // agents post by hand from the To post page
   for (let i = 0; i < 3; i++) {
     const x = await one<any>(
       `UPDATE remake_posts SET status='publishing', attempts=attempts+1, error=NULL
@@ -192,7 +212,7 @@ async function trackViews() {
       if (plays === null) continue;
       await q(`UPDATE remake_posts SET plays=$2 WHERE id=$1`, [x.id, plays]);
       if (plays < x.threshold || x.link_posted_at || x.link_state === "pending") continue;
-      if (x.auto_link && x.fb_comment_id) {
+      if (x.auto_link && x.fb_comment_id && !(await manualMode())) {
         await addLinkNow(x.id).then(() => console.log(`[fb] link added on ${x.page_name} (${plays} plays)`))
           .catch(async (e) => { await q(`UPDATE remake_posts SET link_state=COALESCE(link_state,'pending'), error=$2 WHERE id=$1`, [x.id, e.message]); });
       } else {

@@ -11,7 +11,7 @@ import { freeSlot, schedulePost } from "./fbAuto";
 
 const MAX_TRIES = 3;
 /** A page the Autopilot can post on: connected, token working, not paused. */
-const ACTIVE = `p.token IS NOT NULL AND p.token_error IS NULL AND p.paused_at IS NULL`;
+const ACTIVE = `p.paused_at IS NULL AND (COALESCE((SELECT value->>'fbMode' FROM app_settings WHERE key='integrations'), 'manual') <> 'api' OR (p.token IS NOT NULL AND p.token_error IS NULL))`;
 
 /** Local hour and the start of the local day, in the autopilot's time zone. */
 function localNow(tz: string) {

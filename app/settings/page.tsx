@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, postJson } from "../ui";
+import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 type Role = { provider: "kie" | "yir"; model: string; template: string };
@@ -10,7 +11,7 @@ interface S {
   pageAdmin: { name: string; url: string; note: string };
   downloadCookies: string; hasDownloadCookies: boolean;
   autopilot: { perPage: number; healthReels: number; healthViews: number; on: boolean; from: number; to: number; tz: string; perDay: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean };
-  metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string;
+  metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string; fbMode: "manual" | "api";
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   voices: { name: string; id: string; market: string }[];
@@ -144,6 +145,7 @@ function VoicesBox({ s, setS }: { s: S; setS: (s: S) => void }) {
 }
 
 export default function SettingsPage() {
+  const t = useT();
   const [s, setS] = useState<S | null>(null);
   const [kieKey, setKieKey] = useState("");
   const [yirKey, setYirKey] = useState("");
@@ -258,6 +260,13 @@ export default function SettingsPage() {
       <div className="panel">
         <h2>Facebook (Meta app): automatic posting</h2>
         <p className="muted small">Used to post reels on your pages, read their views and add the link comment. Setup steps are in the README (section "Automatic Facebook posting"). After saving, connect the pages on the Dashboard.</p>
+        <div className="field">
+          <label>{t("How reels get posted")}</label>
+          <select value={s.fbMode || "manual"} onChange={(e) => setS({ ...s, fbMode: e.target.value as S["fbMode"] })}>
+            <option value="manual">{t("By hand: the platform prepares each reel, agents post it from the To post page (until the Meta app is Live)")}</option>
+            <option value="api">{t("Automatic: the Meta app posts (the app must be Live, or reels stay hidden from the public)")}</option>
+          </select>
+        </div>
         <div className="grid g4">
           <div className="field"><label>App ID</label><input type="text" value={s.metaAppId || ""} placeholder="1234567890" onChange={(e) => setS({ ...s, metaAppId: e.target.value })} /></div>
           <div className="field">

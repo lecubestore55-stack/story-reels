@@ -438,3 +438,13 @@ html[data-theme=dark] input[type=datetime-local] { color-scheme: dark; }
 /* ---------- autopilot ---------- */
 .autopanel { border-color: color-mix(in srgb, var(--info) 55%, var(--line)); }
 .autobar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+/* To post (posting by hand) */
+.to-post.late { border-color: var(--warn); }
+.to-post-body { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+.to-post-body video { width: 180px; max-height: 320px; border-radius: 10px; background: #000; }
+.to-post-steps { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
+.step-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.step-line input { flex: 1; min-width: 200px; }
+.step-line .num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex: none; }
+@media (max-width: 640px) { .to-post-body video { width: 100%; max-height: 420px; } }
