@@ -42,6 +42,15 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
     const url = b.fb_url.trim();
     if (url && !/^https?:\/\/(www\.|m\.|web\.)?facebook\.com\//i.test(url)) return fail("Paste the link of the page on facebook.com");
     await setPage(k.id, idx, { fb_url: url || null, steps: { ...(p.steps || {}), link: !!url } });
+    // Saved with a link: the page joins the agent's pages (Dashboard), ready for the Autopilot and the To post page.
+    if (url && b.publish) {
+      const mine = await one<{ id: string; created_by: string }>(`SELECT id, created_by FROM fb_pages WHERE lower(name) = lower($1)`, [p.name]);
+      if (mine && mine.created_by !== k.owner_id && u.role !== "admin") return fail("A page with this name already exists in the platform");
+      const row = mine
+        ? await one<{ id: string }>(`UPDATE fb_pages SET url=$2, market=$3 WHERE id=$1 RETURNING id`, [mine.id, url, k.market])
+        : await one<{ id: string }>(`INSERT INTO fb_pages(name, market, url, created_by) VALUES ($1,$2,$3,$4) RETURNING id`, [p.name, k.market, url, k.owner_id]);
+      await setPage(k.id, idx, { fb_page_id: row!.id, published_at: new Date().toISOString() });
+    }
   }
   return json({ kits: await kitsFor(u) });
 });

@@ -506,4 +506,9 @@ export const DICT: Record<string, [string, string]> = {
   "✍️ Caption": ["✍️ Légende", "✍️ الوصف"],
   "🎙️ Voice": ["🎙️ Voix", "🎙️ الصوت"],
   "📄 New pages": ["📄 Nouvelles pages", "📄 صفحات جداد"],
+  "Save and add to my pages": ["Enregistrer et ajouter à mes pages", "سجل وزيدها للصفحات ديالي"],
+  "Saved": ["Enregistré", "تسجلات"],
+  "Added to your pages: the Autopilot can now plan reels on it.": ["Ajoutée à vos pages : l'Autopilot peut maintenant y prévoir des reels.", "تزادت للصفحات ديالك: الأوتوبايلوت يقدر دابا يبرمج عليها الريلز."],
+  "See it on the Dashboard": ["La voir dans le tableau de bord", "شوفها فلوحة التحكم"],
+  "A page with this name already exists in the platform": ["Une page avec ce nom existe déjà dans la plateforme", "كاينة صفحة بهاد السمية ديجا فالمنصة"],
 };

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MarketChip, api, postJson, usePolling } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
-interface KitPage { name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
+interface KitPage { fb_page_id?: string | null; name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
 interface Kit { count: number; id: string; profile_name: string; market: string; niche: string; status: string; error: string | null; pages: KitPage[]; owner: string; busy: number; created_at: string }
 interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; role: string }
 
@@ -16,6 +16,22 @@ function Copy({ text }: { text: string }) {
   const t = useT();
   const [ok, setOk] = useState(false);
   return <button className="link small" onClick={async () => { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1400); }}>{ok ? `✓ ${t("Copied")}` : t("Copy")}</button>;
+}
+
+function LinkSave({ url, added, onSave }: { url: string; added: boolean; onSave: (url: string) => Promise<void> | void }) {
+  const t = useT();
+  const [v, setV] = useState(url);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setV(url), [url]);
+  const changed = v.trim() !== url;
+  return (
+    <div className="kp-link">
+      <input type="url" dir="ltr" placeholder="https://www.facebook.com/…" value={v} onChange={(e) => setV(e.target.value)} />
+      <button className="primary" disabled={!v.trim() || busy || (added && !changed)} onClick={async () => { setBusy(true); try { await onSave(v.trim()); } finally { setBusy(false); } }}>
+        {added && !changed ? `✓ ${t("Saved")}` : `💾 ${t("Save and add to my pages")}`}
+      </button>
+    </div>
+  );
 }
 
 export default function PagesKit() {
@@ -117,7 +133,7 @@ export default function PagesKit() {
                           {s === "link" ? (
                             <div style={{ width: "100%" }}>
                               <div>{stepText(s, p)}</div>
-                              <input type="url" dir="ltr" placeholder="https://www.facebook.com/…" defaultValue={p.fb_url || ""} onBlur={(e) => e.target.value !== (p.fb_url || "") && patch(k.id, { idx: i, fb_url: e.target.value })} />
+                              <LinkSave url={p.fb_url || ""} added={!!p.fb_page_id} onSave={(url) => patch(k.id, { idx: i, fb_url: url, publish: true })} />
                             </div>
                           ) : (
                             <label className="check" style={{ marginTop: 0 }}>
@@ -128,7 +144,8 @@ export default function PagesKit() {
                         </li>
                       ))}
                     </ol>
-                    {all && <div className="alert ok" style={{ margin: 0 }}>✅ {t("Page ready. Tell the admin: he connects it on the Dashboard (Connect Facebook pages).")}</div>}
+                    {p.fb_page_id ? <div className="alert ok" style={{ margin: 0 }}>✅ {t("Added to your pages: the Autopilot can now plan reels on it.")} <a href="/dashboard">{t("See it on the Dashboard")}</a></div>
+                      : all && <div className="alert ok" style={{ margin: 0 }}>✅ {t("Page ready. Tell the admin: he connects it on the Dashboard (Connect Facebook pages).")}</div>}
                   </div>
                 );
               })}

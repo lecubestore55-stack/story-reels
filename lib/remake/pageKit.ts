@@ -151,6 +151,8 @@ export async function kitsFor(u: { role: string; uid: string }) {
             (SELECT count(*)::int FROM jobs j WHERE j.kit_id = k.id AND j.status IN ('queued','running')) AS busy
        FROM page_kits k LEFT JOIN users us ON us.id::text = k.owner_id
       WHERE ($1 = 'admin' OR k.owner_id = $2) ORDER BY k.created_at DESC LIMIT 100`, [u.role, u.uid]);
-  return rows.map((k) => ({ ...k, pages: (k.pages || []).map((p: any) => ({ ...p, logo_url: fileUrl(p.logo_path) })) }));
+  // Older plans may still hold a stray foreign character: clean it on the way out.
+  const clean = (m: string, p: any) => Object.fromEntries(TEXT_FIELDS.map((f) => [f, typeof p[f] === "string" && stray(m, p[f]) ? strip(m, p[f]) : p[f]]));
+  return rows.map((k) => ({ ...k, pages: (k.pages || []).map((p: any) => ({ ...p, ...clean(k.market, p), logo_url: fileUrl(p.logo_path) })) }));
 }
 
