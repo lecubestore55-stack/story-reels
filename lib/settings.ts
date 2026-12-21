@@ -96,7 +96,7 @@ export const DEFAULTS: Integrations = {
   captionsDefault: { on: true, pos: "top" },
   metaAppId: process.env.META_APP_ID || "",
   metaAppSecret: "",
-  metaGraphVersion: "v25.0",
+  metaGraphVersion: "v27.0",
   metaConfigId: "",
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },

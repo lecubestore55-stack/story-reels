@@ -13,8 +13,11 @@ async function base() {
 }
 
 /** One Graph API call. Errors come back as MetaError with Meta's own message. */
-export async function graph(method: "GET" | "POST" | "DELETE", path: string, params: Record<string, string | number | boolean | undefined> = {}) {
-  const { url } = await base();
+export async function graph(method: "GET" | "POST" | "DELETE", path: string, params: Record<string, string | number | boolean | undefined> = {}, minVersion?: string) {
+  let { url } = await base();
+  // Some fields need a recent Graph version (e.g. the AI label, v27): use it even if Settings has an older one.
+  const cur = url.match(/\/v(\d+)\.\d+$/)?.[1];
+  if (minVersion && cur && Number(cur) < Number(minVersion.slice(1).split(".")[0])) url = url.replace(/\/v\d+\.\d+$/, `/${minVersion}`);
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined) qs.set(k, String(v));
   const res = await fetch(method === "GET" ? `${url}${path}?${qs}` : `${url}${path}`, {
@@ -101,6 +104,13 @@ export async function reelPlays(videoId: string, token: string): Promise<number 
   const val = (name: string) => r.data?.find((m: any) => m.name === name)?.values?.[0]?.value;
   const v = val("fb_reels_total_plays") ?? val("blue_reels_play_count");
   return typeof v === "number" ? v : null;
+}
+
+/** Add Meta's "AI info" label to the Page post of a reel (Graph API v27+: is_ai_generated on the post). */
+export async function labelAi(videoId: string, token: string) {
+  const v = await graph("GET", `/${videoId}`, { fields: "post_id", access_token: token }).catch(() => ({} as any));
+  const target = v.post_id || videoId;
+  await graph("POST", `/${target}`, { is_ai_generated: true, access_token: token }, "v27.0");
 }
 
 export const comment = async (objectId: string, token: string, message: string) =>
