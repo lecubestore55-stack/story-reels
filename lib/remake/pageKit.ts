@@ -3,6 +3,8 @@ import { z } from "zod";
 import { one, q } from "@/lib/db";
 import { getIntegrations } from "@/lib/settings";
 import { submitGen, waitGen } from "@/lib/ai/gen";
+import { config } from "@/lib/config";
+import { firstImageUrl, falError, run as falRun } from "@/lib/ai/fal";
 import { downloadTo, fileUrl } from "@/lib/storage";
 import { brainJson } from "./brain";
 import { market as marketDef } from "./markets";
@@ -41,9 +43,9 @@ const strip = (market: string, v: string) => [...v].map((c) => (stray(market, c)
 /** User-facing message for an image provider error. */
 function logoError(e: any) {
   const m = String(e?.message || e);
-  if (/401|unauthori[sz]ed|authentication failed|invalid api key/i.test(m)) return "The image service refused the key (401). The admin must check the kie.ai key in Settings, or pick another image provider.";
-  if (/402|credit|balance|insufficient/i.test(m)) return "No credits left on the image service. The admin must top up, or pick another image provider in Settings.";
-  return m.slice(0, 300);
+  if (/401|unauthori[sz]ed|authentication failed|invalid api key/i.test(m)) return "The image services refused the keys (401). The admin must check the fal.ai and kie.ai keys in Settings.";
+  if (/402|credit|balance|insufficient/i.test(m)) return "No credits left on the image services. The admin must top up fal.ai or kie.ai.";
+  return `All the image services failed. ${m}`.slice(0, 300);
 }
 
 export async function kitPlan(kitId: string) {
@@ -88,6 +90,13 @@ async function setPage(kitId: string, idx: number, fields: object) {
   await q(`UPDATE page_kits SET pages = jsonb_set(pages, ARRAY[$2::text], (pages->$2::int) || $3::jsonb) WHERE id=$1`, [kitId, String(idx), JSON.stringify(fields)]);
 }
 
+// A page logo doesn't need a top model: try the cheapest first, and the next one if a service fails
+// (wrong key, no credits, down). Each entry is skipped when its key is missing.
+const LOGO_MODELS = [
+  { name: "fal-flux-schnell", endpoint: process.env.FAL_LOGO_MODEL || "fal-ai/flux/schnell", priceUsd: Number(process.env.FAL_LOGO_PRICE_USD || 0.003), input: (prompt: string) => ({ prompt, image_size: "square_hd", num_images: 1 }) },
+  { name: "fal-seedream-lite", endpoint: process.env.FAL_SEEDREAM_T2I || "fal-ai/bytedance/seedream/v5/lite/text-to-image", priceUsd: Number(process.env.FAL_SEEDREAM_PRICE_USD || 0.035), input: (prompt: string) => ({ prompt, image_size: "square_hd", num_images: 1 }) },
+];
+
 export async function kitLogo(kitId: string, idx: number) {
   const k = await one<any>(`SELECT * FROM page_kits WHERE id=$1`, [kitId]);
   const p = k?.pages?.[idx];
@@ -95,17 +104,38 @@ export async function kitLogo(kitId: string, idx: number) {
   const s = await getIntegrations();
   const n = (p.logo_n || 0) + 1;
   await setPage(kitId, idx, { logo_state: "making", logo_error: null });
-  try {
-    const task = await submitGen(s, "image", { prompt: p.logo_prompt, aspect: "1:1" }, `kit_${kitId}_${idx}_${n}`);
-    const url = await waitGen(s, task, 8 * 60_000);
-    const rel = `pagekits/${kitId}/logo_${idx}_${n}.png`;
-    await downloadTo(url, rel);
-    await setPage(kitId, idx, { logo_path: rel, logo_state: "done", logo_n: n });
-    await logUsage({ userId: k.owner_id, remakeId: null, kind: "page", provider: task.provider, model: s.image.model, costUsd: s.prices.imageUsd });
-  } catch (e: any) {
-    await setPage(kitId, idx, { logo_state: "failed", logo_error: logoError(e), logo_n: n });
-    throw e;
+  const rel = `pagekits/${kitId}/logo_${idx}_${n}.png`;
+  const prompt = `${p.logo_prompt}. Simple flat logo, centered, plain background, square.`;
+  const errors: string[] = [];
+  const tries: { label: string; go: () => Promise<{ url: string; provider: string; model: string; costUsd: number }> }[] = [];
+  if (config.falKey) for (const m of LOGO_MODELS) tries.push({
+    label: m.name,
+    go: async () => ({ url: firstImageUrl(await falRun(m.endpoint, m.input(prompt))), provider: "fal", model: m.endpoint, costUsd: m.priceUsd }),
+  });
+  const mainKey = s.image.provider === "kie" ? s.kieApiKey : s.yirApiKey;
+  if (mainKey) tries.push({
+    label: `${s.image.provider} ${s.image.model}`,
+    go: async () => {
+      const task = await submitGen(s, "image", { prompt, aspect: "1:1" }, `kit_${kitId}_${idx}_${n}`);
+      return { url: await waitGen(s, task, 8 * 60_000), provider: task.provider, model: s.image.model, costUsd: s.prices.imageUsd };
+    },
+  });
+  for (const t of tries) {
+    try {
+      const r = await t.go();
+      await downloadTo(r.url, rel);
+      await setPage(kitId, idx, { logo_path: rel, logo_state: "done", logo_n: n });
+      await logUsage({ userId: k.owner_id, remakeId: null, kind: "page", provider: r.provider as any, model: r.model, costUsd: r.costUsd });
+      return;
+    } catch (e: any) {
+      const msg = t.label.startsWith("fal") ? falError(e) : String(e?.message || e);
+      errors.push(`${t.label}: ${msg}`);
+      console.error(`[pagekit] logo with ${t.label} failed: ${msg}`);
+    }
   }
+  const last = errors.length ? errors[errors.length - 1] : "no image service has a key";
+  await setPage(kitId, idx, { logo_state: "failed", logo_error: tries.length ? logoError({ message: errors.join(" | ") }) : "No image service is set up. The admin must add a fal.ai or kie.ai key in Settings.", logo_n: n });
+  throw new Error(`All logo services failed: ${last}`);
 }
 
 export async function enqueueKit(type: "page_kit_plan" | "page_kit_logo", kitId: string, payload: object = {}) {
