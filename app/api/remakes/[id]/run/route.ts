@@ -1,3 +1,4 @@
+import { imageModel } from "@/lib/ai/imageModels";
 import { fail, json, route } from "@/lib/http";
 import { enqueueRemake } from "@/lib/jobs";
 import { getRemake, setRemake } from "@/lib/remake/store";
@@ -23,8 +24,10 @@ export const POST = route(async (req: Request, { params }: { params: Promise<{ i
     await enqueueRemake("remake_analyze", id);
   } else if (step === "image") {
     if (!r.plan) return fail("Analyze the video first");
-    if (s[s.image.provider === "kie" ? "kieApiKey" : "yirApiKey"] === "") return fail(`Add your ${s.image.provider} key on the Settings page`);
-    await setRemake(id, { status: "image_generating", error: null, image_attempt: r.image_attempt + 1, provider_task: null });
+    const model = body.imageModel === undefined ? r.image_model : (imageModel(body.imageModel)?.id || null);
+    if (model && !s.kieApiKey) return fail("Add your kie key on the Settings page");
+    if (!model && s[s.image.provider === "kie" ? "kieApiKey" : "yirApiKey"] === "") return fail(`Add your ${s.image.provider} key on the Settings page`);
+    await setRemake(id, { status: "image_generating", error: null, image_attempt: r.image_attempt + 1, provider_task: null, image_model: model });
     await enqueueRemake("remake_image", id);
   } else if (step === "video") {
     if (!r.reference_path) return fail("Make or upload the reference image first");

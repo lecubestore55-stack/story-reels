@@ -1,0 +1,23 @@
+// The 3 image models offered for the reference image (top of the Image Arena text-to-image board, Dec 2026),
+// all run on kie.ai with the same key. "" = the model chosen on the Settings page.
+// Prices are kie.ai list prices at that resolution; check https://kie.ai/pricing if they change.
+export interface ImageModelChoice {
+  id: string;
+  label: string;
+  maker: string;
+  note: string;
+  model: string;
+  template: Record<string, unknown>;
+  priceUsd: number;
+}
+
+export const IMAGE_MODELS: ImageModelChoice[] = [
+  { id: "gpt-image-2.6", label: "GPT Image 2.6", maker: "OpenAI", note: "Best quality", model: "gpt-image-2.6",
+    template: { prompt: "{{prompt}}", aspect_ratio: "9:16" }, priceUsd: 0.05 },
+  { id: "nano-banana-3", label: "Nano Banana 3", maker: "Google", note: "Very realistic food", model: "nano-banana-3",
+    template: { prompt: "{{prompt}}", aspect_ratio: "9:16", resolution: "1K" }, priceUsd: 0.02 },
+  { id: "seedream-5.5", label: "Seedream 5.5", maker: "ByteDance", note: "Cheapest", model: "seedream/5-5-text-to-image",
+    template: { prompt: "{{prompt}}", aspect_ratio: "9:16", size: "2K" }, priceUsd: 0.0315 },
+];
+
+export const imageModel = (id: string | null | undefined) => IMAGE_MODELS.find((m) => m.id === id) || null;

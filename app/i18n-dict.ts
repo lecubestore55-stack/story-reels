@@ -513,4 +513,10 @@ export const DICT: Record<string, [string, string]> = {
   "A page with this name already exists in the platform": ["Une page avec ce nom existe déjà dans la plateforme", "كاينة صفحة بهاد السمية ديجا فالمنصة"],
   "This profile reads the views of the reels automatically.": ["Ce profil lit automatiquement les vues des reels.", "هاد البروفايل هو اللي كيقرا المشاهدات ديال الريلز أوتوماتيك."],
   "To read the views automatically: add {name} as admin of this page, then the admin clicks Connect.": ["Pour lire les vues automatiquement : ajoutez {name} comme admin de cette page, puis l'admin clique sur Connecter.", "باش تتقرا المشاهدات أوتوماتيك: زيد {name} admin فهاد الصفحة، ومن بعد الأدمين يضغط Connect."],
+  "Image model": ["Modèle d'image", "موديل الصورة"],
+  "Default": ["Par défaut", "العادي"],
+  "Best quality": ["Meilleure qualité", "أحسن جودة"],
+  "Very realistic food": ["Nourriture très réaliste", "ماكلة واقعية بزاف"],
+  "Cheapest": ["Le moins cher", "الأرخص"],
+  "Waiting for the site to pick it up (under a minute with plugin 1.2, else within 5 minutes).": ["En attente du site (moins d'une minute avec le plugin 1.2, sinon dans les 5 minutes).", "كنتسناو الموقع ياخدها (أقل من دقيقة مع plugin 1.2، وإلا فـ 5 دقايق)."],
 };

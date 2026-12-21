@@ -5,7 +5,7 @@
 import { one, q } from "@/lib/db";
 import { enqueueRemake } from "@/lib/jobs";
 import { getIntegrations, type Integrations } from "@/lib/settings";
-import { usableSites } from "@/lib/wpSites";
+import { pokeSite, usableSites } from "@/lib/wpSites";
 import { getRemake, setRemake, type RemakeRow } from "./store";
 import { freeSlot, schedulePost } from "./fbAuto";
 
@@ -93,6 +93,11 @@ async function advance(s: Integrations, id: string) {
     if (site && r.wp?.state !== "done") {
       if (r.wp?.state === "queued") {
         if (Date.now() - new Date(r.wp.at).getTime() > 2 * 3600_000) return stop(id, `The site ${site.name} did not pick up the recipe for 2 hours: check its plugin.`);
+        // Ask the site again every 5 minutes (instant sync, plugin 1.2.0+).
+        if (!r.wp.pokedAt || Date.now() - new Date(r.wp.pokedAt).getTime() > 5 * 60_000) {
+          await setRemake(id, { wp: { ...r.wp, pokedAt: new Date().toISOString() } });
+          pokeSite(site).catch(() => {});
+        }
         return setRemake(id, { auto_note: `waiting for ${site.name}…` });
       }
       if (r.wp?.state === "error" && (r.auto_tries?.website || 0) >= MAX_TRIES) return stop(id, `WordPress: ${r.wp.error || "error"}`);

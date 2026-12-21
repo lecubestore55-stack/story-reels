@@ -14,8 +14,9 @@ export async function submitGen(
   role: "image" | "video",
   vars: { prompt: string; image_url?: string; duration?: number; aspect?: string },
   idempotencyKey: string,
+  override?: GenRole,
 ): Promise<ProviderTask> {
-  const r: GenRole = s[role];
+  const r: GenRole = override || s[role];
   let filled = fillTemplate(r.template, { model: r.model, prompt: vars.prompt, image_url: vars.image_url || "", duration: vars.duration ?? 8 });
   // e.g. square page logos with a template made for 9:16 reference images
   if (vars.aspect) {

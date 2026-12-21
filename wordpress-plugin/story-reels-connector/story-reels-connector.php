@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Story Reels Connector
  * Description: Receives recipe articles from your Story Reels platform: creates or updates the post, with the reference image as featured image, and sends the link back. Your site asks the platform (every 5 minutes or "Sync now"), so bot protection on the site does not block it.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 5.6
  * Requires PHP: 7.4
  */
@@ -99,6 +99,25 @@ register_deactivation_hook(__FILE__, function () {
     wp_clear_scheduled_hook(SRC_HOOK);
 });
 add_action(SRC_HOOK, 'src_sync');
+
+/*
+ * Instant publishing: the platform calls this right after it queues an article, so the site doesn't
+ * wait for WordPress cron (which only runs when the site gets visits). Same key as the feed.
+ */
+add_action('rest_api_init', function () {
+    register_rest_route('story-reels/v1', '/sync', [
+        'methods'             => 'POST',
+        'permission_callback' => function ($req) {
+            $o = src_opts();
+            $k = (string) $req->get_header('x-sr-key');
+            return $o['key'] !== '' && $k !== '' && hash_equals((string) $o['key'], $k);
+        },
+        'callback'            => function () {
+            if (function_exists('set_time_limit')) @set_time_limit(180);
+            return ['ok' => true, 'result' => src_sync(), 'version' => '1.2.0'];
+        },
+    ]);
+});
 
 /* ---------------------------------------------------------------- calls to the platform */
 function src_call($method, $path, $body = null) {

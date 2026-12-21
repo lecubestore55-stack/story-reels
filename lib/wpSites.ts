@@ -114,3 +114,24 @@ export async function pluginZip(site: WpSite, platformUrl: string): Promise<Buff
     { name: "story-reels-connector/config.php", data: config },
   ]);
 }
+
+/**
+ * Ask a plugin site to pick up its queued articles now (plugin 1.2.0+), instead of waiting for WordPress cron.
+ * Best effort: older plugins answer 404 and the site still syncs on its own schedule.
+ */
+export async function pokeSite(site: WpSite): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (site.mode !== "plugin" || !site.siteKey) return { ok: false, status: 0, error: "not a plugin site" };
+  const base = String((site as any).homeUrl || site.url || "").replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(base)) return { ok: false, status: 0, error: "no site URL" };
+  const tryUrl = async (url: string) => {
+    const res = await fetch(url, { method: "POST", headers: { "x-sr-key": site.siteKey, "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(150_000) });
+    return res.status;
+  };
+  try {
+    let status = await tryUrl(`${base}/wp-json/story-reels/v1/sync`);
+    if (status === 404) status = await tryUrl(`${base}/?rest_route=/story-reels/v1/sync`); // sites without pretty links
+    return { ok: status >= 200 && status < 300, status };
+  } catch (e: any) {
+    return { ok: false, status: 0, error: String(e?.message || e).slice(0, 200) };
+  }
+}

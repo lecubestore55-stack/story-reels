@@ -245,3 +245,5 @@ ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS resumed_at timestamptz;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS source_url text;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS import_state text;   -- pending | done | failed
 CREATE INDEX IF NOT EXISTS remakes_source_url_idx ON remakes(source_url);
+
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS image_model text;      -- reference image model id (lib/ai/imageModels.ts), NULL = Settings

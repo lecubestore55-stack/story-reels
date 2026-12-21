@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import { Badge, StageTag, api, kfmt, postJson, usePolling } from "../../ui";
 import { useT } from "../../i18n";
 import { MARKETS, MARKET_KEYS, market as marketDef } from "@/lib/remake/markets";
+import { IMAGE_MODELS } from "@/lib/ai/imageModels";
 
 const RUNNING = ["importing", "uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
 
@@ -51,7 +52,7 @@ function PublishBox({ r, busy, run, siteId, setSiteId }: { r: any; busy: boolean
         <button className="primary" disabled={busy || !siteId} onClick={() => run("publish", { siteId })}>{same ? t("Update on the website") : t("Publish to the website")}</button>
       </div>
       {!r.reference_url && <p className="small muted">{t("No reference image yet: the post will have no main image.")}</p>}
-      {r.wp?.state === "queued" && <p className="small">⏳ {t("Waiting for the site to pick it up (within 5 minutes).")}</p>}
+      {r.wp?.state === "queued" && <p className="small">⏳ {t("Waiting for the site to pick it up (under a minute with plugin 1.2, else within 5 minutes).")}</p>}
       {r.wp?.state === "error" && <p className="small" style={{ color: "var(--bad)" }}>WordPress: {r.wp.error}</p>}
       {r.wp?.link && r.wp?.state !== "queued" && (
         <p className="small">
@@ -198,7 +199,9 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
   const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0 || d.autopilot === "running" || d.wp?.state === "queued" || d.posts?.some((x: any) => ["publishing", "processing"].includes(x.status)));
   const [msg, setMsg] = useState("");
   const [siteId, setSiteId] = useState("");
+  const [imgModel, setImgModel] = useState<string | null>(null);
   useEffect(() => { if (r && !siteId) setSiteId(r.wp?.siteId || r.wp_sites?.[0]?.id || ""); }, [r, siteId]);
+  useEffect(() => { if (r && imgModel === null) setImgModel(r.image_model || ""); }, [r, imgModel]);
   if (error) return <div className="alert bad">{error}</div>;
   if (!r) return <p className="muted">{t("Loading…")}</p>;
   const p = r.plan;
@@ -306,7 +309,17 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
         <div className="panel tile">
           <h3>2 · {t("Reference image")}</h3>
           {r.reference_url ? <img className="media vert" src={r.reference_url} alt="" /> : <div className="placeholder">{t("No image yet")}</div>}
-          <button style={{ marginTop: 10, width: "100%" }} disabled={busy || !p} onClick={() => run("image")}>{r.reference_url ? t("Generate again") : t("Generate image")}</button>
+          <div className="img-models" role="radiogroup" aria-label={t("Image model")}>
+            {[{ id: "", label: t("Default"), maker: t("Settings"), note: "", priceUsd: 0 }, ...IMAGE_MODELS].map((m) => (
+              <button key={m.id || "default"} type="button" role="radio" aria-checked={(imgModel ?? "") === m.id}
+                className={`img-model${(imgModel ?? "") === m.id ? " on" : ""}`} disabled={busy} onClick={() => setImgModel(m.id)}>
+                <b>{m.label}</b>
+                <span className="muted small">{m.maker}{m.priceUsd ? ` · ~$${m.priceUsd.toFixed(m.priceUsd < 0.03 ? 3 : 2)}` : ""}</span>
+                {m.note && <span className="img-model-note">{t(m.note)}</span>}
+              </button>
+            ))}
+          </div>
+          <button style={{ marginTop: 10, width: "100%" }} disabled={busy || !p} onClick={() => run("image", { imageModel: imgModel ?? "" })}>{r.reference_url ? t("Generate again") : t("Generate image")}</button>
           <label className="upload-own">
             <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => e.target.files?.[0] && uploadRef(e.target.files[0])} />
             <span>⬆ {t("Upload my own image")}</span>

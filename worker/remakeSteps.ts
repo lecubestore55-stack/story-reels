@@ -1,4 +1,6 @@
 // Muse remake pipeline: plan (Claude) -> reference image -> video -> review + caption.
+import { pokeSite } from "@/lib/wpSites";
+import { imageModel } from "@/lib/ai/imageModels";
 import path from "node:path";
 import { getIntegrations, isVoiceId } from "../lib/settings";
 import { abs, downloadTo } from "../lib/storage";
@@ -95,17 +97,20 @@ export async function remakeRecipe(id: string) {
 async function generate(id: string, role: "image" | "video", attempt: number, vars: { prompt: string; image_url?: string; duration?: number }, outRel: string, timeoutMs: number) {
   const s = await getIntegrations();
   const r = await getRemake(id);
+  // Reference image: the model picked on the remake (one of the 3 top models, on kie.ai), else the Settings one.
+  const pick = role === "image" && s.kieApiKey ? imageModel(r.image_model) : null;
+  const override = pick ? { provider: "kie" as const, model: pick.model, template: JSON.stringify(pick.template) } : undefined;
   let task: ProviderTask & { attempt: number };
   if (r.provider_task && r.provider_task.role === role && r.provider_task.attempt === attempt) {
     task = r.provider_task;
   } else {
-    task = { ...(await submitGen(s, role, vars, `remake_${id}_${role}_${attempt}`)), attempt };
+    task = { ...(await submitGen(s, role, vars, `remake_${id}_${role}_${attempt}`, override)), attempt };
     await setRemake(id, { provider_task: task });
   }
   const url = await waitGen(s, task, timeoutMs);
   await downloadTo(url, outRel);
   await setRemake(id, { provider_task: null });
-  return { rel: outRel, provider: task.provider, model: s[role].model, prices: s.prices };
+  return { rel: outRel, provider: task.provider, model: pick?.model || s[role].model, prices: pick ? { ...s.prices, imageUsd: pick.priceUsd } : s.prices };
 }
 
 export async function remakeImage(id: string) {
@@ -261,9 +266,12 @@ export async function remakePublish(id: string, payload: { siteId?: string } = {
     // The site's Story Reels Connector plugin picks it up (every 5 minutes, or "Sync now").
     await setRemake(id, {
       wp: { siteId: site.id, postId: same ? r.wp!.postId : null, link: same ? r.wp!.link : null, status: same ? r.wp!.status : null,
-            mediaId: same ? r.wp!.mediaId : null, mediaPath: same ? r.wp!.mediaPath : null, at: new Date().toISOString(), state: "queued" },
+            mediaId: same ? r.wp!.mediaId : null, mediaPath: same ? r.wp!.mediaPath : null, at: new Date().toISOString(), state: "queued", pokedAt: new Date().toISOString() },
       error: null,
     });
+    // Tell the site to sync now (plugin 1.2.0+); older plugins still pick it up within their 5-minute check.
+    const poke = await pokeSite(site);
+    if (!poke.ok) console.log(`[wp] ${site.name}: instant sync not available (${poke.status || poke.error}); waiting for its cron`);
     return;
   }
   let mediaId = same ? r.wp!.mediaId : null;
