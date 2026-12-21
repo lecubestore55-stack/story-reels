@@ -7,8 +7,8 @@ import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface Post { id: string; page_id: string | null; page: string; at: string; link: boolean; url: string | null; status: string; scheduled_at: string | null; plays: number | null; link_state: string | null; error: string | null }
 interface Row { autopilot: string | null; auto_note: string | null; id: string; title: string; dish: string | null; market: string; created_at: string; tags: string[]; stage: string; owner: string | null; owner_id: string; posts: Post[]; same_video: number; thumb: string | null; video_url: string | null }
-interface Page { connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
-interface Data { autopilot: { on: boolean; from: number; to: number; perDay: number; parallel: number; budgetUsd: number; waiting: number; running: number; stopped: number; today: number; cost: number }; role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
+interface Page { paused_at: string | null; paused_reason: string | null; avg_views: number | null; connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
+interface Data { autopilot: { perPage: number; markets: { market: string; pages: number; perDay: number; started: number; left: number }[]; on: boolean; from: number; to: number; perDay: number; parallel: number; budgetUsd: number; waiting: number; running: number; stopped: number; today: number; cost: number }; role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
 
 const STAGES = ["progress", "ready", "scheduled", "posted", "viral", "skipped"];
 const STAGE_NAMES: Record<string, string> = { progress: "In progress", ready: "Ready to post", scheduled: "Scheduled", posted: "Posted", viral: "Viral", skipped: "Skipped" };
@@ -90,17 +90,29 @@ export default function Dashboard() {
         const stopped = all.filter((r) => r.autopilot === "stopped");
         const running = all.filter((r) => r.autopilot === "running");
         if (!ap.on && !ap.waiting && !ap.running && !stopped.length) return null;
+        // With no total limit, the day's maximum is what the active pages can take.
+        const pagesCap = (ap.markets || []).reduce((n, m) => n + m.perDay, 0);
+        const dayMax = ap.perDay > 0 ? Math.min(ap.perDay, pagesCap || ap.perDay) : pagesCap;
         return (
           <div className="panel autopanel">
             <div className="row between">
               <h2 style={{ margin: 0 }}>🤖 {t("Autopilot")} <span className={`chip${ap.on ? " page" : ""}`}>{ap.on ? `● ${t("on")}` : `○ ${t("off")}`}</span></h2>
-              <span className="muted small">{t("{a}:00 to {b}:00 · max {n}/day · {p} at a time", { a: ap.from, b: ap.to, n: ap.perDay, p: ap.parallel })}</span>
+              <span className="muted small">{t("{a}:00 to {b}:00 · max {n}/day · {p} at a time", { a: ap.from, b: ap.to, n: dayMax, p: ap.parallel })}</span>
             </div>
             <div className="kpis" style={{ marginTop: 12, marginBottom: 12 }}>
-              {[[ap.today + " / " + ap.perDay, "Started today"], [ap.running, "Working now"], [ap.waiting, "Waiting in line"], [ap.stopped, "Stopped: to check"], ["$" + ap.cost.toFixed(2) + (ap.budgetUsd ? " / $" + ap.budgetUsd : ""), "Spent today"]].map(([n, l]) => (
+              {[[ap.today + " / " + dayMax, "Started today"], [ap.running, "Working now"], [ap.waiting, "Waiting in line"], [ap.stopped, "Stopped: to check"], ["$" + ap.cost.toFixed(2) + (ap.budgetUsd ? " / $" + ap.budgetUsd : ""), "Spent today"]].map(([n, l]) => (
                 <div key={String(l)} className="kpi"><span className="n" style={{ fontSize: 24 }}>{n}</span><span className="l">{t(String(l))}</span></div>
               ))}
             </div>
+            {ap.markets?.length > 0 && (
+              <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+                {ap.markets.filter((m) => m.pages > 0 || m.started > 0).map((m) => (
+                  <span key={m.market} className={`chip${m.left > 0 ? "" : " failed"}`}>
+                    {mLabel(m.market)}: {t("{p} pages × {n} = {c} reels today", { p: m.pages, n: ap.perPage, c: m.perDay })} · {t("{s} started", { s: m.started })}
+                  </span>
+                ))}
+              </div>
+            )}
             {running.map((r) => <div key={r.id} className="posted"><span>⚙️ <a href={`/remakes/${r.id}`} dir="auto">{r.dish || r.title}</a></span><span className="muted small">{r.auto_note}</span></div>)}
             {stopped.map((r) => (
               <div key={r.id} className="posted">
@@ -136,6 +148,20 @@ export default function Dashboard() {
           </div>
         );
       })()}
+
+      {d.pages.some((p) => p.paused_at) && (
+        <div className="panel" style={{ borderColor: "var(--bad)" }}>
+          <h2>⛔ {t("Paused pages (low views)")}</h2>
+          <p className="muted small">{t("The Autopilot does not post on these pages any more, and moved their scheduled reels to another page of the country.")}</p>
+          {d.pages.filter((p) => p.paused_at).map((p) => (
+            <div key={p.id} className="posted">
+              <b dir="auto">{p.name}</b> <span className="chip">{mLabel(p.market)}</span>
+              <span className="small" style={{ color: "var(--bad)" }}>{p.paused_reason}</span>
+              {d.role === "admin" && <button className="link small" onClick={() => savePage(p.id, { pause: false })}>{t("Resume the page")}</button>}
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="panel">
         <h2>{t("By country")}</h2>
@@ -234,6 +260,8 @@ export default function Dashboard() {
                 <b dir="auto">{p.name}</b> <span className="chip">{mLabel(p.market)}</span>
                 {p.url && <a className="small" dir="ltr" href={p.url} target="_blank" rel="noreferrer"> ↗</a>}
                 <div className="muted small">{t("{n} reels posted", { n: p.posts })} · 🔥 {p.viral}{p.scheduled ? ` · 🕒 ${p.scheduled}` : ""}</div>
+                {p.paused_at && <div className="small bad-text">⛔ {t("Paused")}: {p.paused_reason}</div>}
+                {p.avg_views != null && <div className="muted small">👁 {t("average of the last reels")}: <b>{kfmt(p.avg_views)}</b></div>}
                 <div className={`small ${p.token_error ? "bad-text" : p.connected ? "ok-text" : "muted"}`}>
                   {p.token_error ? `⚠ ${t("Reconnect needed")}` : p.connected ? `● ${t("Connected to Facebook")}` : `○ ${t("Not connected (manual posting only)")}`}
                   {p.connected_by && <span className="muted"> · {t("profile")}: <b>{p.connected_by}</b></span>}
@@ -254,6 +282,7 @@ export default function Dashboard() {
               </div>
               <div className="row" style={{ gap: 6 }}>
                 <button className="link small" onClick={() => setF({ ...f, page: p.id })}>{t("See reels")}</button>
+                {d.role === "admin" && p.connected && <button className="link small" onClick={() => savePage(p.id, { pause: !p.paused_at })}>{p.paused_at ? t("Resume the page") : t("Pause")}</button>}
                 {(d.role === "admin") && <button className="link small" onClick={async () => { if (confirm(t("Remove {name}?", { name: p.name }))) { try { await api(`/api/pages/${p.id}`, { method: "DELETE" }); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } } }}>{t("remove")}</button>}
               </div>
             </div>

@@ -231,3 +231,10 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS auto_note text;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS auto_tries jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS auto_started_at timestamptz;
 CREATE INDEX IF NOT EXISTS remakes_autopilot_idx ON remakes(autopilot, created_at);
+
+-- ---------------------------------------------------------------- page health
+-- A page whose last reels all stay under the views minimum is paused (possible shadow ban): the Autopilot
+-- stops using it and moves its scheduled reels to another page of the country.
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS paused_at timestamptz;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS paused_reason text;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS resumed_at timestamptz;

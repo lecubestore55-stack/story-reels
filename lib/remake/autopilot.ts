@@ -7,9 +7,11 @@ import { enqueueRemake } from "@/lib/jobs";
 import { getIntegrations, type Integrations } from "@/lib/settings";
 import { usableSites } from "@/lib/wpSites";
 import { getRemake, setRemake, type RemakeRow } from "./store";
-import { schedulePost } from "./fbAuto";
+import { freeSlot, schedulePost } from "./fbAuto";
 
 const MAX_TRIES = 3;
+/** A page the Autopilot can post on: connected, token working, not paused. */
+const ACTIVE = `p.token IS NOT NULL AND p.token_error IS NULL AND p.paused_at IS NULL`;
 
 /** Local hour and the start of the local day, in the autopilot's time zone. */
 function localNow(tz: string) {
@@ -32,16 +34,16 @@ async function attempt(r: RemakeRow, step: string, start: () => Promise<void>) {
   await start();
 }
 
-/** The connected page of this country with the fewest reels in the last 24 h, where this video was never posted. */
-async function pickPage(r: RemakeRow) {
+/** The active page of this country with the fewest reels in the last 24 h, where this video was never posted. */
+async function pickPage(r: { market: string; source_hash: string | null }, exceptPage?: string) {
   return one<{ id: string; name: string }>(
     `SELECT p.id, p.name FROM fb_pages p
-      WHERE p.market = $1 AND p.token IS NOT NULL AND p.token_error IS NULL
+      WHERE p.market = $1 AND ${ACTIVE} AND ($3::uuid IS NULL OR p.id <> $3)
         AND NOT EXISTS (SELECT 1 FROM remake_posts x JOIN remakes o ON o.id = x.remake_id
                          WHERE x.page_id = p.id AND $2::text IS NOT NULL AND o.source_hash = $2)
       ORDER BY (SELECT count(*) FROM remake_posts x WHERE x.page_id = p.id AND COALESCE(x.scheduled_at, x.posted_at) > now() - interval '1 day'),
                (SELECT max(COALESCE(x.scheduled_at, x.posted_at)) FROM remake_posts x WHERE x.page_id = p.id) NULLS FIRST
-      LIMIT 1`, [r.market, r.source_hash]);
+      LIMIT 1`, [r.market, r.source_hash, exceptPage || null]);
 }
 
 /** WordPress site for this country that the remake's owner may use. */
@@ -106,7 +108,7 @@ async function advance(s: Integrations, id: string) {
   const page = await pickPage(r);
   if (!page) return stop(id, `No connected Facebook page for this country (${r.market.toUpperCase()}).`);
   try {
-    const at = await schedulePost(id, page.id, r.owner_id);
+    const at = await schedulePost(id, page.id, r.owner_id, undefined, s.autopilot.perPage);
     await setRemake(id, { autopilot: "done", auto_note: `Scheduled on ${page.name}: ${at.toISOString()}` });
   } catch (e: any) {
     await stop(id, `Facebook: ${e.message}`);
@@ -126,18 +128,73 @@ async function startNew(s: Integrations) {
               WHERE r.autopilot IS NOT NULL AND e.created_at >= date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1) AS cost`, [a.tz]);
   if (!st) return;
   if (a.budgetUsd > 0 && st.cost >= a.budgetUsd) return;
-  let free = Math.min(a.parallel - st.running, a.perDay - st.today);
+  let free = Math.min(a.parallel - st.running, a.perDay > 0 ? a.perDay - st.today : Infinity);
+  // Each country makes as many reels a day as its active pages can post (pages × reels per page).
+  // The other videos wait for the next day.
+  const open_markets = a.facebook ? (await capacity(a.tz, a.perPage)).filter((c) => c.left > 0).map((c) => c.market) : null;
   while (free-- > 0) {
-    const r = await one<{ id: string }>(
+    const r = await one<{ id: string; market: string }>(
       `UPDATE remakes SET autopilot='running', auto_started_at=now(), auto_note='starting…'
-        WHERE id = (SELECT id FROM remakes WHERE autopilot='waiting' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`);
+        WHERE id = (SELECT id FROM remakes WHERE autopilot='waiting' AND ($1::text[] IS NULL OR market = ANY($1))
+                     ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id, market`, [open_markets]);
     if (!r) return;
-    console.log(`[autopilot] start ${r.id}`);
+    console.log(`[autopilot] start ${r.id} (${r.market})`);
+    if (open_markets) {
+      const left = (await capacity(a.tz, a.perPage)).find((c) => c.market === r.market)?.left || 0;
+      if (left <= 0) open_markets.splice(open_markets.indexOf(r.market), 1);
+    }
+  }
+}
+
+/** Per country: active pages, reels a day they can take, reels started today, and what is left. */
+export async function capacity(tz: string, perPage: number) {
+  const rows = await q<{ market: string; pages: number; started: number }>(
+    `SELECT m.market,
+            (SELECT count(*)::int FROM fb_pages p WHERE p.market = m.market AND ${ACTIVE}) AS pages,
+            (SELECT count(*)::int FROM remakes r WHERE r.market = m.market AND r.auto_started_at >= date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1) AS started
+       FROM (SELECT DISTINCT market FROM fb_pages UNION SELECT DISTINCT market FROM remakes WHERE autopilot IS NOT NULL) m`, [tz]);
+  return rows.map((c) => ({ ...c, perDay: c.pages * perPage, left: c.pages * perPage - c.started }));
+}
+
+/**
+ * Low views (possible shadow ban): when the last N reels of a page, all older than 24 h, stayed under the
+ * views minimum, the page is paused and its scheduled reels move to another active page of the country.
+ */
+async function pageHealth(s: Integrations) {
+  const { healthReels: n, healthViews: min, perPage } = s.autopilot;
+  if (!n || !min) return;
+  const pages = await q<{ id: string; name: string; market: string; best: number; cnt: number }>(
+    `SELECT p.id, p.name, p.market, max(t.plays)::int AS best, count(*)::int AS cnt
+       FROM fb_pages p
+       JOIN LATERAL (SELECT x.plays FROM remake_posts x
+                      WHERE x.page_id = p.id AND x.plays IS NOT NULL AND x.posted_at < now() - interval '24 hours'
+                        AND x.posted_at > COALESCE(p.resumed_at, '-infinity')
+                      ORDER BY x.posted_at DESC LIMIT $1) t ON true
+      WHERE ${ACTIVE}
+      GROUP BY p.id HAVING count(*) >= $1 AND max(t.plays) < $2`, [n, min]);
+  for (const p of pages) {
+    const reason = `last ${p.cnt} reels under ${min} views (best ${p.best}): possible shadow ban`;
+    await q(`UPDATE fb_pages SET paused_at=now(), paused_reason=$2 WHERE id=$1`, [p.id, reason]);
+    console.log(`[health] paused ${p.name}: ${reason}`);
+    const waiting = await q<{ id: string; remake_id: string; market: string; source_hash: string | null }>(
+      `SELECT x.id, x.remake_id, r.market, r.source_hash FROM remake_posts x JOIN remakes r ON r.id = x.remake_id
+        WHERE x.page_id=$1 AND x.status='scheduled'`, [p.id]);
+    for (const w of waiting) {
+      const other = await pickPage(w, p.id);
+      if (!other) {
+        await q(`UPDATE remake_posts SET status='failed', error=$2 WHERE id=$1`, [w.id, `The page ${p.name} was paused (low views) and there is no other active page for this country.`]);
+        continue;
+      }
+      const at = await freeSlot(other.id, new Date(), w.id, perPage);
+      await q(`UPDATE remake_posts SET page_id=$2, page_name=$3, scheduled_at=$4, error=$5 WHERE id=$1`,
+        [w.id, other.id, other.name, at.toISOString(), `Moved from ${p.name} (paused: low views)`]);
+    }
   }
 }
 
 export async function autopilotTick() {
   const s = await getIntegrations();
+  await pageHealth(s).catch((e) => console.error(`[health] ${e.message}`));
   if (s.autopilot.on) await startNew(s).catch((e) => console.error(`[autopilot] start: ${e.message}`));
   // Running remakes keep going even outside the hours (a started reel is finished).
   for (const r of await q<{ id: string }>(`SELECT id FROM remakes WHERE autopilot='running' ORDER BY auto_started_at LIMIT 20`)) {
@@ -146,12 +203,13 @@ export async function autopilotTick() {
 }
 
 /** Numbers for the Dashboard. */
-export async function autopilotStatus(tz: string) {
-  return one(
+export async function autopilotStatus(tz: string, perPage = 2) {
+  const st = await one<any>(
     `SELECT (SELECT count(*)::int FROM remakes WHERE autopilot='waiting') AS waiting,
             (SELECT count(*)::int FROM remakes WHERE autopilot='running') AS running,
             (SELECT count(*)::int FROM remakes WHERE autopilot='stopped') AS stopped,
             (SELECT count(*)::int FROM remakes WHERE auto_started_at >= date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1) AS today,
             (SELECT COALESCE(sum(e.cost_usd), 0)::float FROM usage_events e JOIN remakes r ON r.id = e.remake_id
               WHERE r.autopilot IS NOT NULL AND e.created_at >= date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1) AS cost`, [tz]);
+  return { ...st, markets: await capacity(tz, perPage) };
 }

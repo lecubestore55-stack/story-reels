@@ -409,4 +409,13 @@ export const DICT: Record<string, [string, string]> = {
   "{a}:00 to {b}:00 · max {n}/day · {p} at a time": ["{a}h à {b}h · max {n}/jour · {p} à la fois", "من {a}:00 حتى {b}:00 · {n} فالنهار · {p} فنفس الوقت"],
   "{n} videos added to the Autopilot queue. Follow them on the Dashboard.": ["{n} vidéos ajoutées à la file de l'Autopilote. Suivez-les dans le tableau de bord.", "تزادو {n} فيديوهات للأوتوبيلوت. تبعهم فلوحة التحكم."],
   "{n} videos chosen": ["{n} vidéos choisies", "{n} فيديوهات مختارين"],
+
+  "{p} pages × {n} = {c} reels today": ["{p} pages × {n} = {c} reels aujourd'hui", "{p} صفحات × {n} = {c} ريلز اليوم"],
+  "{s} started": ["{s} commencés", "{s} بداو"],
+  "Paused pages (low views)": ["Pages en pause (peu de vues)", "صفحات موقوفة (مشاهدات قليلة)"],
+  "The Autopilot does not post on these pages any more, and moved their scheduled reels to another page of the country.": ["L'Autopilote ne publie plus sur ces pages et a déplacé leurs reels programmés vers une autre page du pays.", "الأوتوبيلوت ما بقاش كينشر فهاد الصفحات، ونقل الريلز المجدولين ديالهم لصفحة أخرى من نفس البلاد."],
+  "Resume the page": ["Relancer la page", "رجع الصفحة للخدمة"],
+  "Paused": ["En pause", "موقوفة"],
+  "Pause": ["Mettre en pause", "وقّف الصفحة"],
+  "average of the last reels": ["moyenne des derniers reels", "معدل آخر الريلز"],
 };

@@ -29,7 +29,7 @@ export const GET = route(async (req: Request) => {
   return json({
     role: u.role,
     pages: await listPages(),
-    autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz)) },
+    autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz, (await getIntegrations()).autopilot.perPage)) },
     agents: u.role === "admin" ? await q(`SELECT id, username FROM users ORDER BY username`) : [],
     rows: rows.map((r) => ({ ...r, thumb: fileUrl(r.reference_path), video_url: fileUrl(r.final_path || r.video_path), final_path: undefined, video_path: undefined, reference_path: undefined })),
   });

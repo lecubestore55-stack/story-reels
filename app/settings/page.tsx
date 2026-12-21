@@ -8,7 +8,7 @@ type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
   pageAdmin: { name: string; url: string; note: string };
-  autopilot: { on: boolean; from: number; to: number; tz: string; perDay: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean };
+  autopilot: { perPage: number; healthReels: number; healthViews: number; on: boolean; from: number; to: number; tz: string; perDay: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean };
   metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
@@ -220,13 +220,20 @@ export default function SettingsPage() {
             <div className="field"><label>Starts new reels from (hour)</label><input type="number" min={0} max={23} value={a.from} onChange={(e) => set({ from: Number(e.target.value) })} /></div>
             <div className="field"><label>Until (hour)</label><input type="number" min={1} max={24} value={a.to} onChange={(e) => set({ to: Number(e.target.value) })} /></div>
             <div className="field"><label>Time zone</label><input type="text" value={a.tz} onChange={(e) => set({ tz: e.target.value })} /></div>
-            <div className="field"><label>New reels per day (max)</label><input type="number" min={1} max={100} value={a.perDay} onChange={(e) => set({ perDay: Number(e.target.value) })} /></div>
+            <div className="field"><label>Reels per page per day</label><input type="number" min={1} max={30} value={a.perPage} onChange={(e) => set({ perPage: Number(e.target.value) })} /></div>
+            <div className="field"><label>Total new reels per day (0 = pages decide)</label><input type="number" min={0} max={200} value={a.perDay} onChange={(e) => set({ perDay: Number(e.target.value) })} /></div>
             <div className="field"><label>At the same time</label><input type="number" min={1} max={5} value={a.parallel} onChange={(e) => set({ parallel: Number(e.target.value) })} /></div>
             <div className="field"><label>Daily budget (USD, 0 = no limit)</label><input type="number" min={0} step={1} value={a.budgetUsd} onChange={(e) => set({ budgetUsd: Number(e.target.value) })} /></div>
             <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={a.website} onChange={(e) => set({ website: e.target.checked })} /> Publish the recipe on WordPress</label></div>
             <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={a.facebook} onChange={(e) => set({ facebook: e.target.checked })} /> Schedule on a Facebook page</label></div>
           </div>
-          <p className="muted small">The budget counts the estimated costs (Prices box). The spacing and daily maximum of each Facebook page still apply.</p>
+          <p className="muted small">Each country makes, each day, as many reels as its active pages can take: 2 pages × 2 reels = 4. The other videos wait for the next day. The budget counts the estimated costs (Prices box).</p>
+          <h3 style={{ marginTop: 18 }}>Low views: pause the page (possible shadow ban)</h3>
+          <div className="grid g3">
+            <div className="field"><label>Last reels checked (0 = off)</label><input type="number" min={0} max={50} value={a.healthReels} onChange={(e) => set({ healthReels: Number(e.target.value) })} /></div>
+            <div className="field"><label>Minimum views (each reel after 24 h)</label><input type="number" min={0} step={100} value={a.healthViews} onChange={(e) => set({ healthViews: Number(e.target.value) })} /></div>
+          </div>
+          <p className="muted small">If the last {a.healthReels} reels of a page, each counted at least 24 h after it was posted, all stayed under {a.healthViews} views, the page is paused: no new reels, and its scheduled reels move to another active page of the same country. Resume it on the Dashboard when you want to try again (views count again from that moment).</p>
         </>); })()}
       </div>
 

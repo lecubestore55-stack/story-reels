@@ -41,7 +41,8 @@ export interface Integrations {
   /** New pages: the Facebook profile agents add as admin (changes from period to period). */
   pageAdmin: { name: string; url: string; note: string };
   /** Autopilot: uploaded viral videos go through every step and get posted, within these limits. */
-  autopilot: { on: boolean; from: number; to: number; tz: string; perDay: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean };    // Facebook Login for Business configuration (replaces the list of permissions)
+  autopilot: { on: boolean; from: number; to: number; tz: string; perDay: number; perPage: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean;
+    healthReels: number; healthViews: number };    // Facebook Login for Business configuration (replaces the list of permissions)
   /** What new remakes start with (each remake can still change it). */
   captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   /** Estimated prices, only used for the usage/cost counters per agent. */
@@ -103,7 +104,7 @@ export const DEFAULTS: Integrations = {
   metaGraphVersion: "v27.0",
   metaConfigId: "",
   pageAdmin: { name: "", url: "", note: "" },
-  autopilot: { on: false, from: 8, to: 22, tz: "Africa/Casablanca", perDay: 6, parallel: 2, budgetUsd: 15, website: true, facebook: true },
+  autopilot: { on: false, from: 8, to: 22, tz: "Africa/Casablanca", perDay: 0, perPage: 2, parallel: 2, budgetUsd: 15, website: true, facebook: true, healthReels: 5, healthViews: 500 },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
@@ -204,8 +205,9 @@ export async function saveIntegrations(input: Partial<Integrations>) {
       const a: any = input.autopilot, n = (v: any, min: number, max: number, d: number) => Math.min(max, Math.max(min, Number.isFinite(Number(v)) ? Math.round(Number(v)) : d));
       return {
         on: !!a.on, from: n(a.from, 0, 23, 8), to: n(a.to, 1, 24, 22), tz: String(a.tz || "Africa/Casablanca").slice(0, 60),
-        perDay: n(a.perDay, 1, 100, 6), parallel: n(a.parallel, 1, 5, 2), budgetUsd: Math.max(0, Number(a.budgetUsd) || 0),
+        perDay: n(a.perDay, 0, 200, 0), perPage: n(a.perPage, 1, 30, 2), parallel: n(a.parallel, 1, 5, 2), budgetUsd: Math.max(0, Number(a.budgetUsd) || 0),
         website: a.website !== false, facebook: a.facebook !== false,
+        healthReels: n(a.healthReels, 0, 50, 5), healthViews: n(a.healthViews, 0, 10_000_000, 500),
       };
     })() : old.autopilot || DEFAULTS.autopilot,
     pageAdmin: input.pageAdmin ? {

@@ -49,7 +49,7 @@ async function pageOf(id: string) {
 }
 
 /** First free time at or after `wanted` that keeps the page's gap and its maximum per 24 hours. */
-export async function freeSlot(pageId: string, wanted: Date, excludePostId?: string) {
+export async function freeSlot(pageId: string, wanted: Date, excludePostId?: string, maxPerDay?: number) {
   const p = await pageOf(pageId);
   const rows = await q<{ t: Date }>(
     `SELECT COALESCE(scheduled_at, posted_at) AS t FROM remake_posts
@@ -59,7 +59,7 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
   );
   const times = rows.map((r) => new Date(r.t).getTime()).sort((a, b) => a - b);
   const gap = Math.max(10, p.gap_minutes) * 60_000;
-  const max = Math.min(30, Math.max(1, p.max_per_day)); // Meta allows 30 API reels per page per 24 h
+  const max = Math.min(30, Math.max(1, p.max_per_day), maxPerDay || 30); // Meta allows 30 API reels per page per 24 h
   let t = Math.max(wanted.getTime(), Date.now());
   for (let i = 0; i < 500; i++) {
     const near = times.filter((x) => Math.abs(x - t) < gap);
@@ -72,13 +72,14 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
 }
 
 /** Schedule an automatic post. Returns the time it will go out. */
-export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string) {
+export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string, maxPerDay?: number) {
   const p = await pageOf(pageId);
+  if (p.paused_at) throw new MetaError(`The page "${p.name}" is paused (${p.paused_reason || "low views"}). Choose another page or resume it on the Dashboard.`);
   if (!p.token) throw new MetaError(`The page "${p.name}" is not connected to Facebook yet (Dashboard → Facebook pages → Connect).`);
   const r = await getRemake(remakeId);
   if (!r.final_path && !r.video_path) throw new MetaError("Make the video first");
   if (!r.caption) throw new MetaError("The Facebook description is not written yet");
-  const at = await freeSlot(pageId, wanted ? new Date(wanted) : new Date());
+  const at = await freeSlot(pageId, wanted ? new Date(wanted) : new Date(), undefined, maxPerDay);
   await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, posted_by, status, scheduled_at) VALUES ($1,$2,$3,$4,'scheduled',$5)`,
     [remakeId, pageId, p.name, uid, at.toISOString()]);
   return at;
@@ -121,7 +122,7 @@ async function publishDue() {
   for (let i = 0; i < 3; i++) {
     const x = await one<any>(
       `UPDATE remake_posts SET status='publishing', attempts=attempts+1, error=NULL
-        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND p.token_error IS NULL ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
+        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND p.token_error IS NULL AND p.paused_at IS NULL ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
         RETURNING *`,
     );
     if (!x) return;
