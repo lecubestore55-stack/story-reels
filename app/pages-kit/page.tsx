@@ -103,7 +103,7 @@ export default function PagesKit() {
                           {p.logo_url && <a className="btn small-btn" href={`${p.logo_url}?download`}>⬇ {t("Logo")}</a>}
                           <button className="link small" disabled={["pending", "making"].includes(p.logo_state)} onClick={() => patch(k.id, { idx: i, action: "logo" })}>{["pending", "making"].includes(p.logo_state) ? t("Making the logo…") : t("Another logo")}</button>
                         </div>
-                        {p.logo_error && <div className="small" style={{ color: "var(--bad)" }}>{p.logo_error}</div>}
+                        {p.logo_error && <div className="small" style={{ color: "var(--bad)" }}>{t(p.logo_error)}</div>}
                       </div>
                     </div>
                     <div className="kp-text">

@@ -356,7 +356,8 @@ table.usage td { padding: 6px 8px 6px 0; border-top: 1px solid var(--line); }
 .alert.warn { background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); color: var(--text); }
 .posted { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--input); border: 1px solid var(--line); margin-bottom: 6px; }
 label.check { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; cursor: pointer; }
-label.check input { width: 18px; height: 18px; min-height: 0; }
+label.check input { width: 20px; height: 20px; min-height: 0; flex: none; margin: 1px 0 0; }
+.kit-pages label.check { align-items: flex-start; }
 .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 6px 0 22px; }
 .kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); text-align: start; min-height: 0; }
 .kpi .n { font-size: 30px; font-weight: 700; line-height: 1.1; color: var(--text); }

@@ -477,4 +477,6 @@ export const DICT: Record<string, [string, string]> = {
   "Add the ingredients as the first comment": ["Ajoutez les ingrédients en premier commentaire", "حط المكونات فأول كومنت"],
   "Copy the comment": ["Copier le commentaire", "نسخ الكومنت"],
   "Paste the reel link and press Posted": ["Collez le lien du reel et cliquez Publié", "لصق لينك الريل وضغط منشور"],
+  "The image service refused the key (401). The admin must check the kie.ai key in Settings, or pick another image provider.": ["Le service d'images a refusé la clé (401). L'admin doit vérifier la clé kie.ai dans les Réglages, ou choisir un autre fournisseur d'images.", "خدمة الصور رفضات المفتاح (401). خاص الأدمين يتأكد من مفتاح kie.ai فالإعدادات، ولا يختار خدمة صور أخرى."],
+  "No credits left on the image service. The admin must top up, or pick another image provider in Settings.": ["Plus de crédits sur le service d'images. L'admin doit recharger, ou choisir un autre fournisseur d'images dans les Réglages.", "سالاو الكريديات فخدمة الصور. خاص الأدمين يشحن، ولا يختار خدمة صور أخرى فالإعدادات."],
 };

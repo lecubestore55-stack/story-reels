@@ -22,7 +22,7 @@ const KitPlan = z.object({ pages: z.array(PageIdea).min(1).max(3) });
 
 const SYSTEM = `You create the identity of new Facebook pages for an easy home-recipe brand (short recipe reels that link to recipe articles).
 Rules:
-- Write the name, bio and about in the TARGET LANGUAGE given (natural, as a native speaker would), with its normal accents.
+- Write the name, bio and about in the TARGET LANGUAGE given (natural, as a native speaker would), with its normal accents. Use ONLY that language's alphabet: never mix in a character or word from another language or script (no Chinese, Japanese, Korean, Cyrillic, Arabic...).
 - Each name is original, short (1-3 words), warm and easy to remember, clearly about home cooking / desserts / easy recipes. Never copy or imitate a known brand, chef, TV show, magazine or an existing page name from the list given. The pages must all be different from each other.
 - username: a lowercase Latin suggestion (letters, digits, dots), e.g. "slodkiedomowe.przepisy".
 - category: the Facebook Page category in English, e.g. "Recipe website", "Food & beverage", "Kitchen/cooking".
@@ -30,6 +30,21 @@ Rules:
 - about: 2-3 sentences describing what the page posts (easy recipes, step-by-step reels, full recipes on the website).
 - logo_prompt (English): a square profile-picture logo, flat modern illustration of a food or kitchen symbol matching the name, warm colors, clean background, centered, readable at small size. NO letters, NO words, NO text, NO people, NO real brand logos.
 Return ONLY JSON: {"pages": [{"name": string, "username": string, "category": string, "bio": string, "about": string, "logo_prompt": string}]}`;
+
+// Scripts that never belong in the page texts of a market (models sometimes slip a Chinese character into Polish).
+const FOREIGN = /[\u0400-\u04FF\u0600-\u06FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/;
+const HEBREW = /[\u0590-\u05FF]/;
+const stray = (market: string, v: string) => FOREIGN.test(v) || (market !== "il" && HEBREW.test(v));
+const TEXT_FIELDS = ["name", "username", "bio", "about"] as const;
+const strip = (market: string, v: string) => [...v].map((c) => (stray(market, c) ? " " : c)).join("").replace(/ {2,}/g, " ").trim();
+
+/** User-facing message for an image provider error. */
+function logoError(e: any) {
+  const m = String(e?.message || e);
+  if (/401|unauthori[sz]ed|authentication failed|invalid api key/i.test(m)) return "The image service refused the key (401). The admin must check the kie.ai key in Settings, or pick another image provider.";
+  if (/402|credit|balance|insufficient/i.test(m)) return "No credits left on the image service. The admin must top up, or pick another image provider in Settings.";
+  return m.slice(0, 300);
+}
 
 export async function kitPlan(kitId: string) {
   const k = await one<any>(`SELECT * FROM page_kits WHERE id=$1`, [kitId]);
@@ -40,13 +55,21 @@ export async function kitPlan(kitId: string) {
     `SELECT name FROM fb_pages UNION SELECT p->>'name' FROM page_kits, jsonb_array_elements(pages) p WHERE page_kits.id <> $1`, [kitId],
   )).map((r) => r.name).filter(Boolean).slice(0, 300);
   try {
-    const { data, usage } = await brainJson(s, {
+    const ask = (extra = "") => brainJson(s, {
       system: SYSTEM,
-      intro: `Target country: ${m.label}. TARGET LANGUAGE: ${m.language}. Number of pages: ${k.count}.\nTheme: ${k.niche || "easy home recipes and desserts"}.\nNames already used (do not reuse or imitate): ${taken.join(" | ") || "none"}.`,
+      intro: `Target country: ${m.label}. TARGET LANGUAGE: ${m.language}. Number of pages: ${k.count}.\nTheme: ${k.niche || "easy home recipes and desserts"}.\nNames already used (do not reuse or imitate): ${taken.join(" | ") || "none"}.${extra}`,
       groups: [],
       parse: (d) => KitPlan.parse(d),
       maxTokens: 3000,
     });
+    let { data, usage } = await ask();
+    const bad = () => data.pages.some((p) => TEXT_FIELDS.some((f) => stray(k.market, String(p[f] || ""))));
+    if (bad()) {
+      const again = await ask(`\nYour last answer mixed characters from another script into the ${m.language} text. Write every word in ${m.language} only.`);
+      usage = { ...again.usage, costUsd: (usage.costUsd || 0) + (again.usage.costUsd || 0) };
+      data = again.data;
+    }
+    if (bad()) data = { ...data, pages: data.pages.map((p) => ({ ...p, ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, strip(k.market, String(p[f] || ""))])) })) };
     const lower = new Set(taken.map((n) => n.toLowerCase()));
     const pages = data.pages.slice(0, k.count).filter((p) => !lower.has(p.name.toLowerCase())).map((p) => ({
       ...p, logo_path: null, logo_state: "pending", logo_error: null, logo_n: 0, steps: {}, fb_url: null,
@@ -80,7 +103,7 @@ export async function kitLogo(kitId: string, idx: number) {
     await setPage(kitId, idx, { logo_path: rel, logo_state: "done", logo_n: n });
     await logUsage({ userId: k.owner_id, remakeId: null, kind: "page", provider: task.provider, model: s.image.model, costUsd: s.prices.imageUsd });
   } catch (e: any) {
-    await setPage(kitId, idx, { logo_state: "failed", logo_error: String(e.message).slice(0, 300), logo_n: n });
+    await setPage(kitId, idx, { logo_state: "failed", logo_error: logoError(e), logo_n: n });
     throw e;
   }
 }
