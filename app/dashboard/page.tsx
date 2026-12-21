@@ -6,9 +6,9 @@ import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface Post { id: string; page_id: string | null; page: string; at: string; link: boolean; url: string | null; status: string; scheduled_at: string | null; plays: number | null; link_state: string | null; error: string | null }
-interface Row { id: string; title: string; dish: string | null; market: string; created_at: string; tags: string[]; stage: string; owner: string | null; owner_id: string; posts: Post[]; same_video: number; thumb: string | null; video_url: string | null }
+interface Row { autopilot: string | null; auto_note: string | null; id: string; title: string; dish: string | null; market: string; created_at: string; tags: string[]; stage: string; owner: string | null; owner_id: string; posts: Post[]; same_video: number; thumb: string | null; video_url: string | null }
 interface Page { connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
-interface Data { role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
+interface Data { autopilot: { on: boolean; from: number; to: number; perDay: number; parallel: number; budgetUsd: number; waiting: number; running: number; stopped: number; today: number; cost: number }; role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
 
 const STAGES = ["progress", "ready", "scheduled", "posted", "viral", "skipped"];
 const STAGE_NAMES: Record<string, string> = { progress: "In progress", ready: "Ready to post", scheduled: "Scheduled", posted: "Posted", viral: "Viral", skipped: "Skipped" };
@@ -84,6 +84,35 @@ export default function Dashboard() {
           </button>
         ))}
       </div>
+
+      {(() => {
+        const ap = d.autopilot;
+        const stopped = all.filter((r) => r.autopilot === "stopped");
+        const running = all.filter((r) => r.autopilot === "running");
+        if (!ap.on && !ap.waiting && !ap.running && !stopped.length) return null;
+        return (
+          <div className="panel autopanel">
+            <div className="row between">
+              <h2 style={{ margin: 0 }}>🤖 {t("Autopilot")} <span className={`chip${ap.on ? " page" : ""}`}>{ap.on ? `● ${t("on")}` : `○ ${t("off")}`}</span></h2>
+              <span className="muted small">{t("{a}:00 to {b}:00 · max {n}/day · {p} at a time", { a: ap.from, b: ap.to, n: ap.perDay, p: ap.parallel })}</span>
+            </div>
+            <div className="kpis" style={{ marginTop: 12, marginBottom: 12 }}>
+              {[[ap.today + " / " + ap.perDay, "Started today"], [ap.running, "Working now"], [ap.waiting, "Waiting in line"], [ap.stopped, "Stopped: to check"], ["$" + ap.cost.toFixed(2) + (ap.budgetUsd ? " / $" + ap.budgetUsd : ""), "Spent today"]].map(([n, l]) => (
+                <div key={String(l)} className="kpi"><span className="n" style={{ fontSize: 24 }}>{n}</span><span className="l">{t(String(l))}</span></div>
+              ))}
+            </div>
+            {running.map((r) => <div key={r.id} className="posted"><span>⚙️ <a href={`/remakes/${r.id}`} dir="auto">{r.dish || r.title}</a></span><span className="muted small">{r.auto_note}</span></div>)}
+            {stopped.map((r) => (
+              <div key={r.id} className="posted">
+                <span>⚠ <a href={`/remakes/${r.id}`} dir="auto">{r.dish || r.title}</a></span>
+                <span className="small" style={{ color: "var(--warn)" }}>{r.auto_note}</span>
+                <button className="link small" onClick={async () => { await postJson(`/api/remakes/${r.id}`, { autopilot: "resume" }, "PATCH"); load(); }}>{t("Resume")}</button>
+              </div>
+            ))}
+            {!ap.on && <p className="muted small" style={{ margin: 0 }}>{t("The Autopilot is off: turn it on in Settings → Autopilot.")}</p>}
+          </div>
+        );
+      })()}
 
       {(() => {
         const waiting = all.flatMap((r) => r.posts.filter((p) => p.link_state === "pending" && !p.link).map((p) => ({ r, p })));

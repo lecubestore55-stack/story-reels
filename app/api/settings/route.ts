@@ -13,7 +13,7 @@ export const GET = route(async (req: Request) => {
 export const PUT = route(async (req: Request) => {
   requireAdmin(await currentUser(req));
   const body = await req.json();
-  const allowed = ["kieApiKey", "yirApiKey", "brainBaseUrl", "brainModel", "image", "video", "publicBaseUrl", "brainFallbackModels", "prices", "brainProvider", "falBrainModel", "voices", "defaultVoice", "wpSites", "captionsDefault", "metaAppId", "metaAppSecret", "metaGraphVersion", "metaConfigId", "pageAdmin"];
+  const allowed = ["kieApiKey", "yirApiKey", "brainBaseUrl", "brainModel", "image", "video", "publicBaseUrl", "brainFallbackModels", "prices", "brainProvider", "falBrainModel", "voices", "defaultVoice", "wpSites", "captionsDefault", "metaAppId", "metaAppSecret", "metaGraphVersion", "metaConfigId", "pageAdmin", "autopilot"];
   const input = Object.fromEntries(Object.entries(body).filter(([k]) => allowed.includes(k)));
   await saveIntegrations(input as any);
   return json(await getIntegrationsPublic());

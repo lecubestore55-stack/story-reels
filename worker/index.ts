@@ -10,6 +10,7 @@ import { remakeAnalyze, remakeCaption, remakeImage, remakePublish, remakeRecipe,
 import { setRemake } from "../lib/remake/store";
 import { fbTick } from "../lib/remake/fbAuto";
 import { kitLogo, kitPlan } from "../lib/remake/pageKit";
+import { autopilotTick } from "../lib/remake/autopilot";
 
 let stopping = false;
 
@@ -92,7 +93,11 @@ async function main() {
   );
   console.log(`Worker started with ${config.workerConcurrency} slot(s)`);
   // Facebook automation: scheduled reels, comments, view tracking and the link comment.
-  const tick = () => { if (!stopping) fbTick().catch((e) => console.error("fb tick", e.message)); };
+  const tick = () => {
+    if (stopping) return;
+    fbTick().catch((e) => console.error("fb tick", e.message));
+    autopilotTick().catch((e) => console.error("autopilot tick", e.message));
+  };
   setTimeout(tick, 5_000);
   setInterval(tick, 60_000).unref();
   await Promise.all(Array.from({ length: config.workerConcurrency }, (_, i) => loop(i + 1)));

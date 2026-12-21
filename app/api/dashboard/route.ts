@@ -3,6 +3,8 @@ import { json, route } from "@/lib/http";
 import { fileUrl } from "@/lib/storage";
 import { currentUser } from "@/lib/currentUser";
 import { STAGE_SQL, listPages } from "@/lib/remake/posts";
+import { autopilotStatus } from "@/lib/remake/autopilot";
+import { getIntegrations } from "@/lib/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +15,7 @@ export const GET = route(async (req: Request) => {
   const days = Number(new URL(req.url).searchParams.get("days") || 0);
   const rows = await q(
     `SELECT r.id, r.title, r.market, r.status, r.created_at, r.tags, r.skipped, r.plan->>'dish' AS dish,
-            r.final_path, r.video_path, r.reference_path, r.owner_id,
+            r.final_path, r.video_path, r.reference_path, r.owner_id, r.autopilot, r.auto_note,
             COALESCE(us.username, CASE WHEN r.owner_id='admin' THEN 'admin' END) AS owner,
             ${STAGE_SQL} AS stage,
             COALESCE((SELECT json_agg(json_build_object('id', x.id, 'page_id', x.page_id, 'page', x.page_name, 'at', x.posted_at, 'link', x.link_posted_at IS NOT NULL, 'url', x.reel_url, 'status', x.status, 'scheduled_at', x.scheduled_at, 'plays', x.plays, 'link_state', x.link_state, 'error', x.error) ORDER BY x.posted_at)
@@ -27,6 +29,7 @@ export const GET = route(async (req: Request) => {
   return json({
     role: u.role,
     pages: await listPages(),
+    autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz)) },
     agents: u.role === "admin" ? await q(`SELECT id, username FROM users ORDER BY username`) : [],
     rows: rows.map((r) => ({ ...r, thumb: fileUrl(r.reference_path), video_url: fileUrl(r.final_path || r.video_path), final_path: undefined, video_path: undefined, reference_path: undefined })),
   });

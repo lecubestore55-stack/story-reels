@@ -80,6 +80,9 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.target_seconds !== undefined) fields.target_seconds = b.target_seconds ? Math.min(30, Math.max(3, Number(b.target_seconds))) : null;
   if (typeof b.notes === "string") fields.notes = b.notes;
   if (typeof b.skipped === "boolean") fields.skipped = b.skipped;
+  // Autopilot: "start" (let it finish this remake), "resume" (after a stop), "stop".
+  if (b.autopilot === "start" || b.autopilot === "resume") Object.assign(fields, { autopilot: "running", auto_tries: {}, auto_note: "starting…", auto_started_at: r.auto_started_at || new Date().toISOString() });
+  if (b.autopilot === "stop") Object.assign(fields, { autopilot: "stopped", auto_note: "Stopped by hand" });
   if (b.tags !== undefined) fields.tags = cleanTags(b.tags);
   if (typeof b.captions === "boolean") fields.captions = b.captions;
   if (b.captions_pos === "top" || b.captions_pos === "middle" || b.captions_pos === "bottom") fields.captions_pos = b.captions_pos;

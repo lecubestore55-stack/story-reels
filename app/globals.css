@@ -434,3 +434,7 @@ html[data-theme=dark] input[type=datetime-local] { color-scheme: dark; }
 .kp-steps li.on { color: var(--ok); }
 .kp-steps input[type=url] { margin-top: 6px; min-height: 34px; padding: 5px 10px; font-size: 13px; }
 .small-btn { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+
+/* ---------- autopilot ---------- */
+.autopanel { border-color: color-mix(in srgb, var(--info) 55%, var(--line)); }
+.autobar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }

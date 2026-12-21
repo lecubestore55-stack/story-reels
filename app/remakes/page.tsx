@@ -15,6 +15,19 @@ export default function RemakesPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [file, setFile] = useState("");
+  const [autoFiles, setAutoFiles] = useState<string[]>([]);
+  const [autoMsg, setAutoMsg] = useState<{ cls: string; text: string } | null>(null);
+  async function uploadAuto(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setBusy(true); setAutoMsg(null);
+    try {
+      const r = await api<{ ids: string[] }>("/api/remakes", { method: "POST", body: new FormData(form) });
+      setAutoMsg({ cls: "ok", text: t("{n} videos added to the Autopilot queue. Follow them on the Dashboard.", { n: r.ids.length }) });
+      form.reset(); setAutoFiles([]);
+    } catch (err: any) { setAutoMsg({ cls: "bad", text: err.message }); }
+    finally { setBusy(false); }
+  }
   const [captionsOn, setCaptionsOn] = useState<boolean | null>(null);
   useEffect(() => { api<{ captions: { on: boolean } }>("/api/remakes?defaults=1").then((d) => setCaptionsOn(d.captions.on)).catch(() => setCaptionsOn(true)); }, []);
 
@@ -34,6 +47,24 @@ export default function RemakesPage() {
         <a className="btn" href="/guide">❓ {t("How it works")}</a>
       </div>
       <p className="muted">{t("Upload a food video that already works. Claude plans the remake, then you make the image, the video and the voice, and post it.")}</p>
+      <form className="panel autopanel" onSubmit={uploadAuto}>
+        <input type="hidden" name="autopilot" value="on" />
+        <input type="hidden" name="voice_mode" value="elevenlabs" />
+        <h2>🤖 {t("Autopilot: upload many viral videos")}</h2>
+        <p className="muted small">{t("The platform makes them one by one during the day (image, video, check, voice, texts, website) and schedules them on a Facebook page of the country. Nothing to click.")}</p>
+        <label className={`dropzone${autoFiles.length ? " has" : ""}`} style={{ minHeight: 120 }}>
+          <input type="file" name="video" multiple accept="video/mp4,video/quicktime,video/webm,.m4v" required onChange={(e) => setAutoFiles(Array.from(e.target.files || []).map((f) => f.name))} />
+          <span className="dz-ico">📥</span>
+          <b>{autoFiles.length ? t("{n} videos chosen", { n: autoFiles.length }) : t("Choose the videos (up to 30)")}</b>
+          <span className="muted small">{autoFiles.slice(0, 4).join(" · ")}{autoFiles.length > 4 ? " …" : ""}</span>
+        </label>
+        <div className="row" style={{ gap: 12, marginTop: 14, alignItems: "flex-end" }}>
+          <div className="field" style={{ margin: 0, minWidth: 220 }}><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
+          <button className="primary big" disabled={busy || !autoFiles.length}>{busy ? t("Uploading…") : t("Add to the Autopilot")}</button>
+        </div>
+        {autoMsg && <div className={`alert ${autoMsg.cls}`} style={{ marginTop: 12, marginBottom: 0 }}>{autoMsg.text} {autoMsg.cls === "ok" && <a href="/dashboard">📊 {t("Dashboard")}</a>}</div>}
+      </form>
+
       <form className="panel" onSubmit={upload}>
         <h2>{t("New remake")}</h2>
         <label className={`dropzone${file ? " has" : ""}`}>

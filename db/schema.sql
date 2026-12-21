@@ -223,3 +223,11 @@ CREATE TABLE IF NOT EXISTS page_kits (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS kit_id uuid REFERENCES page_kits(id) ON DELETE CASCADE;
+
+-- ---------------------------------------------------------------- autopilot
+-- waiting (uploaded, not started) | running | done | stopped (auto_note says why)
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS autopilot text;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS auto_note text;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS auto_tries jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS auto_started_at timestamptz;
+CREATE INDEX IF NOT EXISTS remakes_autopilot_idx ON remakes(autopilot, created_at);

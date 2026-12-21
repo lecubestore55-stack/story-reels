@@ -195,7 +195,7 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
 export default function RemakePage({ params }: { params: Promise<{ id: string }> }) {
   const t = useT();
   const { id } = use(params);
-  const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0 || d.wp?.state === "queued" || d.posts?.some((x: any) => ["publishing", "processing"].includes(x.status)));
+  const { data: r, error, setData } = usePolling<any>(`/api/remakes/${id}`, (d) => RUNNING.includes(d.status) || d.jobs?.length > 0 || d.autopilot === "running" || d.wp?.state === "queued" || d.posts?.some((x: any) => ["publishing", "processing"].includes(x.status)));
   const [msg, setMsg] = useState("");
   const [siteId, setSiteId] = useState("");
   useEffect(() => { if (r && !siteId) setSiteId(r.wp?.siteId || r.wp_sites?.[0]?.id || ""); }, [r, siteId]);
@@ -256,6 +256,13 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
         <div className="row" style={{ gap: 8 }}><StageTag stage={stage} /><Badge status={r.status} /></div>
       </div>
       <TagsBar r={r} patch={patch} />
+      {r.autopilot ? (
+        <div className={`alert ${r.autopilot === "stopped" ? "warn" : r.autopilot === "done" ? "ok" : "run"} autobar`}>
+          <span>🤖 <b>{t("Autopilot")}</b>: {t(r.autopilot === "waiting" ? "waiting in line" : r.autopilot === "running" ? "working" : r.autopilot === "done" ? "done" : "stopped")}{r.auto_note ? ` · ${r.auto_note}` : ""}</span>
+          {r.autopilot === "stopped" && <button className="primary" onClick={() => patch({ autopilot: "resume" })}>{t("Resume")}</button>}
+          {["waiting", "running"].includes(r.autopilot) && <button onClick={() => patch({ autopilot: "stop" })}>{t("Stop")}</button>}
+        </div>
+      ) : (!posts.length && <button className="link small" onClick={() => patch({ autopilot: "start" })}>🤖 {t("Let the Autopilot finish this reel")}</button>)}
       {r.same_video?.length > 0 && (
         <div className="alert warn">
           ⚠ <b>{t("This original video was already uploaded before")}:</b>

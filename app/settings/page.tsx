@@ -8,6 +8,7 @@ type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
   pageAdmin: { name: string; url: string; note: string };
+  autopilot: { on: boolean; from: number; to: number; tz: string; perDay: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean };
   metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string;
   brainBaseUrl: string; brainModel: string; image: Role; video: Role; publicBaseUrl: string;
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
@@ -208,6 +209,25 @@ export default function SettingsPage() {
           <button onClick={() => test("yir")}>Test yir.ai</button>
           <button onClick={() => test("brain")}>Test brain (Claude)</button>
         </div>
+      </div>
+
+      <div className="panel">
+        <h2>Autopilot</h2>
+        <p className="muted small">Videos uploaded with "Add to the Autopilot" go through every step by themselves (plan, image, video, AI check, voice, Facebook text, website recipe, WordPress) and get scheduled on the connected Facebook page of their country with the fewest reels. A video the AI check finds bad is made again once; if it is still bad, it stops and waits for you.</p>
+        {(() => { const a = s.autopilot; const set = (x: Partial<S["autopilot"]>) => setS({ ...s, autopilot: { ...a, ...x } }); return (<>
+          <label className="check" style={{ marginBottom: 12 }}><input type="checkbox" checked={a.on} onChange={(e) => set({ on: e.target.checked })} /> <b>Autopilot on</b></label>
+          <div className="grid g4">
+            <div className="field"><label>Starts new reels from (hour)</label><input type="number" min={0} max={23} value={a.from} onChange={(e) => set({ from: Number(e.target.value) })} /></div>
+            <div className="field"><label>Until (hour)</label><input type="number" min={1} max={24} value={a.to} onChange={(e) => set({ to: Number(e.target.value) })} /></div>
+            <div className="field"><label>Time zone</label><input type="text" value={a.tz} onChange={(e) => set({ tz: e.target.value })} /></div>
+            <div className="field"><label>New reels per day (max)</label><input type="number" min={1} max={100} value={a.perDay} onChange={(e) => set({ perDay: Number(e.target.value) })} /></div>
+            <div className="field"><label>At the same time</label><input type="number" min={1} max={5} value={a.parallel} onChange={(e) => set({ parallel: Number(e.target.value) })} /></div>
+            <div className="field"><label>Daily budget (USD, 0 = no limit)</label><input type="number" min={0} step={1} value={a.budgetUsd} onChange={(e) => set({ budgetUsd: Number(e.target.value) })} /></div>
+            <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={a.website} onChange={(e) => set({ website: e.target.checked })} /> Publish the recipe on WordPress</label></div>
+            <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={a.facebook} onChange={(e) => set({ facebook: e.target.checked })} /> Schedule on a Facebook page</label></div>
+          </div>
+          <p className="muted small">The budget counts the estimated costs (Prices box). The spacing and daily maximum of each Facebook page still apply.</p>
+        </>); })()}
       </div>
 
       <div className="panel">

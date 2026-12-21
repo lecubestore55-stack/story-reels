@@ -30,31 +30,41 @@ const ALLOWED = new Set([".mp4", ".mov", ".webm", ".m4v"]);
 export const POST = route(async (req: Request) => {
   const u = await currentUser(req);
   const form = await req.formData();
-  const video = form.get("video");
-  if (!(video instanceof File) || video.size === 0) return fail("Choose a video file");
-  if (video.size > 300 * 1024 * 1024) return fail("Video is larger than 300 MB");
-  const ext = (path.extname(video.name) || ".mp4").toLowerCase();
-  if (!ALLOWED.has(ext)) return fail("Upload an MP4, MOV, WEBM or M4V video");
-  const id = randomUUID();
-  const rel = `remakes/${id}/source${ext === ".m4v" ? ".mp4" : ext}`;
-  const buf = Buffer.from(await video.arrayBuffer());
-  await saveBuffer(rel, buf);
-  const hash = createHash("sha256").update(buf).digest("hex");
+  const videos = form.getAll("video").filter((v): v is File => v instanceof File && v.size > 0);
+  if (!videos.length) return fail("Choose a video file");
+  if (videos.length > 30) return fail("30 videos at most at once");
+  for (const v of videos) {
+    if (v.size > 300 * 1024 * 1024) return fail(`${v.name}: larger than 300 MB`);
+    if (!ALLOWED.has((path.extname(v.name) || ".mp4").toLowerCase())) return fail(`${v.name}: upload an MP4, MOV, WEBM or M4V video`);
+  }
+  // Autopilot: the videos wait in line and the worker makes and posts them, one after another.
+  const auto = form.get("autopilot") === "on" || videos.length > 1;
   const market = isMarket(form.get("market")) ? String(form.get("market")) : "pl";
   const secs = Number(form.get("target_seconds") || 0);
-  const voice = form.get("voice_mode") === "elevenlabs" ? "elevenlabs" : "in_model";
-  const title = String(form.get("title") || "").trim() || video.name.replace(/\.[^.]+$/, "").slice(0, 80);
+  const voice = form.get("voice_mode") === "in_model" ? "in_model" : form.get("voice_mode") === "elevenlabs" || auto ? "elevenlabs" : "in_model";
   const notes = String(form.get("notes") || "").trim() || null;
   const recipeText = String(form.get("recipe_text") || "").trim() || null;
   const recipeUrl = String(form.get("recipe_url") || "").trim() || null;
   if (recipeUrl && !/^https?:\/\//i.test(recipeUrl)) return fail("The recipe link must start with http:// or https://");
   const cd = (await getIntegrations()).captionsDefault;
   const captions = form.has("captions") ? form.get("captions") === "on" : cd.on;
-  await one(
-    `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, source_hash)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
-    [id, title, rel, notes, market, secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, recipeText, recipeUrl, captions, cd.pos, hash],
-  );
-  await enqueueRemake("remake_analyze", id);
-  return json({ id }, 201);
+  const ids: string[] = [];
+  for (const video of videos) {
+    const id = randomUUID();
+    const ext = (path.extname(video.name) || ".mp4").toLowerCase();
+    const rel = `remakes/${id}/source${ext === ".m4v" ? ".mp4" : ext}`;
+    const buf = Buffer.from(await video.arrayBuffer());
+    await saveBuffer(rel, buf);
+    const hash = createHash("sha256").update(buf).digest("hex");
+    const title = (videos.length === 1 && String(form.get("title") || "").trim()) || video.name.replace(/\.[^.]+$/, "").slice(0, 80);
+    await one(
+      `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, source_hash, autopilot)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+      [id, title, rel, notes, market, secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid,
+       videos.length === 1 ? recipeText : null, videos.length === 1 ? recipeUrl : null, captions, cd.pos, hash, auto ? "waiting" : null],
+    );
+    if (!auto) await enqueueRemake("remake_analyze", id);
+    ids.push(id);
+  }
+  return json({ id: ids[0], ids, autopilot: auto }, 201);
 });
