@@ -13,6 +13,7 @@ const TABS = [
   { href: "/remakes", icon: "🎬", label: "Muse remakes", match: (p: string) => p.startsWith("/remakes") },
   { href: "/sites", icon: "🌐", label: "My sites", match: (p: string) => p.startsWith("/sites") },
   { href: "/agents", icon: "👥", label: "Agents", match: (p: string) => p.startsWith("/agents") },
+  { href: "/usage", icon: "💰", label: "AI usage", match: (p: string) => p.startsWith("/usage") },
   { href: "/pages-kit", icon: "🧩", label: "New pages", match: (p: string) => p.startsWith("/pages-kit") },
   { href: "/guide", icon: "❓", label: "Guide", match: (p: string) => p.startsWith("/guide") },
   { href: "/settings", icon: "⚙️", label: "Settings", match: (p: string) => p.startsWith("/settings") },

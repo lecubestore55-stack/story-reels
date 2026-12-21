@@ -1,0 +1,61 @@
+import { q } from "@/lib/db";
+import { json, route } from "@/lib/http";
+import { currentUser, requireAdmin } from "@/lib/currentUser";
+import { getIntegrations } from "@/lib/settings";
+import { kieTest } from "@/lib/ai/kie";
+import { yirBalance } from "@/lib/ai/yir";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const KIND = `CASE WHEN e.kind IN ('plan','caption','review') THEN 'brain' WHEN e.provider='fal' AND e.model='elevenlabs' THEN 'elevenlabs' ELSE COALESCE(NULLIF(e.provider,'brain'), 'brain') END`;
+
+// AI spend for the admin: totals, per service, per step, per agent, per day, most expensive reels, live balances.
+export const GET = route(async (req: Request) => {
+  requireAdmin(await currentUser(req));
+  const days = Math.max(0, Math.min(3650, Number(new URL(req.url).searchParams.get("days") ?? 30)));
+  const since = days ? `e.created_at >= now() - make_interval(days => ${days})` : "true";
+  const [totals] = await q<any>(
+    `SELECT COALESCE(sum(cost_usd) FILTER (WHERE created_at >= date_trunc('day', now())),0)::float AS today,
+            COALESCE(sum(cost_usd) FILTER (WHERE created_at >= now() - interval '7 days'),0)::float AS week,
+            COALESCE(sum(cost_usd) FILTER (WHERE created_at >= now() - interval '30 days'),0)::float AS month,
+            COALESCE(sum(cost_usd),0)::float AS all_time FROM usage_events`);
+  const byService = await q(
+    `SELECT ${KIND} AS service, count(*)::int AS calls, COALESCE(sum(cost_usd),0)::float AS cost_usd
+       FROM usage_events e WHERE ${since} GROUP BY 1 ORDER BY 3 DESC`);
+  const byStep = await q(
+    `SELECT kind AS step, count(*)::int AS calls, COALESCE(sum(cost_usd),0)::float AS cost_usd
+       FROM usage_events e WHERE ${since} GROUP BY 1 ORDER BY 3 DESC`);
+  const byAgent = await q(
+    `SELECT e.user_id, COALESCE(u.username, CASE WHEN e.user_id='admin' THEN 'admin' ELSE '(deleted)' END) AS username,
+            count(DISTINCT e.remake_id)::int AS reels,
+            count(*) FILTER (WHERE kind='image')::int AS images, count(*) FILTER (WHERE kind='video')::int AS videos,
+            count(*) FILTER (WHERE kind='voice')::int AS voices, count(*) FILTER (WHERE kind='page')::int AS pages,
+            COALESCE(sum(cost_usd),0)::float AS cost_usd
+       FROM usage_events e LEFT JOIN users u ON u.id::text = e.user_id
+      WHERE ${since} GROUP BY 1, 2 ORDER BY cost_usd DESC`);
+  const daily = await q(
+    `SELECT to_char(d, 'YYYY-MM-DD') AS day, COALESCE(sum(e.cost_usd),0)::float AS cost_usd, count(DISTINCT e.remake_id)::int AS reels
+       FROM generate_series(date_trunc('day', now()) - interval '29 days', date_trunc('day', now()), interval '1 day') d
+       LEFT JOIN usage_events e ON date_trunc('day', e.created_at) = d
+      GROUP BY d ORDER BY d`);
+  const topReels = await q(
+    `SELECT e.remake_id, r.title, COALESCE(u.username, e.user_id) AS username, COALESCE(sum(e.cost_usd),0)::float AS cost_usd, count(*)::int AS calls
+       FROM usage_events e JOIN remakes r ON r.id = e.remake_id LEFT JOIN users u ON u.id::text = e.user_id
+      WHERE ${since} GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 10`);
+  const [avg] = await q<any>(
+    `SELECT COALESCE(avg(c),0)::float AS per_reel FROM (SELECT sum(cost_usd) c FROM usage_events e WHERE e.remake_id IS NOT NULL AND ${since} GROUP BY e.remake_id) x`);
+
+  // Live balances (best effort: a wrong key shows its error instead of failing the page).
+  const s = await getIntegrations();
+  const balances: { service: string; value: string | null; error?: string; url: string }[] = [];
+  const pretty = (v: any) => (v === null || v === undefined ? null : typeof v === "object" ? JSON.stringify(v).slice(0, 120) : String(v));
+  await Promise.all([
+    s.kieApiKey ? kieTest(s.kieApiKey).then((r) => balances.push({ service: "kie.ai", value: pretty(r.credits) ? `${pretty(r.credits)} credits` : null, url: "https://kie.ai/billing" }))
+      .catch((e) => balances.push({ service: "kie.ai", value: null, error: String(e.message).slice(0, 160), url: "https://kie.ai/billing" })) : null,
+    s.yirApiKey ? yirBalance(s.yirApiKey).then((r: any) => balances.push({ service: "yir.ai", value: pretty(r?.balance ?? r?.data?.balance ?? r), url: "https://yir.ai" }))
+      .catch((e) => balances.push({ service: "yir.ai", value: null, error: String(e.message).slice(0, 160), url: "https://yir.ai" })) : null,
+  ]);
+  balances.push({ service: "fal.ai", value: null, url: "https://fal.ai/dashboard/billing" });
+  return json({ days, totals, perReel: avg?.per_reel || 0, byService, byStep, byAgent, daily, topReels, balances });
+});
