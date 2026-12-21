@@ -16,7 +16,7 @@ export const STAGE_SQL = `CASE
   ELSE 'progress' END`;
 
 export const listPages = () =>
-  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at,
+  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.token_error,
             p.auto_link, p.threshold, p.max_per_day, p.gap_minutes, p.track_days,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status = 'scheduled') AS scheduled,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id) AS posts,

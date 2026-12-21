@@ -202,3 +202,6 @@ ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays int;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays_checked_at timestamptz;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_state text;  -- pending (waiting for OK) | no_link | posted
 CREATE INDEX IF NOT EXISTS remake_posts_status_idx ON remake_posts(status, scheduled_at);
+-- Which Facebook profile (or system user) connected the page, and a token that stopped working.
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS connected_by text;
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS token_error text;

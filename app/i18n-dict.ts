@@ -346,4 +346,9 @@ export const DICT: Record<string, [string, string]> = {
   "Minutes between reels": ["Minutes entre les reels", "دقائق بين الريلز"],
   "Track views (days)": ["Suivre les vues (jours)", "تتبع المشاهدات (أيام)"],
   "Scheduled": ["Programmé", "مجدول"],
+
+  "Reconnect needed": ["Reconnexion nécessaire", "يجب إعادة الربط"],
+  "profile": ["profil", "الحساب"],
+  "Facebook refused the token of this page. Log in to Facebook with the profile {p}, then click Connect Facebook pages again.": ["Facebook a refusé le jeton de cette page. Connectez-vous à Facebook avec le profil {p}, puis cliquez à nouveau sur Connecter les pages Facebook.", "رفض فيسبوك رمز هذه الصفحة. ادخل إلى فيسبوك بالحساب {p}، ثم اضغط ربط صفحات فيسبوك مرة أخرى."],
+  "Several Facebook profiles: log in to Facebook with one profile, click Connect, choose its pages; then switch profile in Facebook and click Connect again. Each profile needs a role on the Meta app (Tester).": ["Plusieurs profils Facebook : connectez-vous à Facebook avec un profil, cliquez sur Connecter, choisissez ses pages ; puis changez de profil dans Facebook et cliquez à nouveau sur Connecter. Chaque profil doit avoir un rôle dans l'app Meta (Testeur).", "عدة حسابات فيسبوك: ادخل إلى فيسبوك بحساب واحد، اضغط ربط، اختر صفحاته؛ ثم بدّل الحساب في فيسبوك واضغط ربط مرة أخرى. كل حساب يحتاج دورًا في تطبيق Meta (مختبِر)."],
 };

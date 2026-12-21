@@ -393,3 +393,4 @@ tr.clickable:hover td, tr.clickable.on td { background: var(--accent-soft); }
 .post-status.failed { color: var(--bad); }
 .auto-box { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line-strong); margin-top: 10px; }
 html[data-theme=dark] input[type=datetime-local] { color-scheme: dark; }
+.bad-text { color: var(--bad); }

@@ -7,7 +7,7 @@ import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface Post { id: string; page_id: string | null; page: string; at: string; link: boolean; url: string | null; status: string; scheduled_at: string | null; plays: number | null; link_state: string | null; error: string | null }
 interface Row { id: string; title: string; dish: string | null; market: string; created_at: string; tags: string[]; stage: string; owner: string | null; owner_id: string; posts: Post[]; same_video: number; thumb: string | null; video_url: string | null }
-interface Page { id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
+interface Page { connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
 interface Data { role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
 
 const STAGES = ["progress", "ready", "scheduled", "posted", "viral", "skipped"];
@@ -187,11 +187,12 @@ export default function Dashboard() {
           <div className="connect-box">
             <a className="btn primary" href="/api/meta/connect">ⓕ {t("Connect Facebook pages")}</a>
             <span className="muted small">{t("Connected pages can post reels automatically, track views and add the link comment.")}</span>
+            <span className="muted small" style={{ flexBasis: "100%" }}>{t("Several Facebook profiles: log in to Facebook with one profile, click Connect, choose its pages; then switch profile in Facebook and click Connect again. Each profile needs a role on the Meta app (Tester).")}</span>
             <details>
               <summary className="small muted">{t("Or paste an access token")}</summary>
               <div className="row" style={{ gap: 8, marginTop: 8 }}>
                 <input type="password" placeholder="EAAG…" value={tok} onChange={(e) => setTok(e.target.value)} />
-                <button disabled={tok.length < 50} onClick={async () => { try { const r = await postJson("/api/meta/token", { token: tok }); setTok(""); setMsg({ cls: "ok", text: t("Facebook pages connected: {p}. Check the country of each page below.", { p: r.pages.join(", ") }) }); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } }}>{t("Connect")}</button>
+                <button disabled={tok.length < 50} onClick={async () => { try { const r = await postJson("/api/meta/token", { token: tok }); setTok(""); setMsg({ cls: "ok", text: `${r.profile ? `${r.profile}: ` : ""}${t("Facebook pages connected: {p}. Check the country of each page below.", { p: r.pages.join(", ") })}` }); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } }}>{t("Connect")}</button>
               </div>
             </details>
           </div>
@@ -204,7 +205,11 @@ export default function Dashboard() {
                 <b dir="auto">{p.name}</b> <span className="chip">{mLabel(p.market)}</span>
                 {p.url && <a className="small" dir="ltr" href={p.url} target="_blank" rel="noreferrer"> ↗</a>}
                 <div className="muted small">{t("{n} reels posted", { n: p.posts })} · 🔥 {p.viral}{p.scheduled ? ` · 🕒 ${p.scheduled}` : ""}</div>
-                <div className={`small ${p.connected ? "ok-text" : "muted"}`}>{p.connected ? `● ${t("Connected to Facebook")}` : `○ ${t("Not connected (manual posting only)")}`}</div>
+                <div className={`small ${p.token_error ? "bad-text" : p.connected ? "ok-text" : "muted"}`}>
+                  {p.token_error ? `⚠ ${t("Reconnect needed")}` : p.connected ? `● ${t("Connected to Facebook")}` : `○ ${t("Not connected (manual posting only)")}`}
+                  {p.connected_by && <span className="muted"> · {t("profile")}: <b>{p.connected_by}</b></span>}
+                </div>
+                {p.token_error && <div className="small bad-text" title={p.token_error}>{t("Facebook refused the token of this page. Log in to Facebook with the profile {p}, then click Connect Facebook pages again.", { p: p.connected_by || "?" })}</div>}
                 {d.role === "admin" && (
                   <div className="page-rules">
                     <label>{t("Country")}<select value={p.market} onChange={(e) => savePage(p.id, { market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{mLabel(k)}</option>)}</select></label>

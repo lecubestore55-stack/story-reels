@@ -6,7 +6,7 @@
 import { one, q } from "@/lib/db";
 import { abs } from "@/lib/storage";
 import { decrypt, encrypt } from "@/lib/secrets";
-import { MetaError, comment, editComment, longLived, managedPages, publishReel, reelPlays, reelState, videoIdFromUrl } from "@/lib/meta";
+import { MetaError, comment, editComment, graph, longLived, managedPages, publishReel, reelPlays, reelState, videoIdFromUrl } from "@/lib/meta";
 import { getRemake } from "./store";
 import { captionComment, captionDescription, captionLinkComment } from "./comment";
 
@@ -15,21 +15,31 @@ const HOUR = 3600_000;
 /** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
 export async function importPages(userToken: string, alreadyLong = false) {
   const token = alreadyLong ? userToken : await longLived(userToken).catch(() => userToken);
+  const me = await graph("GET", "/me", { fields: "id,name", access_token: token }).catch(() => ({ name: "" }));
   const pages = await managedPages(token);
   if (!pages.length) throw new MetaError("No Facebook page found for this account. Make sure you chose your pages in the Facebook window.");
   let added = 0, updated = 0;
   for (const p of pages) {
     const hit = await one<{ id: string }>(`SELECT id FROM fb_pages WHERE fb_page_id=$1 OR (fb_page_id IS NULL AND lower(name)=lower($2)) ORDER BY (fb_page_id=$1) DESC NULLS LAST LIMIT 1`, [p.id, p.name]);
     if (hit) {
-      await q(`UPDATE fb_pages SET fb_page_id=$2, token=$3, connected_at=now() WHERE id=$1`, [hit.id, p.id, encrypt(p.access_token)]);
+      await q(`UPDATE fb_pages SET fb_page_id=$2, token=$3, connected_at=now(), connected_by=$4, token_error=NULL WHERE id=$1`, [hit.id, p.id, encrypt(p.access_token), me.name || null]);
       updated++;
     } else {
-      await q(`INSERT INTO fb_pages(name, market, url, created_by, fb_page_id, token, connected_at) VALUES ($1,'us',$2,'admin',$3,$4,now())`,
-        [p.name, `https://www.facebook.com/${p.id}`, p.id, encrypt(p.access_token)]);
+      await q(`INSERT INTO fb_pages(name, market, url, created_by, fb_page_id, token, connected_at, connected_by) VALUES ($1,'us',$2,'admin',$3,$4,now(),$5)`,
+        [p.name, `https://www.facebook.com/${p.id}`, p.id, encrypt(p.access_token), me.name || null]);
       added++;
     }
   }
-  return { added, updated, pages: pages.map((p) => p.name) };
+  return { added, updated, profile: me.name || "", pages: pages.map((p) => p.name) };
+}
+
+/** Facebook error 190 = the page token no longer works (password changed, app removed, profile blocked…). */
+async function tokenBroken(pageId: string | null, e: any) {
+  if (pageId && e instanceof MetaError && (e.code === 190 || e.code === 102)) {
+    await q(`UPDATE fb_pages SET token_error=$2 WHERE id=$1`, [pageId, String(e.message).slice(0, 300)]);
+    return true;
+  }
+  return false;
 }
 
 async function pageOf(id: string) {
@@ -111,7 +121,7 @@ async function publishDue() {
   for (let i = 0; i < 3; i++) {
     const x = await one<any>(
       `UPDATE remake_posts SET status='publishing', attempts=attempts+1, error=NULL
-        WHERE id = (SELECT id FROM remake_posts WHERE status='scheduled' AND scheduled_at <= now() ORDER BY scheduled_at FOR UPDATE SKIP LOCKED LIMIT 1)
+        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND p.token_error IS NULL ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
         RETURNING *`,
     );
     if (!x) return;
@@ -125,6 +135,10 @@ async function publishDue() {
       await q(`UPDATE remake_posts SET status='processing', fb_video_id=$2 WHERE id=$1`, [x.id, videoId]);
       console.log(`[fb] reel ${videoId} sent to ${p.name}`);
     } catch (e: any) {
+      if (await tokenBroken(x.page_id, e)) {
+        await q(`UPDATE remake_posts SET status='scheduled', scheduled_at=now() + interval '1 hour', error=$2 WHERE id=$1`, [x.id, "The page must be reconnected (Dashboard → Facebook pages)"]);
+        continue;
+      }
       const retry = x.attempts < 3 && !(e instanceof MetaError && /not connected|missing/.test(e.message));
       await q(`UPDATE remake_posts SET status=$2, error=$3, scheduled_at=CASE WHEN $2='scheduled' THEN now() + interval '15 minutes' ELSE scheduled_at END WHERE id=$1`,
         [x.id, retry ? "scheduled" : "failed", String(e.message).slice(0, 500)]);
@@ -162,7 +176,7 @@ async function trackViews() {
        FROM fb_pages p
       WHERE x.id IN (
         SELECT x2.id FROM remake_posts x2 JOIN fb_pages p2 ON p2.id = x2.page_id
-         WHERE x2.fb_video_id IS NOT NULL AND p2.token IS NOT NULL AND x2.status IN ('published','manual')
+         WHERE x2.fb_video_id IS NOT NULL AND p2.token IS NOT NULL AND p2.token_error IS NULL AND x2.status IN ('published','manual')
            AND x2.posted_at > now() - make_interval(days => p2.track_days)
            AND (x2.plays_checked_at IS NULL OR x2.plays_checked_at < now() - interval '55 minutes')
          ORDER BY x2.plays_checked_at NULLS FIRST LIMIT 25 FOR UPDATE OF x2 SKIP LOCKED)
@@ -182,6 +196,7 @@ async function trackViews() {
         await q(`UPDATE remake_posts SET link_state='pending' WHERE id=$1`, [x.id]);
       }
     } catch (e: any) {
+      await tokenBroken(x.page_id, e);
       console.error(`[fb] views failed for ${x.fb_video_id}: ${e.message}`);
     }
   }
