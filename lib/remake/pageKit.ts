@@ -188,3 +188,19 @@ export async function kitsFor(u: { role: string; uid: string }) {
   return rows.map((k) => ({ ...k, pages: (k.pages || []).map((p: any) => ({ ...p, ...clean(k.market, p), logo_url: fileUrl(p.logo_path) })) }));
 }
 
+
+/**
+ * Admin invitations waiting: an agent ticked "add the admin" on a new page, so the admin who owns that profile
+ * must open it and accept the page invitation. Shown to admins as a loud alert until they press Accepted.
+ */
+export async function adminInvites() {
+  const rows = await q<any>(
+    `SELECT k.id AS kit_id, (e.n - 1)::int AS idx, e.p->>'name' AS page_name, e.p->>'admin_name' AS admin_name, e.p->>'fb_url' AS fb_url,
+            e.p->>'admin_invited_at' AS invited_at, k.market, COALESCE(us.username, k.owner_id) AS agent
+       FROM page_kits k CROSS JOIN LATERAL jsonb_array_elements(k.pages) WITH ORDINALITY AS e(p, n)
+       LEFT JOIN users us ON us.id::text = k.owner_id
+      WHERE e.p->>'admin_invited_at' IS NOT NULL AND e.p->>'admin_accepted_at' IS NULL
+      ORDER BY e.p->>'admin_invited_at' LIMIT 50`);
+  const admins = (await getIntegrations()).pageAdmins;
+  return rows.map((x) => ({ ...x, id: `${x.kit_id}-${x.idx}`, admin_url: admins.find((a) => a.name.toLowerCase() === String(x.admin_name || "").toLowerCase())?.url || "" }));
+}

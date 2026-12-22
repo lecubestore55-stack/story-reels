@@ -677,3 +677,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .gv-player { width: 100%; border-radius: 14px; background: #000; display: block; aspect-ratio: 16/9; }
 .guide-video { margin: 0 0 22px; }
 .guide-video h2 { margin: 0 0 10px; }
+
+/* Admin invitation alerts */
+.inv-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.inv-do { display: flex; gap: 6px; flex-wrap: wrap; }

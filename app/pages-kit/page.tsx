@@ -5,7 +5,7 @@ import { MarketChip, api, postJson, usePolling } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
-interface KitPage { admin_name?: string | null; fb_page_id?: string | null; name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
+interface KitPage { admin_invited_at?: string | null; admin_accepted_at?: string | null; admin_name?: string | null; fb_page_id?: string | null; name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
 interface Kit { count: number; id: string; profile_name: string; market: string; niche: string; status: string; error: string | null; pages: KitPage[]; owner: string; busy: number; created_at: string }
 interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; pageAdmins: { name: string; url: string; note: string; maxPages: number }[]; viewsProfile: { name: string; url: string } | null; role: string }
 
@@ -143,6 +143,14 @@ export default function PagesKit() {
                               <input type="checkbox" checked={!!p.steps?.[s]} onChange={(e) => patch(k.id, { idx: i, steps: { [s]: e.target.checked } })} />
                               <span>{stepText(s, p)}</span>
                             </label>
+                          )}
+                          {s === "admin" && p.steps?.admin && (
+                            p.admin_accepted_at
+                              ? <div className="small" style={{ color: "var(--ok)" }}>✅ {t("The admin accepted the invitation.")}</div>
+                              : <div className="small row" style={{ gap: 8, alignItems: "center" }}>
+                                  <span style={{ color: "var(--warn)" }}>⏳ {t("Waiting for the admin to accept (he got an alert).")}</span>
+                                  {data.role === "admin" && <button className="primary" onClick={() => patch(k.id, { idx: i, action: "admin_accepted" })}>✓ {t("Accepted")}</button>}
+                                </div>
                           )}
                         </li>
                       ))}

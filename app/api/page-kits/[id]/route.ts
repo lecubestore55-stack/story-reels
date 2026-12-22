@@ -29,6 +29,11 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
   const idx = Number(b.idx);
   const p = k.pages?.[idx];
   if (!p) return fail("Page not found", 404);
+  if (b.action === "admin_accepted") {
+    if (u.role !== "admin") return fail("Only the admin can do this", 403);
+    await setPage(k.id, idx, { admin_accepted_at: new Date().toISOString() });
+    return json({ kits: await kitsFor(u) });
+  }
   if (b.action === "logo") {
     await setPage(k.id, idx, { logo_state: "pending" });
     await enqueueKit("page_kit_logo", k.id, { idx });
@@ -36,7 +41,11 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
   if (b.steps && typeof b.steps === "object") {
     const steps = { ...(p.steps || {}) };
     for (const [key, v] of Object.entries(b.steps)) if ((STEPS as readonly string[]).includes(key)) steps[key] = !!v;
-    await setPage(k.id, idx, { steps });
+    // Ticking "add the admin" sends an invitation alert to the admin; unticking takes it back.
+    const invite = "admin" in b.steps
+      ? (steps.admin ? (p.admin_invited_at ? {} : { admin_invited_at: new Date().toISOString(), admin_accepted_at: null }) : { admin_invited_at: null, admin_accepted_at: null })
+      : {};
+    await setPage(k.id, idx, { steps, ...invite });
   }
   if (typeof b.fb_url === "string") {
     const url = b.fb_url.trim();

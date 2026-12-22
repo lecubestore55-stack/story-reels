@@ -4,6 +4,7 @@ import { fileUrl } from "@/lib/storage";
 import type { CurrentUser } from "@/lib/currentUser";
 import { getRemake } from "./store";
 import { ensureCover } from "./cover";
+import { adminInvites } from "./pageKit";
 import { captionComment, captionDescription } from "./comment";
 import { PAGE_CONNECTED, POST_AUTO, linkMessage, viewsProfile } from "./fbAuto";
 
@@ -67,5 +68,5 @@ export async function toPostAlerts(u: CurrentUser) {
   const links = await q<any>(
     `SELECT x.id, x.page_name, x.plays, r.title, p.market FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.link_state = 'pending' AND x.link_posted_at IS NULL ORDER BY x.plays DESC NULLS LAST LIMIT 20`, [u.role, u.uid]);
-  return { manual: true, posts, links };
+  return { manual: true, posts, links, invites: u.role === "admin" ? await adminInvites() : [] };
 }
