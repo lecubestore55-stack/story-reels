@@ -21,6 +21,10 @@ export const manualMode = async () => (await getIntegrations()).fbMode !== "api"
  * else the Settings default; it must also be connected with a working token. Otherwise: by hand.
  */
 export const PAGE_AUTO = `(COALESCE(p.post_mode, (SELECT value->>'fbMode' FROM app_settings WHERE key='integrations'), 'manual') = 'api' AND p.token IS NOT NULL AND p.token_error IS NULL)`;
+/** Page connected with a working token (the Meta app can post there). */
+export const PAGE_CONNECTED = `(p.token IS NOT NULL AND p.token_error IS NULL)`;
+/** This post goes out through the Meta app: its page is automatic, or the agent chose "auto" for this one reel. Needs alias x = remake_posts. */
+export const POST_AUTO = `((x.auto_publish OR ${PAGE_AUTO}) AND ${PAGE_CONNECTED})`;
 
 /** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
 export async function importPages(userToken: string, alreadyLong = false) {
@@ -156,6 +160,14 @@ export async function setViewsByHand(postId: string, plays: number) {
 }
 
 /** The agent added the link comment by hand. */
+/** The agent sends this one reel with the Meta app now, instead of posting it by hand. */
+export async function publishAutoNow(postId: string) {
+  const ok = await one<{ id: string }>(
+    `UPDATE remake_posts x SET auto_publish=true, status='scheduled', scheduled_at=now(), attempts=0, error=NULL
+       FROM fb_pages p WHERE p.id = x.page_id AND x.id::text=$1 AND x.status IN ('scheduled','failed') AND ${PAGE_CONNECTED} RETURNING x.id`, [postId]);
+  if (!ok) throw Object.assign(new Error("Connect this page to Facebook first (Dashboard → Facebook pages)"), { status: 400 });
+}
+
 export async function markLinkDone(postId: string) {
   await q(`UPDATE remake_posts SET link_posted_at=now(), link_state='posted' WHERE id::text=$1`, [postId]);
 }
@@ -166,7 +178,7 @@ async function publishDue() {
   for (let i = 0; i < 3; i++) {
     const x = await one<any>(
       `UPDATE remake_posts SET status='publishing', attempts=attempts+1, error=NULL
-        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND p.paused_at IS NULL AND ${PAGE_AUTO} ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
+        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND (p.paused_at IS NULL OR x.auto_publish) AND ${POST_AUTO} ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
         RETURNING *`,
     );
     if (!x) return;
@@ -228,7 +240,7 @@ async function trackViews() {
            AND (x2.plays_checked_at IS NULL OR x2.plays_checked_at < now() - interval '55 minutes')
          ORDER BY x2.plays_checked_at NULLS FIRST LIMIT 25 FOR UPDATE OF x2 SKIP LOCKED)
         AND p.id = x.page_id
-      RETURNING x.*, p.token, p.threshold, p.auto_link, ${PAGE_AUTO} AS page_auto`,
+      RETURNING x.*, p.token, p.threshold, p.auto_link, ${POST_AUTO} AS page_auto`,
   );
   for (const x of rows) {
     try {

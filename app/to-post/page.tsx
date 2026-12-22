@@ -5,7 +5,7 @@ import { Flag, api, kfmt, postJson } from "../ui";
 import { useT } from "../i18n";
 import { enableAlerts } from "../alerts";
 
-interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; description: string; comment: string }
+interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; auto_publish: boolean; can_auto: boolean; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; description: string; comment: string }
 interface Link { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; reel_url: string | null; plays: number | null; title: string; message: string | null }
 interface Posted { id: string; remake_id: string; page_name: string; market: string | null; reel_url: string | null; plays: number | null; plays_checked_at: string | null; posted_at: string; title: string; threshold: number; connected: boolean }
 interface Data { auto: number; viewsProfile: { name: string; url: string } | null; manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
@@ -51,6 +51,13 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
     try { onDone(await postJson("/api/to-post", { postId: x.id, action: "posted", reelUrl: url })); saveDone(x.id, []); }
     catch (e: any) { setErr(e.message); }
   };
+  const [busy, setBusy] = useState(false);
+  const sendAuto = async () => {
+    setErr(""); setBusy(true);
+    try { onDone(await postJson("/api/to-post", { postId: x.id, action: "auto" })); saveDone(x.id, []); }
+    catch (e: any) { setErr(e.message); }
+    finally { setBusy(false); }
+  };
   const progress = Math.round((done.length / STEPS) * 100);
   return (
     <article className={`tp-card${late ? " late" : ""}`}>
@@ -65,6 +72,14 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
         <div className={`tp-when${late ? " now" : ""}`}>{late ? `⏰ ${t("Post now")}` : `🕒 ${hhmm(x.scheduled_at)}`}</div>
       </header>
       <div className="tp-progress"><span style={{ width: `${progress}%` }} /></div>
+      <div className="tp-mode">
+        <span className="tp-mode-q">{t("How do you post this reel?")}</span>
+        <button className="primary" disabled={!x.can_auto || busy} onClick={sendAuto}>⚡ {busy ? t("Sending…") : t("Publish auto (Meta app)")}</button>
+        <span className="muted small">{x.can_auto
+          ? t("The Meta app posts it now, with the AI label and the ingredients comment. Or follow the steps below to post by hand.")
+          : t("To publish auto, connect this page to Facebook first (Dashboard → Facebook pages). For now, follow the steps below.")}</span>
+      </div>
+      {x.status === "failed" && x.error && <p className="tp-warn">⚠️ {t("Auto posting failed:")} {x.error}</p>}
       {x.paused_at && <p className="tp-warn">⚠️ {t("This page is paused (low views). Skip it: the Autopilot moves its reels to another page.")}</p>}
       <div className="tp-body">
         {x.video_url ? <video src={x.video_url} controls playsInline preload="metadata" poster={x.thumb || undefined} /> : <div className="tp-novideo muted">{t("No video")}</div>}
@@ -167,7 +182,7 @@ export default function ToPost() {
         <a href="#watch" className="tp-stat"><b>{d.posted.length}</b><span>👀 {t("Watching the views")}</span></a>
       </div>
 
-      {d.auto > 0 && <p className="panel small">🤖 {t("{n} reels are on pages set to automatic: the Meta app posts them by itself, nothing to do.", { n: d.auto })}</p>}
+      {d.auto > 0 && <p className="panel small">🤖 {t("{n} reels are sent by the Meta app (automatic pages or Publish auto): nothing to do, they appear below once posted.", { n: d.auto })}</p>}
       {d.manual && (
         <div className="tp-howto">
           <b>{t("For each reel:")}</b>

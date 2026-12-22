@@ -271,8 +271,8 @@ export default function SettingsPage() {
         <div className="field">
           <label>{t("How reels get posted")} · {t("default for pages (each page can choose on the Dashboard)")}</label>
           <select value={s.fbMode || "manual"} onChange={(e) => setS({ ...s, fbMode: e.target.value as S["fbMode"] })}>
-            <option value="manual">{t("By hand: the platform prepares each reel, agents post it from the To post page (until the Meta app is Live)")}</option>
-            <option value="api">{t("Automatic: the Meta app posts (the app must be Live, or reels stay hidden from the public)")}</option>
+            <option value="manual">{t("By hand: the platform prepares each reel, agents post it from the To post page (they can still press Publish auto on one reel)")}</option>
+            <option value="api">{t("Automatic: the Meta app posts every reel by itself (the app is Live)")}</option>
           </select>
         </div>
         <div className="grid g4">

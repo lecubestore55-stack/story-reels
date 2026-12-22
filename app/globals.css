@@ -657,3 +657,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 
 .post-mode { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .post-mode select { width: auto; min-width: 230px; }
+
+/* To post: choose auto (Meta app) or by hand for each reel */
+.tp-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 14px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent, #c8f031) 10%, transparent); border: 1px dashed color-mix(in srgb, var(--accent, #c8f031) 45%, transparent); }
+.tp-mode-q { font-weight: 700; }
+.tp-mode .muted { flex: 1 1 260px; }

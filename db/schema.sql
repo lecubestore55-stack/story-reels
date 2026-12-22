@@ -200,6 +200,8 @@ ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS error text;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS attempts int NOT NULL DEFAULT 0;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays int;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays_checked_at timestamptz;
+-- One reel sent by the Meta app even when its page posts by hand (chosen on the To post page).
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS auto_publish boolean NOT NULL DEFAULT false;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_state text;  -- pending (waiting for OK) | no_link | posted
 CREATE INDEX IF NOT EXISTS remake_posts_status_idx ON remake_posts(status, scheduled_at);
 -- Which Facebook profile (or system user) connected the page, and a token that stopped working.

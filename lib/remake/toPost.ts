@@ -4,21 +4,21 @@ import { fileUrl } from "@/lib/storage";
 import type { CurrentUser } from "@/lib/currentUser";
 import { getRemake } from "./store";
 import { captionComment, captionDescription } from "./comment";
-import { PAGE_AUTO, linkMessage, viewsProfile } from "./fbAuto";
+import { PAGE_CONNECTED, POST_AUTO, linkMessage, viewsProfile } from "./fbAuto";
 
 const mine = `($1 = 'admin' OR r.owner_id = $2)`;
 
 export async function toPostList(u: CurrentUser) {
   const due = await q<any>(
-    `SELECT x.id, x.remake_id, x.page_name, x.scheduled_at, x.status, x.error, p.url AS page_url, p.market, p.paused_at, r.title
+    `SELECT x.id, x.remake_id, x.page_name, x.scheduled_at, x.status, x.error, x.auto_publish, COALESCE(${PAGE_CONNECTED}, false) AS can_auto, p.url AS page_url, p.market, p.paused_at, r.title
        FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.status IN ('scheduled','failed') AND x.scheduled_at < now() + interval '2 days'
-        AND (x.status = 'failed' OR p.id IS NULL OR NOT ${PAGE_AUTO})
+        AND (x.status = 'failed' OR p.id IS NULL OR NOT ${POST_AUTO})
       ORDER BY x.scheduled_at LIMIT 200`, [u.role, u.uid]);
   // Reels the Meta app will post by itself (pages set to automatic).
   const auto = await q<{ n: number }>(
     `SELECT count(*)::int AS n FROM remake_posts x JOIN remakes r ON r.id = x.remake_id JOIN fb_pages p ON p.id = x.page_id
-      WHERE ${mine} AND x.status IN ('scheduled','publishing','processing') AND ${PAGE_AUTO}`, [u.role, u.uid]);
+      WHERE ${mine} AND x.status IN ('scheduled','publishing','processing') AND ${POST_AUTO}`, [u.role, u.uid]);
   const links = await q<any>(
     `SELECT x.id, x.remake_id, x.page_name, x.reel_url, x.plays, p.url AS page_url, p.market, r.title
        FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
@@ -34,7 +34,7 @@ export async function toPostList(u: CurrentUser) {
   const later = await q<{ n: number }>(
     `SELECT count(*)::int AS n FROM remake_posts x JOIN remakes r ON r.id = x.remake_id
       LEFT JOIN fb_pages p ON p.id = x.page_id
-      WHERE ${mine} AND x.status = 'scheduled' AND x.scheduled_at >= now() + interval '2 days' AND (p.id IS NULL OR NOT ${PAGE_AUTO})`, [u.role, u.uid]);
+      WHERE ${mine} AND x.status = 'scheduled' AND x.scheduled_at >= now() + interval '2 days' AND (p.id IS NULL OR NOT ${POST_AUTO})`, [u.role, u.uid]);
   const cache = new Map<string, any>();
   const remake = async (id: string) => cache.get(id) || cache.set(id, await getRemake(id).catch(() => null)).get(id);
   return {
@@ -61,7 +61,7 @@ export async function toPostList(u: CurrentUser) {
 export async function toPostAlerts(u: CurrentUser) {
   const posts = await q<any>(
     `SELECT x.id, x.page_name, r.title, p.market FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
-      WHERE ${mine} AND x.status = 'scheduled' AND x.scheduled_at <= now() AND (p.id IS NULL OR NOT ${PAGE_AUTO}) ORDER BY x.scheduled_at LIMIT 20`, [u.role, u.uid]);
+      WHERE ${mine} AND x.status = 'scheduled' AND x.scheduled_at <= now() AND (p.id IS NULL OR NOT ${POST_AUTO}) ORDER BY x.scheduled_at LIMIT 20`, [u.role, u.uid]);
   const links = await q<any>(
     `SELECT x.id, x.page_name, x.plays, r.title, p.market FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.link_state = 'pending' AND x.link_posted_at IS NULL ORDER BY x.plays DESC NULLS LAST LIMIT 20`, [u.role, u.uid]);
