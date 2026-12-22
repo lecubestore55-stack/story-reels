@@ -695,3 +695,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .account-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .account-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) { .account-card { width: auto; padding: 4px 8px; } }
+
+/* Admin profile to add on a page */
+.admin-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; padding: 6px 8px; border-radius: 12px; background: color-mix(in srgb, var(--accent, #c8f031) 14%, transparent); }
+.admin-chip .btn, .admin-chip button { padding: 3px 10px; font-size: 12px; }

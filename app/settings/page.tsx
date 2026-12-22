@@ -257,7 +257,7 @@ export default function SettingsPage() {
           <div key={i}>
           <div className="grid g4" style={{ alignItems: "end", marginBottom: 6 }}>
             <div className="field"><label>Profile name</label><input type="text" value={a.name} placeholder="Sanae Mourikan" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, name: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
-            <div className="field"><label>Profile link (optional)</label><input type="url" value={a.url} placeholder="https://www.facebook.com/…" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, url: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
+            <div className="field"><label>Profile link or ID (shown to agents)</label><input type="text" dir="ltr" value={a.url} placeholder="https://www.facebook.com/… or 1000123456789" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, url: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
             <div className="field"><label>Note for agents</label><input type="text" value={a.note} placeholder="until end of January" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, note: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
             <div className="field row" style={{ gap: 6 }}>
               <div style={{ flex: 1 }}><label>Max pages</label><input type="number" min={0} value={a.maxPages || 0} onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, maxPages: Number(e.target.value) }; setS({ ...s, pageAdmins: l }); }} /></div>

@@ -30,6 +30,7 @@ export const GET = route(async (req: Request) => {
   return json({
     role: u.role,
     viewsProfile: await viewsProfile(),
+    adminLinks: Object.fromEntries((await getIntegrations()).pageAdmins.map((a) => [a.name.toLowerCase(), a.url || ""])),
     pages: await listPages(u),
     autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz, (await getIntegrations()).autopilot.perPage)) },
     agents: u.role === "admin" ? await q(`SELECT id, username FROM users ORDER BY username`) : [],

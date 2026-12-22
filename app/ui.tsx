@@ -125,3 +125,29 @@ export function MarketChip({ m }: { m: string }) {
   const def = (MARKETS as Record<string, { label: string }>)[m];
   return <span className="chip market-chip"><Flag m={m} size={16} />{def?.label || m.toUpperCase()}</span>;
 }
+
+/** Facebook profile link from what the admin typed in Settings: a full link, facebook.com/…, or just the profile ID. */
+export function profileLink(v?: string | null) {
+  const x = String(v || "").trim();
+  if (!x) return "";
+  if (/^\d{5,}$/.test(x)) return `https://www.facebook.com/profile.php?id=${x}`;
+  if (/^(www\.|m\.)?facebook\.com\//i.test(x)) return `https://${x}`;
+  return /^https?:\/\//i.test(x) && !/^https?:\/\/(www\.)?facebook\.com\/?$/i.test(x) ? x : "";
+}
+
+/** The admin profile to add on a page: name, open-profile link and a copy button, so the agent finds it fast. */
+export function AdminProfileChip({ name, url }: { name: string; url?: string | null }) {
+  const t = useT();
+  const link = profileLink(url);
+  const [done, setDone] = useState(false);
+  return (
+    <span className="admin-chip">
+      👤 <b>{name}</b>
+      {link ? <>
+        <a className="btn small" href={link} target="_blank" rel="noreferrer">{t("Open the profile")} ↗</a>
+        <button className="small" onClick={async () => { await navigator.clipboard.writeText(link); setDone(true); setTimeout(() => setDone(false), 1500); }}>{done ? `✓ ${t("Copied")}` : `🔗 ${t("Copy the link")}`}</button>
+        <span className="muted small" dir="ltr">{link.replace(/^https:\/\/(www\.)?/, "")}</span>
+      </> : <span className="muted small">· {t("ask the admin for the profile link")}</span>}
+    </span>
+  );
+}

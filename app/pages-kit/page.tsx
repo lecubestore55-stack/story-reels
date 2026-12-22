@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MarketChip, api, postJson, usePolling } from "../ui";
+import { MarketChip, api, postJson, usePolling, AdminProfileChip } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
@@ -65,7 +65,7 @@ export default function PagesKit() {
       case "bio": return <>{t("Bio: copy it and paste it")}</>;
       case "address": return <>{t("Address: leave it empty. Never write an address that is not real.")}</>;
       case "admin": { const admin = adminOf(p); return admin.name
-        ? <><span className="views-admin">👤 <b>{admin.name}</b></span> {t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin.name })}<div className="muted small">👀 {t("This profile reads the views of the reels automatically.")}</div>{admin.url && <> · <a href={admin.url} target="_blank" rel="noreferrer">{t("profile")} ↗</a></>}{admin.note && <span className="muted"> · {admin.note}</span>}</>
+        ? <>{t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin.name })}<div><AdminProfileChip name={admin.name} url={admin.url} /></div><div className="muted small">👀 {t("This profile reads the views of the reels automatically.")}{admin.note && <> · {admin.note}</>}</div></>
         : <span style={{ color: "var(--warn)" }}>{t("Ask the admin which profile to add as admin (not set in Settings yet)")}</span>; }
       case "link": return <>{t("Paste the link of the page")}</>;
     }

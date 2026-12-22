@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Flag, MarketChip, StageTag, api, kfmt, postJson } from "../ui";
+import { Flag, MarketChip, StageTag, api, kfmt, postJson, AdminProfileChip } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface Post { id: string; page_id: string | null; page: string; at: string; link: boolean; url: string | null; status: string; scheduled_at: string | null; plays: number | null; link_state: string | null; error: string | null }
 interface Row { autopilot: string | null; auto_note: string | null; id: string; title: string; dish: string | null; market: string; created_at: string; tags: string[]; stage: string; owner: string | null; owner_id: string; posts: Post[]; same_video: number; thumb: string | null; video_url: string | null }
 interface Page { locked: boolean; invite_state: string | null; post_mode: string | null; auto_on: boolean; admin_profile: string | null; paused_at: string | null; paused_reason: string | null; avg_views: number | null; connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
-interface Data { viewsProfile: { name: string; url: string } | null; autopilot: { perPage: number; markets: { market: string; pages: number; perDay: number; started: number; left: number }[]; on: boolean; from: number; to: number; perDay: number; parallel: number; budgetUsd: number; waiting: number; running: number; stopped: number; today: number; cost: number }; role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
+interface Data { adminLinks?: Record<string, string>; viewsProfile: { name: string; url: string } | null; autopilot: { perPage: number; markets: { market: string; pages: number; perDay: number; started: number; left: number }[]; on: boolean; from: number; to: number; perDay: number; parallel: number; budgetUsd: number; waiting: number; running: number; stopped: number; today: number; cost: number }; role: string; rows: Row[]; pages: Page[]; agents: { id: string; username: string }[] }
 
 const STAGES = ["progress", "ready", "scheduled", "posted", "viral", "skipped"];
 const STAGE_NAMES: Record<string, string> = { progress: "In progress", ready: "Ready to post", scheduled: "Scheduled", posted: "Posted", viral: "Viral", skipped: "Skipped" };
@@ -273,6 +273,7 @@ export default function Dashboard() {
                       <b>🔒 {t("You can't post on this page yet")}</b>
                       <ol className="small">
                         <li>{p.invite_state ? "✅" : "👉"} {t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin })}
+                          <div><AdminProfileChip name={admin} url={d.adminLinks?.[admin.toLowerCase()] || (admin === d.viewsProfile?.name ? d.viewsProfile?.url : "")} /></div>
                           {!p.invite_state && d.role !== "admin" && <div><button className="primary" onClick={() => savePage(p.id, { invite: true })}>✓ {t("Invitation sent")}</button></div>}
                         </li>
                         <li>{p.invite_state === "accepted" ? "✅" : "⏳"} {t("The admin accepts the invitation ({name})", { name: admin })}
