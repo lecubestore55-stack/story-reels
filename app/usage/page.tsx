@@ -93,13 +93,13 @@ export default function UsagePage() {
       {!d.mine && (
         <section className="panel">
           <h2>🧾 {t("Real spend vs estimate")}</h2>
-          <p className="muted small">{t("The platform reads your kie.ai and yir.ai balances every 30 minutes. What the balance dropped is what you really paid (top-ups are ignored).")}</p>
+          <p className="muted small">{t("The platform reads your kie.ai, yir.ai and fal.ai balances every 30 minutes. What the balance dropped is what you really paid (top-ups are ignored).")}</p>
           {!d.real?.length && <p className="muted">{t("No readings yet: they start now and appear after the next hour of work.")}</p>}
           {d.real && d.real.length > 0 && (
             <table className="usage"><thead><tr className="muted"><th>{t("Service")}</th><th>{t("Real (balance)")}</th><th>{t("Estimate")}</th><th>{t("Difference")}</th><th>{t("Since")}</th></tr></thead>
               <tbody>{d.real.map((r) => (
                 <tr key={r.provider}>
-                  <td><b>{r.provider === "kie" ? "kie.ai" : r.provider === "yir" ? "yir.ai" : r.provider}</b></td>
+                  <td><b>{r.provider === "kie" ? "kie.ai" : r.provider === "yir" ? "yir.ai" : r.provider === "fal" ? "fal.ai" : r.provider}</b></td>
                   <td><b>{money(r.realUsd)}</b>{r.unit === "credits" && <span className="muted small"> · {Math.round(r.rawDrop)} credits</span>}</td>
                   <td>{money(r.estimatedUsd)}</td>
                   <td className={r.ratio && Math.abs(r.ratio - 1) > 0.25 ? "bad" : ""}>{r.ratio ? `×${r.ratio.toFixed(2)}` : "–"}</td>

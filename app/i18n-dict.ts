@@ -527,7 +527,7 @@ export const DICT: Record<string, [string, string]> = {
   "Grow": ["Développer", "كبّر"],
   "Account": ["Compte", "الحساب"],
   "Real spend vs estimate": ["Dépense réelle vs estimation", "المصروف الحقيقي مقابل التقدير"],
-  "The platform reads your kie.ai and yir.ai balances every 30 minutes. What the balance dropped is what you really paid (top-ups are ignored).": ["La plateforme lit vos soldes kie.ai et yir.ai toutes les 30 minutes. Ce que le solde a baissé, c'est ce que vous avez vraiment payé (les recharges sont ignorées).", "المنصة كتقرا الرصيد ديال kie.ai و yir.ai كل 30 دقيقة. شحال نقص الرصيد هو شحال خلصتي بالصح (الشحن ما كيتحسبش)."],
+  "The platform reads your kie.ai, yir.ai and fal.ai balances every 30 minutes. What the balance dropped is what you really paid (top-ups are ignored).": ["La plateforme lit vos soldes kie.ai, yir.ai et fal.ai toutes les 30 minutes. Ce que le solde a baissé, c'est ce que vous avez vraiment payé (les recharges sont ignorées).", "المنصة كتقرا الرصيد ديال kie.ai و yir.ai و fal.ai كل 30 دقيقة. شحال نقص الرصيد هو شحال خلصتي بالصح (الشحن ما كيتحسبش)."],
   "No readings yet: they start now and appear after the next hour of work.": ["Pas encore de relevés : ils commencent maintenant et apparaissent après la prochaine heure de travail.", "باقي ما كاين حتى قراءة: كيبداو دابا وكيبانو من بعد ساعة ديال الخدمة."],
   "Service": ["Service", "الخدمة"],
   "Real (balance)": ["Réel (solde)", "الحقيقي (الرصيد)"],

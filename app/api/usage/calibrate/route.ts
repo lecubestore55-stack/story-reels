@@ -19,6 +19,8 @@ export const POST = route(async (req: Request) => {
     if (!r.ratio || r.readings < 3 || r.estimatedUsd < 0.2 || r.ratio < 0.05 || r.ratio > 50) continue; // not enough data to trust
     if (s.image.provider === r.provider) prices.imageUsd = +(prices.imageUsd * r.ratio).toFixed(4);
     if (s.video.provider === r.provider) prices.videoPerSecondUsd = +(prices.videoPerSecondUsd * r.ratio).toFixed(4);
+    // fal also carries voices and logos at known list prices, and Claude when the brain runs there: too mixed to rescale safely.
+    if (r.provider === "fal") continue;
     await q(`UPDATE usage_events SET cost_usd = cost_usd * $2 WHERE provider = $1 AND created_at >= $3`, [r.provider, r.ratio, r.since]);
     done.push({ provider: r.provider, ratio: r.ratio });
   }
