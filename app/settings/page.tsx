@@ -157,6 +157,8 @@ export default function SettingsPage() {
   const [models, setModels] = useState<{ id: string; type?: string; name?: string }[] | null>(null);
   const [params, setParams] = useState<string>("");
 
+  const [loads, setLoads] = useState<Record<string, { pages: number; making: number; waiting: number; total: number; names: string[] }>>({});
+  useEffect(() => { api<{ loads: typeof loads }>("/api/settings/admin-loads").then((r) => setLoads(r.loads)).catch(() => {}); }, []);
   useEffect(() => { api<S>("/api/settings").then(setS).catch((e) => setMsg({ cls: "bad", text: e.message })); }, []);
   if (!s) return <p className="muted">Loading…</p>;
 
@@ -252,7 +254,8 @@ export default function SettingsPage() {
         <h2>New pages: admins to add</h2>
         <p className="muted small">Each new page gets one of these profiles as admin (full control), in turn: the profile with the fewest pages goes first, so no profile carries all the pages. Agents see the name on each page of the New pages screen. Max pages = 0 means no limit. Each profile must also have a role in the Meta app (App roles) so it can connect its pages.</p>
         {(s.pageAdmins || []).map((a, i) => (
-          <div key={i} className="grid g4" style={{ alignItems: "end", marginBottom: 6 }}>
+          <div key={i}>
+          <div className="grid g4" style={{ alignItems: "end", marginBottom: 6 }}>
             <div className="field"><label>Profile name</label><input type="text" value={a.name} placeholder="Sanae Mourikan" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, name: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
             <div className="field"><label>Profile link (optional)</label><input type="url" value={a.url} placeholder="https://www.facebook.com/…" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, url: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
             <div className="field"><label>Note for agents</label><input type="text" value={a.note} placeholder="until end of January" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, note: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
@@ -261,7 +264,16 @@ export default function SettingsPage() {
               <button type="button" onClick={() => setS({ ...s, pageAdmins: s.pageAdmins.filter((_, j) => j !== i) })}>✕</button>
             </div>
           </div>
+            {(() => { const l = loads[a.name.trim().toLowerCase()]; return a.name.trim() && (
+              <p className="small" style={{ margin: "0 0 12px" }} title={l?.names.join(", ")}>
+                📊 <b>{l?.pages || 0}</b> pages in the platform · <b>{l?.making || 0}</b> new pages being made
+                {(l?.waiting || 0) > 0 && <> · <span style={{ color: "var(--warn)" }}>⏳ {l!.waiting} invitations to accept</span></>}
+                {" · "}<b>{l?.total || 0}{a.maxPages ? ` / ${a.maxPages}` : ""}</b> counted{a.maxPages && (l?.total || 0) >= a.maxPages ? <span style={{ color: "var(--warn)" }}> · full: new pages go to the other profiles</span> : null}
+              </p>); })()}
+          </div>
         ))}
+        {(() => { const listed = new Set((s.pageAdmins || []).map((a) => a.name.trim().toLowerCase())); const other = Object.entries(loads).filter(([k]) => !listed.has(k)); return other.length > 0 && (
+          <p className="small muted">Other profiles that hold pages (connected before, not in this list): {other.map(([k, l]) => <span key={k} title={l.names.join(", ")}><b>{k}</b> {l.total}</span>).reduce((a: any[], x, j) => (j ? [...a, " · ", x] : [x]), [])}</p>); })()}
         <button type="button" onClick={() => setS({ ...s, pageAdmins: [...(s.pageAdmins || []), { name: "", url: "", note: "", maxPages: 0 }] })}>+ Add a profile</button>
       </div>
 

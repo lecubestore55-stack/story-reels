@@ -204,3 +204,20 @@ export async function adminInvites() {
   const admins = (await getIntegrations()).pageAdmins;
   return rows.map((x) => ({ ...x, id: `${x.kit_id}-${x.idx}`, admin_url: admins.find((a) => a.name.toLowerCase() === String(x.admin_name || "").toLowerCase())?.url || "" }));
 }
+
+/**
+ * Per admin profile (lower-case name): pages already in the platform, new pages still being made,
+ * invitations waiting to be accepted, and the total that counts toward its max.
+ */
+export async function adminLoadDetails() {
+  const rows = await q<{ name: string; pages: number; making: number; waiting: number; names: string[] }>(
+    `SELECT name, sum(pages)::int AS pages, sum(making)::int AS making, sum(waiting)::int AS waiting, array_remove(array_agg(page), NULL) AS names FROM (
+       SELECT lower(COALESCE(admin_profile, connected_by)) AS name, 1 AS pages, 0 AS making, 0 AS waiting, name AS page
+         FROM fb_pages WHERE COALESCE(admin_profile, connected_by) IS NOT NULL
+       UNION ALL
+       SELECT lower(p->>'admin_name'), 0, CASE WHEN p->>'fb_page_id' IS NULL THEN 1 ELSE 0 END,
+              CASE WHEN p->>'admin_invited_at' IS NOT NULL AND p->>'admin_accepted_at' IS NULL THEN 1 ELSE 0 END, NULL
+         FROM page_kits, jsonb_array_elements(pages) p WHERE p->>'admin_name' IS NOT NULL
+     ) t GROUP BY 1`);
+  return Object.fromEntries(rows.map((r) => [r.name, { pages: r.pages, making: r.making, waiting: r.waiting, total: r.pages + r.making, names: r.names.slice(0, 40) }]));
+}
