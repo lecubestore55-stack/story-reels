@@ -1,7 +1,7 @@
 import { json, route } from "@/lib/http";
 import { currentUser } from "@/lib/currentUser";
 import { getIntegrations } from "@/lib/settings";
-import { addSite, canManageSite, usableSites } from "@/lib/wpSites";
+import { addSite, canManageSite, histatsLink, usableSites } from "@/lib/wpSites";
 import { q } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -16,6 +16,7 @@ export const GET = route(async (req: Request) => {
       owner: w.ownerId && w.ownerId !== "admin" ? names.get(w.ownerId) || null : null, ownerId: u.role === "admin" ? w.ownerId || "admin" : undefined, assigned: !!w.assigned,
       id: w.id, name: w.name, url: w.url, markets: w.markets, category: w.category, status: w.status, imageInContent: w.imageInContent,
       mode: w.mode, lastSeen: w.lastSeen || null, homeUrl: w.homeUrl || null, mine: canManageSite(u, w),
+      histats: w.histats || "", histatsUrl: histatsLink(w.histats),
     })),
   );
 });

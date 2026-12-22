@@ -79,6 +79,7 @@ export interface WpSite {
   assigned?: boolean;    // given to the agent by the admin (Agents page)
   lastSeen?: string;     // last time the plugin checked in
   homeUrl?: string;      // what the plugin reports as the site address
+  histats?: string;      // Histats stats link (or site ID) the agent opens to check the traffic
 }
 
 export const DEFAULTS: Integrations = {
@@ -213,7 +214,7 @@ export async function saveIntegrations(input: Partial<Integrations>) {
             mode: w.mode === "rest" ? "rest" : "plugin",
             siteKey: keyField(w.siteKey, prev?.siteKey) || encrypt(randomKey()),
             ownerId: prev?.ownerId || w.ownerId || "admin",
-            lastSeen: prev?.lastSeen, homeUrl: prev?.homeUrl,
+            lastSeen: prev?.lastSeen, homeUrl: prev?.homeUrl, assigned: prev?.assigned, histats: prev?.histats,
           };
         })
       : old.wpSites || [],

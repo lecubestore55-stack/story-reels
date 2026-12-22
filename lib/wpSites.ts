@@ -82,6 +82,11 @@ export async function updateSite(u: CurrentUser, id: string, f: Partial<WpSite>)
   if (f.status === "draft" || f.status === "publish") w.status = f.status;
   if (Array.isArray(f.markets)) w.markets = f.markets.map(String);
   if (typeof f.imageInContent === "boolean") w.imageInContent = f.imageInContent;
+  if (typeof f.histats === "string") {
+    const h = f.histats.trim();
+    if (h && !/^\d{3,}$/.test(h) && !/^https?:\/\/([a-z0-9-]+\.)*histats\.com\//i.test(h)) throw Object.assign(new Error("Paste the Histats link (https://www.histats.com/…) or the site ID number"), { status: 400 });
+    w.histats = h.slice(0, 300);
+  }
   if ((f as any).newKey) w.siteKey = encrypt(randomKey()); // old plugin downloads stop working
   list[i] = w;
   v.wpSites = list;
@@ -141,3 +146,9 @@ export async function pokeSite(site: WpSite): Promise<{ ok: boolean; status: num
     return { ok: false, status: 0, error: String(e?.message || e).slice(0, 200) };
   }
 }
+
+/** Histats stats page from a link or a site ID (SID). */
+export const histatsLink = (v?: string) => {
+  const h = String(v || "").trim();
+  return !h ? null : /^\d+$/.test(h) ? `https://www.histats.com/viewstats/?SID=${h}&f=1` : h;
+};

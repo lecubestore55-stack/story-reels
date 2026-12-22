@@ -699,3 +699,5 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 /* Admin profile to add on a page */
 .admin-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; padding: 6px 8px; border-radius: 12px; background: color-mix(in srgb, var(--accent, #c8f031) 14%, transparent); }
 .admin-chip .btn, .admin-chip button { padding: 3px 10px; font-size: 12px; }
+
+.histats-btn { margin-inline-start: 8px; padding: 3px 10px; font-size: 12px; }

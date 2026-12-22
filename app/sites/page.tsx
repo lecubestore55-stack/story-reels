@@ -5,7 +5,7 @@ import { api, postJson } from "../ui";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 import { useT } from "../i18n";
 
-interface Site { ownerId?: string; owner: string | null; assigned: boolean; id: string; name: string; url: string; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: string; lastSeen: string | null; homeUrl: string | null; mine: boolean }
+interface Site { ownerId?: string; owner: string | null; assigned: boolean; id: string; name: string; url: string; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: string; lastSeen: string | null; homeUrl: string | null; mine: boolean; histats: string; histatsUrl: string | null }
 
 const ago = (iso: string, t: (s: string, v?: any) => string) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -79,6 +79,7 @@ export default function SitesPage() {
             <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
               <div>
                 <b dir="auto">{w.name}</b> <a className="link small" dir="ltr" href={w.url} target="_blank" rel="noreferrer">{w.url}</a>
+                {w.histatsUrl && <a className="btn small histats-btn" href={w.histatsUrl} target="_blank" rel="noreferrer">📊 {t("Histats: see the visits")} ↗</a>}
                 <div className="small">
                   {w.mode !== "plugin" ? <span className="muted">{t("REST API connection (set by the admin)")}</span>
                     : w.lastSeen ? <span style={{ color: "var(--ok, #2f855a)" }}>● {t("Connected")} · {t("last check")} {ago(w.lastSeen, t)}</span>
@@ -87,6 +88,7 @@ export default function SitesPage() {
                   {w.owner && <span className="muted"> · {t("agent")}: <b>{w.owner}</b></span>}
                   {!w.owner && w.mine && w.ownerId && <span className="muted"> · {t("admin only (give it to an agent so he can use it)")}</span>}
                 </div>
+                {w.mine && <HistatsField site={w} onSave={(v) => patch(w.id, { histats: v })} />}
               </div>
               {w.mine && w.mode === "plugin" && (
                 <div className="row" style={{ gap: 8 }}>
@@ -107,5 +109,20 @@ export default function SitesPage() {
         ))}
       </div>
     </>
+  );
+}
+
+/** Histats link (or site ID) of a site: the agent opens it to check the visits of his domain. */
+function HistatsField({ site, onSave }: { site: Site; onSave: (v: string) => Promise<void> | void }) {
+  const t = useT();
+  const [v, setV] = useState(site.histats);
+  const [open, setOpen] = useState(false);
+  if (!open) return <button className="link small" onClick={() => setOpen(true)}>📊 {site.histats ? t("Change the Histats link") : t("Add the Histats link")}</button>;
+  return (
+    <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+      <input type="text" dir="ltr" style={{ maxWidth: 420 }} value={v} onChange={(e) => setV(e.target.value)} placeholder="https://www.histats.com/viewstats/?SID=… or 4812345" />
+      <button className="primary" onClick={async () => { await onSave(v.trim()); setOpen(false); }}>{t("Save")}</button>
+      <button className="link small" onClick={() => setOpen(false)}>{t("Cancel")}</button>
+    </div>
   );
 }
