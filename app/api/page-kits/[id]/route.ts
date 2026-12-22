@@ -47,8 +47,8 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
       const mine = await one<{ id: string; created_by: string }>(`SELECT id, created_by FROM fb_pages WHERE lower(name) = lower($1)`, [p.name]);
       if (mine && mine.created_by !== k.owner_id && u.role !== "admin") return fail("A page with this name already exists in the platform");
       const row = mine
-        ? await one<{ id: string }>(`UPDATE fb_pages SET url=$2, market=$3 WHERE id=$1 RETURNING id`, [mine.id, url, k.market])
-        : await one<{ id: string }>(`INSERT INTO fb_pages(name, market, url, created_by) VALUES ($1,$2,$3,$4) RETURNING id`, [p.name, k.market, url, k.owner_id]);
+        ? await one<{ id: string }>(`UPDATE fb_pages SET url=$2, market=$3, admin_profile=COALESCE($4, admin_profile) WHERE id=$1 RETURNING id`, [mine.id, url, k.market, p.admin_name || null])
+        : await one<{ id: string }>(`INSERT INTO fb_pages(name, market, url, created_by, admin_profile) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [p.name, k.market, url, k.owner_id, p.admin_name || null]);
       await setPage(k.id, idx, { fb_page_id: row!.id, published_at: new Date().toISOString() });
     }
   }

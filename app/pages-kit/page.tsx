@@ -5,9 +5,9 @@ import { MarketChip, api, postJson, usePolling } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
-interface KitPage { fb_page_id?: string | null; name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
+interface KitPage { admin_name?: string | null; fb_page_id?: string | null; name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
 interface Kit { count: number; id: string; profile_name: string; market: string; niche: string; status: string; error: string | null; pages: KitPage[]; owner: string; busy: number; created_at: string }
-interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; viewsProfile: { name: string; url: string } | null; role: string }
+interface Data { kits: Kit[]; pageAdmin: { name: string; url: string; note: string }; pageAdmins: { name: string; url: string; note: string; maxPages: number }[]; viewsProfile: { name: string; url: string } | null; role: string }
 
 const STEP_KEYS = ["created", "category", "picture", "bio", "address", "admin", "link"];
 const mLabel = (k: string) => { const d = (MARKETS as any)[k]; return d ? `${d.flag} ${d.label}` : k; };
@@ -52,7 +52,10 @@ export default function PagesKit() {
   };
   if (error) return <div className="alert bad">{error}</div>;
   if (!data) return <p className="muted">{t("Loading…")}</p>;
-  const admin = data.pageAdmin?.name ? data.pageAdmin : { name: data.viewsProfile?.name || "", url: data.viewsProfile?.url || "", note: "" };
+  const fallback = data.pageAdmin?.name ? data.pageAdmin : { name: data.viewsProfile?.name || "", url: data.viewsProfile?.url || "", note: "" };
+  // Each page has its own admin profile (given in turn); older pages use the one from Settings.
+  const adminOf = (p: KitPage) => (p.admin_name && (data.pageAdmins || []).find((a) => a.name === p.admin_name)) || (p.admin_name ? { name: p.admin_name, url: "", note: "" } : fallback);
+  const admins = (data.pageAdmins || []).length ? data.pageAdmins : fallback.name ? [fallback] : [];
 
   const stepText = (key: string, p: KitPage) => {
     switch (key) {
@@ -61,9 +64,9 @@ export default function PagesKit() {
       case "picture": return <>{t("Profile picture: download the logo and upload it")}</>;
       case "bio": return <>{t("Bio: copy it and paste it")}</>;
       case "address": return <>{t("Address: leave it empty. Never write an address that is not real.")}</>;
-      case "admin": return admin.name
+      case "admin": { const admin = adminOf(p); return admin.name
         ? <><span className="views-admin">👤 <b>{admin.name}</b></span> {t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin.name })}<div className="muted small">👀 {t("This profile reads the views of the reels automatically.")}</div>{admin.url && <> · <a href={admin.url} target="_blank" rel="noreferrer">{t("profile")} ↗</a></>}{admin.note && <span className="muted"> · {admin.note}</span>}</>
-        : <span style={{ color: "var(--warn)" }}>{t("Ask the admin which profile to add as admin (not set in Settings yet)")}</span>;
+        : <span style={{ color: "var(--warn)" }}>{t("Ask the admin which profile to add as admin (not set in Settings yet)")}</span>; }
       case "link": return <>{t("Paste the link of the page")}</>;
     }
   };
@@ -72,7 +75,7 @@ export default function PagesKit() {
     <>
       <h1>🧩 {t("New pages")}</h1>
       <p className="muted">{t("Create up to 3 new pages on one Facebook profile. Claude writes the names and bios in the language of the country, and makes a logo for each page. Then follow the checklist.")}</p>
-      {admin.name && <div className="alert run">👤 {t("Admin to add on every new page this period")}: <b>{admin.name}</b>{admin.note && ` · ${admin.note}`}</div>}
+      {admins.length > 0 && <div className="alert run">👤 {admins.length > 1 ? t("Admins this period (each page shows its own)") : t("Admin to add on every new page this period")}: <b>{admins.map((a) => a.name).join(" · ")}</b>{admins.length === 1 && admins[0].note && ` · ${admins[0].note}`}</div>}
       {msg && <div className="alert bad">{msg}</div>}
 
       <form className="panel" onSubmit={create}>

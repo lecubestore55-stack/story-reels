@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = route(async (req: Request) => {
   const u = await currentUser(req);
-  return json({ kits: await kitsFor(u), pageAdmin: (await getIntegrations()).pageAdmin, viewsProfile: await viewsProfile(), role: u.role });
+  return json({ kits: await kitsFor(u), pageAdmin: (await getIntegrations()).pageAdmin, pageAdmins: (await getIntegrations()).pageAdmins, viewsProfile: await viewsProfile(), role: u.role });
 });
 
 export const POST = route(async (req: Request) => {

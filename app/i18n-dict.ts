@@ -540,4 +540,6 @@ export const DICT: Record<string, [string, string]> = {
   "Not enough readings yet: wait a few hours of work.": ["Pas assez de relevés : attendez quelques heures de travail.", "القراءات باقي قليلة: تسنى شي ساعات ديال الخدمة."],
   "This page is not one of your pages": ["Cette page n'est pas une de vos pages", "هاد الصفحة ماشي من الصفحات ديالك"],
   "Unknown agent": ["Agent inconnu", "agent ما معروفش"],
+  "Admins this period (each page shows its own)": ["Admins de cette période (chaque page montre le sien)", "الأدمينات ديال هاد الفترة (كل صفحة كيبان فيها ديالها)"],
+  "admin profile": ["profil admin", "بروفايل الأدمين"],
 };

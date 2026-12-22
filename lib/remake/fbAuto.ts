@@ -122,7 +122,8 @@ export async function linkManualPost(postId: string, reelUrl: string | null) {
 
 /** The Facebook profile that reads the views: the page admin set in Settings, else the profile that connected most pages. */
 export async function viewsProfile(): Promise<{ name: string; url: string } | null> {
-  const a = (await getIntegrations()).pageAdmin;
+  const st = await getIntegrations();
+  const a = st.pageAdmins[0] || st.pageAdmin;
   if (a?.name) return { name: a.name, url: a.url || "" };
   const r = await one<{ connected_by: string }>(
     `SELECT connected_by FROM fb_pages WHERE connected_by IS NOT NULL AND token IS NOT NULL AND token_error IS NULL GROUP BY 1 ORDER BY count(*) DESC LIMIT 1`);

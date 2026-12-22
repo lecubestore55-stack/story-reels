@@ -43,6 +43,8 @@ export interface Integrations {
   fbMode: "manual" | "api";
   /** New pages: the Facebook profile agents add as admin (changes from period to period). */
   pageAdmin: { name: string; url: string; note: string };
+  /** Profiles added as admin on the new pages, in turn (the one with the fewest pages first), so no profile carries all of them. */
+  pageAdmins: { name: string; url: string; note: string; maxPages: number }[];
   /** Optional cookies.txt (Netscape format) for reels that need a login to download. Stored encrypted. */
   downloadCookies: string;
   /** Autopilot: uploaded viral videos go through every step and get posted, within these limits. */
@@ -115,6 +117,7 @@ export const DEFAULTS: Integrations = {
   metaConfigId: "",
   fbMode: "manual",
   pageAdmin: { name: "", url: "", note: "" },
+  pageAdmins: [],
   downloadCookies: "",
   autopilot: { on: false, from: 8, to: 22, tz: "Africa/Casablanca", perDay: 0, perPage: 2, parallel: 2, budgetUsd: 15, website: true, facebook: true, healthReels: 5, healthViews: 500 },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
@@ -135,6 +138,8 @@ export async function getIntegrations(): Promise<Integrations> {
     voices: Array.isArray(v.voices) ? v.voices : [],
     captionsDefault: { ...DEFAULTS.captionsDefault, ...(v.captionsDefault || {}) },
     pageAdmin: { ...DEFAULTS.pageAdmin, ...(v.pageAdmin || {}) },
+    // One admin saved the old way becomes the first of the list.
+    pageAdmins: Array.isArray(v.pageAdmins) && v.pageAdmins.length ? v.pageAdmins : v.pageAdmin?.name ? [{ ...DEFAULTS.pageAdmin, maxPages: 0, ...v.pageAdmin }] : [],
     autopilot: { ...DEFAULTS.autopilot, ...(v.autopilot || {}) },
     wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ mode: "rest", ...w, appPassword: decrypt(w.appPassword), siteKey: decrypt(w.siteKey) })),
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
@@ -230,6 +235,14 @@ export async function saveIntegrations(input: Partial<Integrations>) {
       url: /^https?:\/\//i.test(String(input.pageAdmin.url || "")) ? String(input.pageAdmin.url).trim() : "",
       note: String(input.pageAdmin.note || "").trim().slice(0, 300),
     } : old.pageAdmin || DEFAULTS.pageAdmin,
+    pageAdmins: Array.isArray(input.pageAdmins)
+      ? input.pageAdmins.slice(0, 20).map((a: any) => ({
+          name: String(a?.name || "").trim().slice(0, 80),
+          url: /^https?:\/\//i.test(String(a?.url || "")) ? String(a.url).trim() : "",
+          note: String(a?.note || "").trim().slice(0, 300),
+          maxPages: Math.max(0, Math.min(1000, Math.round(Number(a?.maxPages) || 0))),
+        })).filter((a: any) => a.name)
+      : old.pageAdmins || [],
     fbMode: input.fbMode === "api" || input.fbMode === "manual" ? input.fbMode : old.fbMode === "api" ? "api" : "manual",
     metaConfigId: input.metaConfigId !== undefined ? String(input.metaConfigId).replace(/\D/g, "") : old.metaConfigId || "",
     metaAppId: input.metaAppId !== undefined ? String(input.metaAppId).replace(/\D/g, "") : old.metaAppId || "",

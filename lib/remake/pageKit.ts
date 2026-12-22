@@ -145,12 +145,44 @@ export async function enqueueKit(type: "page_kit_plan" | "page_kit_logo", kitId:
 export { setPage };
 
 /** Page sets the user may see (agents: their own), with the logo links. */
+/** Pages each admin profile carries: pages saved with it, pages it connected, and kit pages given to it not saved yet. */
+export async function adminLoads(): Promise<Record<string, number>> {
+  const rows = await q<{ name: string; n: number }>(
+    `SELECT lower(name) AS name, count(*)::int AS n FROM (
+       SELECT COALESCE(admin_profile, connected_by) AS name FROM fb_pages WHERE COALESCE(admin_profile, connected_by) IS NOT NULL
+       UNION ALL
+       SELECT p->>'admin_name' FROM page_kits, jsonb_array_elements(pages) p WHERE p->>'admin_name' IS NOT NULL AND p->>'fb_page_id' IS NULL
+     ) t GROUP BY 1`);
+  return Object.fromEntries(rows.map((r) => [r.name, r.n]));
+}
+
+/** The admin profile with the fewest pages (that is under its max), or null when none is set or all are full. */
+export function pickAdmin(admins: { name: string; maxPages: number }[], loads: Record<string, number>) {
+  const open = admins.filter((a) => !a.maxPages || (loads[a.name.toLowerCase()] || 0) < a.maxPages);
+  open.sort((a, b) => (loads[a.name.toLowerCase()] || 0) - (loads[b.name.toLowerCase()] || 0));
+  return open[0] || null;
+}
+
 export async function kitsFor(u: { role: string; uid: string }) {
   const rows = await q<any>(
     `SELECT k.*, COALESCE(us.username, k.owner_id) AS owner,
             (SELECT count(*)::int FROM jobs j WHERE j.kit_id = k.id AND j.status IN ('queued','running')) AS busy
        FROM page_kits k LEFT JOIN users us ON us.id::text = k.owner_id
       WHERE ($1 = 'admin' OR k.owner_id = $2) ORDER BY k.created_at DESC LIMIT 100`, [u.role, u.uid]);
+  // Give each new page its admin profile, in turn, once (kept on the page so it never changes under the agent).
+  const admins = (await getIntegrations()).pageAdmins;
+  if (admins.length) {
+    const loads = await adminLoads();
+    for (const k of rows) for (let i = 0; i < (k.pages || []).length; i++) {
+      const p = k.pages[i];
+      if (p.admin_name || p.fb_page_id) continue;
+      const a = pickAdmin(admins, loads);
+      if (!a) break;
+      p.admin_name = a.name;
+      loads[a.name.toLowerCase()] = (loads[a.name.toLowerCase()] || 0) + 1;
+      await setPage(k.id, i, { admin_name: a.name });
+    }
+  }
   // Older plans may still hold a stray foreign character: clean it on the way out.
   const clean = (m: string, p: any) => Object.fromEntries(TEXT_FIELDS.map((f) => [f, typeof p[f] === "string" && stray(m, p[f]) ? strip(m, p[f]) : p[f]]));
   return rows.map((k) => ({ ...k, pages: (k.pages || []).map((p: any) => ({ ...p, ...clean(k.market, p), logo_url: fileUrl(p.logo_path) })) }));

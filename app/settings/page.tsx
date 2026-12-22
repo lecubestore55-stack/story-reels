@@ -9,6 +9,7 @@ type Role = { provider: "kie" | "yir"; model: string; template: string };
 interface S {
   kieApiKey: string; yirApiKey: string; hasKie: boolean; hasYir: boolean;
   pageAdmin: { name: string; url: string; note: string };
+  pageAdmins: { name: string; url: string; note: string; maxPages: number }[];
   downloadCookies: string; hasDownloadCookies: boolean;
   autopilot: { perPage: number; healthReels: number; healthViews: number; on: boolean; from: number; to: number; tz: string; perDay: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean };
   metaAppId: string; metaAppSecret: string; hasMetaSecret: boolean; metaGraphVersion: string; metaConfigId: string; fbMode: "manual" | "api";
@@ -248,13 +249,20 @@ export default function SettingsPage() {
       </div>
 
       <div className="panel">
-        <h2>New pages: admin to add</h2>
-        <p className="muted small">Agents see this on the New pages screen and add this profile as admin (full control) on every page they create. Change it when the admin changes.</p>
-        <div className="grid g3">
-          <div className="field"><label>Profile name</label><input type="text" value={s.pageAdmin?.name || ""} placeholder="Sanae Mourikan" onChange={(e) => setS({ ...s, pageAdmin: { ...s.pageAdmin, name: e.target.value } })} /></div>
-          <div className="field"><label>Profile link (optional)</label><input type="url" value={s.pageAdmin?.url || ""} placeholder="https://www.facebook.com/…" onChange={(e) => setS({ ...s, pageAdmin: { ...s.pageAdmin, url: e.target.value } })} /></div>
-          <div className="field"><label>Note for agents (optional)</label><input type="text" value={s.pageAdmin?.note || ""} placeholder="until end of January" onChange={(e) => setS({ ...s, pageAdmin: { ...s.pageAdmin, note: e.target.value } })} /></div>
-        </div>
+        <h2>New pages: admins to add</h2>
+        <p className="muted small">Each new page gets one of these profiles as admin (full control), in turn: the profile with the fewest pages goes first, so no profile carries all the pages. Agents see the name on each page of the New pages screen. Max pages = 0 means no limit. Each profile must also have a role in the Meta app (App roles) so it can connect its pages.</p>
+        {(s.pageAdmins || []).map((a, i) => (
+          <div key={i} className="grid g4" style={{ alignItems: "end", marginBottom: 6 }}>
+            <div className="field"><label>Profile name</label><input type="text" value={a.name} placeholder="Sanae Mourikan" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, name: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
+            <div className="field"><label>Profile link (optional)</label><input type="url" value={a.url} placeholder="https://www.facebook.com/…" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, url: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
+            <div className="field"><label>Note for agents</label><input type="text" value={a.note} placeholder="until end of January" onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, note: e.target.value }; setS({ ...s, pageAdmins: l }); }} /></div>
+            <div className="field row" style={{ gap: 6 }}>
+              <div style={{ flex: 1 }}><label>Max pages</label><input type="number" min={0} value={a.maxPages || 0} onChange={(e) => { const l = [...s.pageAdmins]; l[i] = { ...a, maxPages: Number(e.target.value) }; setS({ ...s, pageAdmins: l }); }} /></div>
+              <button type="button" onClick={() => setS({ ...s, pageAdmins: s.pageAdmins.filter((_, j) => j !== i) })}>✕</button>
+            </div>
+          </div>
+        ))}
+        <button type="button" onClick={() => setS({ ...s, pageAdmins: [...(s.pageAdmins || []), { name: "", url: "", note: "", maxPages: 0 }] })}>+ Add a profile</button>
       </div>
 
       <div className="panel">
