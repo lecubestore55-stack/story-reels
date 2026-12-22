@@ -5,6 +5,7 @@ import { Tabs, ThemeToggle } from "./nav";
 import { I18n, LangSelect } from "./i18n";
 import { currentLang } from "@/lib/lang";
 import { AlertCenter } from "./alerts";
+import { GuideVideoBanner } from "./guideVideo";
 
 export const metadata = { title: "Reelmaker by Amine", description: "AI recipe reels: plan, image, video, voice and posting" };
 
@@ -30,7 +31,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <LogoutButton />
             </div>
           </header>
-          <main className="wrap">{children}</main>
+          <main className="wrap"><GuideVideoBanner />{children}</main>
           <AlertCenter />
         </I18n>
       </body>

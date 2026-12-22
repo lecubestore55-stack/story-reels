@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
+import { GuideVideoPlayer } from "../guideVideo";
 
 type Dialect = "ar" | "da";
 
@@ -221,6 +222,10 @@ export default function GuidePage() {
           ? "من الفيديو الأصلي إلى ريل منشور في فيسبوك، في 6 خطوات. الأزرار مكتوبة كما تظهر لك في المنصة."
           : "من الفيديو الأصلي حتى لريل منشور ففيسبوك، فـ 6 خطوات. البوطونات مكتوبين كيفما كيبانو ليك فالمنصة."}
       </p>
+      <section className="panel guide-video">
+        <h2>🎬 {d === "ar" ? "فيديو الدليل (دقيقتان)" : "فيديو الدليل (جوج دقايق)"}</h2>
+        <GuideVideoPlayer />
+      </section>
 
       <div className="panel quick">
         <h2>⚡ {d === "ar" ? "باختصار" : "بالمختصر"}</h2>

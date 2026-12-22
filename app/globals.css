@@ -662,3 +662,18 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .tp-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 4px 0 14px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent, #c8f031) 10%, transparent); border: 1px dashed color-mix(in srgb, var(--accent, #c8f031) 45%, transparent); }
 .tp-mode-q { font-weight: 700; }
 .tp-mode .muted { flex: 1 1 260px; }
+
+/* Video guide banner (agents) */
+.gv-banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 18px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--accent, #c8f031) 12%, var(--panel, transparent)); border: 1px solid color-mix(in srgb, var(--accent, #c8f031) 45%, transparent); }
+.gv-thumb { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; width: 128px; aspect-ratio: 16/9; cursor: pointer; background: #000; flex: none; }
+.gv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .85; }
+.gv-thumb span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; color: #fff; text-shadow: 0 2px 8px #000; }
+.gv-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 3px; }
+.gv-close { background: transparent; border: 0; font-size: 18px; cursor: pointer; opacity: .6; padding: 6px 10px; }
+.gv-close:hover { opacity: 1; }
+.gv-modal { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.78); display: grid; place-items: center; padding: 20px; }
+.gv-box { position: relative; width: min(1100px, 100%); }
+.gv-x { position: absolute; top: -40px; inset-inline-end: 0; color: #fff; opacity: .9; }
+.gv-player { width: 100%; border-radius: 14px; background: #000; display: block; aspect-ratio: 16/9; }
+.guide-video { margin: 0 0 22px; }
+.guide-video h2 { margin: 0 0 10px; }

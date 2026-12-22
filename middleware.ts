@@ -9,7 +9,7 @@ const AGENT_OK = (p: string) =>
   p === "/to-post" || p.startsWith("/api/to-post") ||
   p === "/usage" || p === "/api/usage/summary" ||
   p === "/dashboard" || p.startsWith("/api/dashboard") || p.startsWith("/api/pages") ||
-  p === "/guide" || p === "/pages-kit" || p.startsWith("/api/page-kits") || p === "/api/me" || p === "/api/logout";
+  p === "/guide" || p.startsWith("/videos/") || p === "/pages-kit" || p.startsWith("/api/page-kits") || p === "/api/me" || p === "/api/logout";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
