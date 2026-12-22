@@ -4,6 +4,7 @@ import { currentUser, requireAdmin } from "@/lib/currentUser";
 import { getIntegrations } from "@/lib/settings";
 import { kieTest } from "@/lib/ai/kie";
 import { yirBalance } from "@/lib/ai/yir";
+import { realVsEstimate, snapshotBalances } from "@/lib/remake/balances";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,5 +63,7 @@ export const GET = route(async (req: Request) => {
       .catch((e) => balances.push({ service: "yir.ai", value: null, error: String(e.message).slice(0, 160), url: "https://yir.ai" })) : null,
   ]);
   balances.push({ service: "fal.ai", value: null, url: "https://fal.ai/dashboard/billing" });
-  return json({ days, mine: false, totals, perReel: avg?.per_reel || 0, byService, byStep, byAgent, daily, topReels, balances });
+  await snapshotBalances().catch(() => {});
+  const real = await realVsEstimate(days).catch(() => []);
+  return json({ days, mine: false, real, prices: s.prices, totals, perReel: avg?.per_reel || 0, byService, byStep, byAgent, daily, topReels, balances });
 });

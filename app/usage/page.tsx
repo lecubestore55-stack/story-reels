@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, money } from "../ui";
+import { api, money, postJson } from "../ui";
 import { useT } from "../i18n";
 
 interface Data {
@@ -15,6 +15,7 @@ interface Data {
   daily: { day: string; cost_usd: number; reels: number }[];
   topReels: { remake_id: string; title: string; username: string; cost_usd: number; calls: number }[];
   balances: { service: string; value: string | null; error?: string; url: string }[];
+  real?: { provider: string; realUsd: number; estimatedUsd: number; since: string; readings: number; ratio: number | null; unit: string; rawDrop: number }[];
 }
 
 const SERVICE: Record<string, { icon: string; label: string; what: string }> = {
@@ -46,7 +47,17 @@ export default function UsagePage() {
   const [days, setDays] = useState(30);
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState("");
-  useEffect(() => { setD(null); api<Data>(`/api/usage/summary?days=${days}`).then(setD).catch((e) => setErr(e.message)); }, [days]);
+  const [cal, setCal] = useState("");
+  const load = () => api<Data>(`/api/usage/summary?days=${days}`).then(setD).catch((e) => setErr(e.message));
+  useEffect(() => { setD(null); load(); }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
+  const calibrate = async () => {
+    setCal("");
+    try {
+      const r: { done: { provider: string; ratio: number }[] } = await postJson("/api/usage/calibrate", { days });
+      setCal(r.done.length ? r.done.map((x) => `${x.provider}: ×${x.ratio.toFixed(2)}`).join(" · ") : t("Not enough readings yet: wait a few hours of work."));
+      load();
+    } catch (e: any) { setCal(e.message); }
+  };
   if (!d) return <main className="container"><p className="muted">{err || t("Loading…")}</p></main>;
   const total = d.byService.reduce((a, r) => a + r.cost_usd, 0);
   const maxDay = Math.max(...d.daily.map((x) => x.cost_usd), 0.0001);
@@ -78,6 +89,32 @@ export default function UsagePage() {
           ))}
         </div>
       </section>}
+
+      {!d.mine && (
+        <section className="panel">
+          <h2>🧾 {t("Real spend vs estimate")}</h2>
+          <p className="muted small">{t("The platform reads your kie.ai and yir.ai balances every 30 minutes. What the balance dropped is what you really paid (top-ups are ignored).")}</p>
+          {!d.real?.length && <p className="muted">{t("No readings yet: they start now and appear after the next hour of work.")}</p>}
+          {d.real && d.real.length > 0 && (
+            <table className="usage"><thead><tr className="muted"><th>{t("Service")}</th><th>{t("Real (balance)")}</th><th>{t("Estimate")}</th><th>{t("Difference")}</th><th>{t("Since")}</th></tr></thead>
+              <tbody>{d.real.map((r) => (
+                <tr key={r.provider}>
+                  <td><b>{r.provider === "kie" ? "kie.ai" : r.provider === "yir" ? "yir.ai" : r.provider}</b></td>
+                  <td><b>{money(r.realUsd)}</b>{r.unit === "credits" && <span className="muted small"> · {Math.round(r.rawDrop)} credits</span>}</td>
+                  <td>{money(r.estimatedUsd)}</td>
+                  <td className={r.ratio && Math.abs(r.ratio - 1) > 0.25 ? "bad" : ""}>{r.ratio ? `×${r.ratio.toFixed(2)}` : "–"}</td>
+                  <td className="muted small">{new Date(r.since).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {r.readings} {t("readings")}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          )}
+          <div className="row" style={{ gap: 10, marginTop: 10, flexWrap: "wrap" }}>
+            <button className="primary" onClick={calibrate}>⚖️ {t("Use the real prices")}</button>
+            <span className="muted small">{t("Fixes the prices in Settings and the past numbers of this period, so the estimates match your bills.")}</span>
+          </div>
+          {cal && <p className="small">{cal}</p>}
+        </section>
+      )}
 
       <section className="panel">
         <h2>📈 {t("Spend per day (last 30 days)")}</h2>

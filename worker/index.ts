@@ -11,6 +11,7 @@ import { setRemake } from "../lib/remake/store";
 import { fbTick } from "../lib/remake/fbAuto";
 import { kitLogo, kitPlan } from "../lib/remake/pageKit";
 import { autopilotTick } from "../lib/remake/autopilot";
+import { snapshotBalances } from "../lib/remake/balances";
 import { remakeImport } from "../lib/remake/importer";
 
 let stopping = false;
@@ -99,6 +100,7 @@ async function main() {
     if (stopping) return;
     fbTick().catch((e) => console.error("fb tick", e.message));
     autopilotTick().catch((e) => console.error("autopilot tick", e.message));
+    snapshotBalances().catch((e) => console.error("balances", e.message));
   };
   setTimeout(tick, 5_000);
   setInterval(tick, 60_000).unref();

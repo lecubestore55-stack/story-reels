@@ -247,3 +247,12 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS import_state text;   -- pending | d
 CREATE INDEX IF NOT EXISTS remakes_source_url_idx ON remakes(source_url);
 
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS image_model text;      -- reference image model id (lib/ai/imageModels.ts), NULL = Settings
+
+-- Account balances read from kie.ai / yir.ai every 30 minutes: the drops between readings are the real spend.
+CREATE TABLE IF NOT EXISTS provider_balances (
+  id bigserial PRIMARY KEY,
+  provider text NOT NULL,
+  value double precision NOT NULL,   -- kie: credits, yir: account currency
+  at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS provider_balances_at ON provider_balances (provider, at);
