@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { MarketChip, api, postJson, usePolling, AdminProfileChip } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
+import { PAGE_THEMES } from "./themes";
 
 interface KitPage { admin_invited_at?: string | null; admin_accepted_at?: string | null; admin_name?: string | null; fb_page_id?: string | null; name: string; username: string; category: string; bio: string; about: string; logo_url: string | null; logo_state: string; logo_error: string | null; steps: Record<string, boolean>; fb_url: string | null }
 interface Kit { count: number; id: string; profile_name: string; market: string; niche: string; status: string; error: string | null; pages: KitPage[]; owner: string; busy: number; created_at: string }
@@ -38,6 +39,7 @@ export default function PagesKit() {
   const t = useT();
   const { data, error, setData } = usePolling<Data>("/api/page-kits", (d) => d.kits.some((k) => k.status === "planning" || k.busy > 0 || k.pages.some((p) => ["pending", "making"].includes(p.logo_state))), 4000);
   const [form, setForm] = useState({ profile_name: "", market: "pl", niche: "", count: 3 });
+  const [otherTheme, setOtherTheme] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -83,7 +85,14 @@ export default function PagesKit() {
         <div className="grid g4">
           <div className="field"><label>{t("Facebook profile used")}</label><input type="text" dir="auto" required value={form.profile_name} onChange={(e) => setForm({ ...form, profile_name: e.target.value })} placeholder="Chaimae Damaoune" /></div>
           <div className="field"><label>{t("Country of the pages")}</label><select value={form.market} onChange={(e) => setForm({ ...form, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
-          <div className="field"><label>{t("Theme (optional)")}</label><input type="text" dir="auto" value={form.niche} onChange={(e) => setForm({ ...form, niche: e.target.value })} placeholder={t("e.g. no-bake desserts")} /></div>
+          <div className="field"><label>{t("Theme (optional)")}</label>
+            <select value={otherTheme ? "__other" : form.niche} onChange={(e) => { const v = e.target.value; setOtherTheme(v === "__other"); setForm({ ...form, niche: v === "__other" ? "" : v }); }}>
+              <option value="">{t("All food (no theme)")}</option>
+              {PAGE_THEMES.map((g) => <optgroup key={g.group} label={t(g.group)}>{g.items.map((x) => <option key={x} value={x}>{t(x)}</option>)}</optgroup>)}
+              <option value="__other">✏️ {t("Other (type it)…")}</option>
+            </select>
+            {otherTheme && <input type="text" dir="auto" autoFocus style={{ marginTop: 6 }} value={form.niche} onChange={(e) => setForm({ ...form, niche: e.target.value })} placeholder={t("e.g. no-bake desserts")} />}
+          </div>
           <div className="field"><label>{t("How many pages")}</label><select value={form.count} onChange={(e) => setForm({ ...form, count: Number(e.target.value) })}><option value={3}>3</option><option value={2}>2</option><option value={1}>1</option></select></div>
         </div>
         <button className="primary big" disabled={busy}>{busy ? t("Working…") : t("Create the page ideas")}</button>
@@ -97,7 +106,7 @@ export default function PagesKit() {
             <div className="row between">
               <div>
                 <h2 style={{ margin: 0 }} dir="auto">👤 {k.profile_name} <MarketChip m={k.market} /></h2>
-                <div className="muted small">{data.role === "admin" && `${k.owner} · `}{new Date(k.created_at).toLocaleDateString(t.lang === "ar" ? "ar-MA" : t.lang)}{k.niche && ` · ${k.niche}`} · {t("{d} of {n} pages ready", { d: done, n: k.pages.length || k.count })}</div>
+                <div className="muted small">{data.role === "admin" && `${k.owner} · `}{new Date(k.created_at).toLocaleDateString(t.lang === "ar" ? "ar-MA" : t.lang)}{k.niche && ` · ${t(k.niche)}`} · {t("{d} of {n} pages ready", { d: done, n: k.pages.length || k.count })}</div>
               </div>
               <div className="row" style={{ gap: 8 }}>
                 {k.status !== "planning" && <button className="link small" onClick={() => { if (confirm(t("Make new names? The current ones are replaced."))) patch(k.id, { action: "retry" }); }}>{t("Other names")}</button>}
