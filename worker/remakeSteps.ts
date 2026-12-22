@@ -11,6 +11,7 @@ import { duration, frameGrids, silences, trimStart } from "../lib/remake/media";
 import {
   MARKETS, REMAKE_CAPTION_SYSTEM, REMAKE_REVIEW_SYSTEM, REMAKE_SYSTEM,
   RemakeCaptionSchema, RemakePlanSchema, RemakeReviewSchema, REMAKE_RECIPE_SYSTEM, WebsiteRecipeSchema,
+  VOICE_SCRIPT_SYSTEM, VoiceScriptSchema,
 } from "../lib/remake/skill";
 import { getRemake, setRemake, type RemakeRow } from "../lib/remake/store";
 import { enqueueRemake } from "../lib/jobs";
@@ -47,6 +48,42 @@ async function recipeContext(r: RemakeRow): Promise<string> {
 /** A random-looking file name as title gets replaced by the dish name. */
 const looksLikeFileName = (t: string) => t.length > 40 && !/\s/.test(t);
 
+/** Plan text of the voice-over, or "" when Claude left it out. */
+const voiceTextOf = (plan: any) => String(plan?.voice_text || (plan?.voice_script || []).map((l: any) => l?.text || "").join(" ")).replace(/\s+/g, " ").trim();
+
+/**
+ * Claude sometimes returns a plan without a voice script: write it on its own (small call), from the
+ * scene map, hook and secret, sized to the video. Saves it in the plan and returns the text.
+ */
+export async function ensureVoiceScript(id: string, videoSeconds?: number): Promise<string> {
+  const r = await getRemake(id);
+  const have = voiceTextOf(r.plan);
+  if (have) return have;
+  const s = await getIntegrations();
+  const m = MARKETS[r.market] || MARKETS.pl;
+  const secs = Math.round(videoSeconds || r.plan?.target_seconds || r.target_seconds || 15);
+  const words = Math.max(8, Math.round(secs * m.wordsPerSecond));
+  const intro = [
+    `TARGET LANGUAGE: ${m.language}. Market: ${m.label}.`,
+    `Video length: ${secs} s. Word budget: about ${words} words in total, never more.`,
+    `CTA to end with: "${m.cta}"`,
+    `Plan: ${JSON.stringify({ dish: r.plan?.dish, hook: r.plan?.hook, secret: r.plan?.secret, summary: r.plan?.summary, scene_map: r.plan?.scene_map })}`,
+  ].join("\n\n");
+  let last = "";
+  for (let i = 0; i < 2; i++) {
+    const { data, usage } = await brainJson(s, { system: VOICE_SCRIPT_SYSTEM, intro: i ? `${intro}\n\nYour last answer had an empty voice_text. Write the full voice-over now.` : intro, groups: [], maxTokens: 1500, parse: (d) => VoiceScriptSchema.parse(d) });
+    await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
+    const text = voiceTextOf(data);
+    if (text) {
+      const fresh = await getRemake(id);
+      await setRemake(id, { plan: { ...fresh.plan, voice_script: data.voice_script, voice_text: data.voice_text || text } });
+      return text;
+    }
+    last = "empty voice script";
+  }
+  throw new Error(`Claude did not write the voice script twice (${last}). Click Re-plan with Claude, or write the voice text in the plan.`);
+}
+
 export async function remakeAnalyze(id: string) {
   const r = await getRemake(id);
   const s = await getIntegrations();
@@ -71,6 +108,8 @@ export async function remakeAnalyze(id: string) {
   plan.target_seconds = target;
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
   await setRemake(id, { plan, status: "plan_ready", ...(looksLikeFileName(r.title) ? { title: plan.dish.slice(0, 120) } : {}) });
+  // No voice script in the plan: write it now, so the voice step never stops on it.
+  if (!voiceTextOf(plan)) await ensureVoiceScript(id, target).catch((e) => console.error(`[plan] ${id}: voice script: ${e.message}`));
   // The long website article is written in the background, so the plan shows up fast.
   await enqueueRemake("remake_recipe", id);
 }
@@ -231,9 +270,8 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   const r = await getRemake(id);
   if (!r.plan) throw new Error("Analyze the video first");
   if (!r.video_path) throw new Error("Generate the video first");
-  // The full text, or else the timed lines of the script put together.
-  const text = (r.plan.voice_text || (r.plan.voice_script || []).map((l: any) => l.text).join(" ")).replace(/\s+/g, " ").trim();
-  if (!text) throw new Error("The plan has no voice script: click Re-plan with Claude (voice: Sounds only + ElevenLabs voice)");
+  // The full text, or else the timed lines of the script put together; Claude writes it if the plan has none.
+  const text = voiceTextOf(r.plan) || (await ensureVoiceScript(id, await duration(abs(r.video_path))));
   const n = Date.now().toString(36);
   let voiceRel = r.voice_path;
   let words = r.voice_words;

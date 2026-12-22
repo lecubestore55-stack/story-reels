@@ -131,3 +131,19 @@ export const RemakeCaptionSchema = z.object({
   quantities_from_source: z.coerce.boolean().default(false),
 });
 export type RemakeCaption = z.infer<typeof RemakeCaptionSchema>;
+
+/** Writes only the voice-over when the plan came back without one. */
+export const VOICE_SCRIPT_SYSTEM = `You write the voice-over of a short vertical food reel (Facebook), read by ElevenLabs over a video that has no voice.
+Write in the TARGET LANGUAGE given, as a native speaker would: warm, simple, spoken, short sentences.
+- Respect the word budget (about 2.5 words per second of video). Never longer.
+- Start with a hook in the first 2 seconds that matches the first shot.
+- Then name each step when it appears on screen, following the scene map times.
+- End with a curiosity tease about the secret (never reveal it) and the CTA given, landing on the final shot.
+- No emojis, no hashtags, no stage directions, no quotes around lines.
+Return JSON only: {"voice_script": [{"start": number, "end": number, "on_screen": string, "text": string}], "voice_text": string}
+voice_text is all the lines joined, exactly what ElevenLabs reads. Times are seconds on the new video.`;
+
+export const VoiceScriptSchema = z.object({
+  voice_script: z.array(z.object({ start: num, end: num, on_screen: z.string().default(""), text: z.string() })).default([]),
+  voice_text: z.string().default(""),
+});
