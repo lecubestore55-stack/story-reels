@@ -53,7 +53,7 @@ async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser
     jobs,
     posts: await postsFor(id),
     same_video: await sameVideo(id),
-    fb_pages: await listPages(),
+    fb_pages: await listPages(viewer || ({ role: r.owner_id === "admin" ? "admin" : "agent", uid: r.owner_id } as any)),
     facebook_text: r.plan?.facebook ? description(r.plan.facebook, r.market) : null,
     first_comment: r.plan?.facebook ? firstComment(r.market, r.plan.facebook.comment_tease, articleUrl) : null,
     // Written after the video is generated: short description + first comment with ingredients.

@@ -273,6 +273,7 @@ export default function Dashboard() {
                 {d.role === "admin" && (
                   <div className="page-rules">
                     <label>{t("Country")}<select value={p.market} onChange={(e) => savePage(p.id, { market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{mLabel(k)}</option>)}</select></label>
+                    <label>{t("Agent")}<select value={d.agents.some((a) => a.id === p.created_by) ? p.created_by : "admin"} onChange={(e) => savePage(p.id, { owner: e.target.value })}><option value="admin">admin</option>{d.agents.map((a) => <option key={a.id} value={a.id}>{a.username}</option>)}</select></label>
                     {p.connected && <>
                       <label>{t("Link after (views)")}<input type="number" min={100} step={1000} defaultValue={p.threshold} onBlur={(e) => Number(e.target.value) !== p.threshold && savePage(p.id, { threshold: e.target.value })} /></label>
                       <label>{t("Then")}<select value={p.auto_link ? "auto" : "ask"} onChange={(e) => savePage(p.id, { auto_link: e.target.value === "auto" })}><option value="ask">{t("Ask me first")}</option><option value="auto">{t("Add the link automatically")}</option></select></label>

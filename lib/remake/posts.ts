@@ -15,14 +15,15 @@ export const STAGE_SQL = `CASE
   WHEN r.final_path IS NOT NULL OR (r.voice_mode = 'in_model' AND r.video_path IS NOT NULL) THEN 'ready'
   ELSE 'progress' END`;
 
-export const listPages = () =>
+/** Pages: the admin sees all of them, an agent only the pages he owns (created_by). */
+export const listPages = (u?: CurrentUser) =>
   q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.token_error, p.paused_at, p.paused_reason,
             (SELECT round(avg(plays))::int FROM (SELECT x.plays FROM remake_posts x WHERE x.page_id = p.id AND x.plays IS NOT NULL ORDER BY x.posted_at DESC LIMIT 5) t) AS avg_views,
             p.auto_link, p.threshold, p.max_per_day, p.gap_minutes, p.track_days,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status = 'scheduled') AS scheduled,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id) AS posts,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.link_posted_at IS NOT NULL) AS viral
-       FROM fb_pages p ORDER BY p.market, p.name`);
+       FROM fb_pages p WHERE ($1 = 'admin' OR p.created_by = $2) ORDER BY p.market, p.name`, [u?.role || "admin", u?.uid || ""]);
 
 export async function addPage(u: CurrentUser, b: { name?: string; market?: string; url?: string }) {
   const name = String(b.name || "").trim().slice(0, 120);
@@ -59,8 +60,9 @@ export async function sameVideo(remakeId: string) {
 
 /** Mark a reel as posted on a page. Duplicates need force: true (the agent confirmed). */
 export async function addPost(u: CurrentUser, remake: { id: string; market: string }, b: { pageId?: string; reelUrl?: string; force?: boolean; auto?: boolean; at?: string }) {
-  const page = await one<{ id: string; name: string; market: string }>(`SELECT id, name, market FROM fb_pages WHERE id::text = $1`, [String(b.pageId || "")]);
+  const page = await one<{ id: string; name: string; market: string; created_by: string }>(`SELECT id, name, market, created_by FROM fb_pages WHERE id::text = $1`, [String(b.pageId || "")]);
   if (!page) throw err("Choose the Facebook page");
+  if (u.role !== "admin" && page.created_by !== u.uid) throw err("This page is not one of your pages", 403);
   const reelUrl = String(b.reelUrl || "").trim() || null;
   if (reelUrl && !/^https?:\/\//i.test(reelUrl)) throw err("The reel link must start with https://");
   const posts = await postsFor(remake.id);
@@ -115,7 +117,10 @@ export async function updatePage(id: string, b: any) {
     token: b.disconnect ? null : undefined,
     paused_at: b.pause === true ? new Date().toISOString() : undefined,
     paused_reason: b.pause === true ? "paused by hand" : undefined,
+    // Owner: the agent whose reels go on this page ("admin" = the admin's own reels).
+    created_by: typeof b.owner === "string" && b.owner ? b.owner : undefined,
   };
+  if (fields.created_by && fields.created_by !== "admin" && !(await one(`SELECT 1 FROM users WHERE id::text = $1`, [fields.created_by]))) throw err("Unknown agent");
   // Resume: views are counted again only from now on.
   if (b.pause === false) await q(`UPDATE fb_pages SET paused_at=NULL, paused_reason=NULL, resumed_at=now() WHERE id::text=$1`, [id]);
   const keys = Object.keys(fields).filter((k) => fields[k] !== undefined || (k === "token" && b.disconnect));

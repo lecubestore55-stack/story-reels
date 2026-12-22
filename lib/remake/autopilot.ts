@@ -35,15 +35,17 @@ async function attempt(r: RemakeRow, step: string, start: () => Promise<void>) {
 }
 
 /** The active page of this country with the fewest reels in the last 24 h, where this video was never posted. */
-async function pickPage(r: { market: string; source_hash: string | null }, exceptPage?: string) {
+// A reel goes only on its owner's pages: an agent's own pages, or for the admin's reels the pages no agent owns.
+async function pickPage(r: { market: string; source_hash: string | null; owner_id?: string | null }, exceptPage?: string) {
   return one<{ id: string; name: string }>(
     `SELECT p.id, p.name FROM fb_pages p
       WHERE p.market = $1 AND ${ACTIVE} AND ($3::uuid IS NULL OR p.id <> $3)
+        AND (CASE WHEN COALESCE($4, 'admin') = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $4 END)
         AND NOT EXISTS (SELECT 1 FROM remake_posts x JOIN remakes o ON o.id = x.remake_id
                          WHERE x.page_id = p.id AND $2::text IS NOT NULL AND o.source_hash = $2)
       ORDER BY (SELECT count(*) FROM remake_posts x WHERE x.page_id = p.id AND COALESCE(x.scheduled_at, x.posted_at) > now() - interval '1 day'),
                (SELECT max(COALESCE(x.scheduled_at, x.posted_at)) FROM remake_posts x WHERE x.page_id = p.id) NULLS FIRST
-      LIMIT 1`, [r.market, r.source_hash, exceptPage || null]);
+      LIMIT 1`, [r.market, r.source_hash, exceptPage || null, r.owner_id || "admin"]);
 }
 
 /** WordPress site for this country that the remake's owner may use. */
@@ -114,7 +116,7 @@ async function advance(s: Integrations, id: string) {
     if (dup) return stop(id, `The same original video is already on the page "${dup.page_name}": not posted again.`);
   }
   const page = await pickPage(r);
-  if (!page) return stop(id, `No connected Facebook page for this country (${r.market.toUpperCase()}).`);
+  if (!page) return stop(id, `No active Facebook page of yours for this country (${r.market.toUpperCase()}). The admin can give you a page on the Dashboard.`);
   try {
     const at = await schedulePost(id, page.id, r.owner_id, undefined, s.autopilot.perPage);
     await setRemake(id, { autopilot: "done", auto_note: `Scheduled on ${page.name}: ${at.toISOString()}` });
@@ -184,8 +186,8 @@ async function pageHealth(s: Integrations) {
     const reason = `last ${p.cnt} reels under ${min} views (best ${p.best}): possible shadow ban`;
     await q(`UPDATE fb_pages SET paused_at=now(), paused_reason=$2 WHERE id=$1`, [p.id, reason]);
     console.log(`[health] paused ${p.name}: ${reason}`);
-    const waiting = await q<{ id: string; remake_id: string; market: string; source_hash: string | null }>(
-      `SELECT x.id, x.remake_id, r.market, r.source_hash FROM remake_posts x JOIN remakes r ON r.id = x.remake_id
+    const waiting = await q<{ id: string; remake_id: string; market: string; source_hash: string | null; owner_id: string }>(
+      `SELECT x.id, x.remake_id, r.market, r.source_hash, r.owner_id FROM remake_posts x JOIN remakes r ON r.id = x.remake_id
         WHERE x.page_id=$1 AND x.status='scheduled'`, [p.id]);
     for (const w of waiting) {
       const other = await pickPage(w, p.id);

@@ -538,4 +538,6 @@ export const DICT: Record<string, [string, string]> = {
   "Use the real prices": ["Utiliser les prix réels", "استعمل الأثمنة الحقيقية"],
   "Fixes the prices in Settings and the past numbers of this period, so the estimates match your bills.": ["Corrige les prix dans les Réglages et les chiffres passés de cette période, pour que les estimations collent à vos factures.", "كيصلح الأثمنة فالإعدادات والأرقام القدام ديال هاد المدة، باش التقدير يتطابق مع الفواتير."],
   "Not enough readings yet: wait a few hours of work.": ["Pas assez de relevés : attendez quelques heures de travail.", "القراءات باقي قليلة: تسنى شي ساعات ديال الخدمة."],
+  "This page is not one of your pages": ["Cette page n'est pas une de vos pages", "هاد الصفحة ماشي من الصفحات ديالك"],
+  "Unknown agent": ["Agent inconnu", "agent ما معروفش"],
 };
