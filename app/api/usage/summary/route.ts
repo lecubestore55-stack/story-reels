@@ -4,7 +4,7 @@ import { currentUser, requireAdmin } from "@/lib/currentUser";
 import { getIntegrations } from "@/lib/settings";
 import { kieTest } from "@/lib/ai/kie";
 import { yirBalance } from "@/lib/ai/yir";
-import { realVsEstimate, snapshotBalances } from "@/lib/remake/balances";
+import { KIE_USD_PER_CREDIT, balanceNumber, realVsEstimate, snapshotBalances } from "@/lib/remake/balances";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,9 +57,15 @@ export const GET = route(async (req: Request) => {
   const balances: { service: string; value: string | null; error?: string; url: string }[] = [];
   const pretty = (v: any) => (v === null || v === undefined ? null : typeof v === "object" ? JSON.stringify(v).slice(0, 120) : String(v));
   await Promise.all([
-    s.kieApiKey ? kieTest(s.kieApiKey).then((r) => balances.push({ service: "kie.ai", value: pretty(r.credits) ? `${pretty(r.credits)} credits` : null, url: "https://kie.ai/billing" }))
+    s.kieApiKey ? kieTest(s.kieApiKey).then((r) => { const n = balanceNumber(r.credits); balances.push({ service: "kie.ai", value: n !== null ? `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} credits ≈ $${(n * KIE_USD_PER_CREDIT).toFixed(2)}` : pretty(r.credits), url: "https://kie.ai/billing" }); })
       .catch((e) => balances.push({ service: "kie.ai", value: null, error: String(e.message).slice(0, 160), url: "https://kie.ai/billing" })) : null,
-    s.yirApiKey ? yirBalance(s.yirApiKey).then((r: any) => balances.push({ service: "yir.ai", value: pretty(r?.balance ?? r?.data?.balance ?? r), url: "https://yir.ai" }))
+    s.yirApiKey ? yirBalance(s.yirApiKey).then((r: any) => {
+        const n = balanceNumber(r);
+        const cur = String(r?.currency || r?.data?.currency || "USD").toUpperCase();
+        const held = Number(r?.held_amount ?? r?.data?.held_amount ?? 0);
+        const fmt = (v: number) => (cur === "USD" ? `$${v.toFixed(2)}` : `${v.toFixed(2)} ${cur}`);
+        balances.push({ service: "yir.ai", value: n === null ? pretty(r) : `${fmt(n)}${held > 0 ? ` (+${fmt(held)} held)` : ""}`, url: "https://yir.ai" });
+      })
       .catch((e) => balances.push({ service: "yir.ai", value: null, error: String(e.message).slice(0, 160), url: "https://yir.ai" })) : null,
   ]);
   balances.push({ service: "fal.ai", value: null, url: "https://fal.ai/dashboard/billing" });

@@ -652,3 +652,5 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 /* Banner at the top, so it never covers the sticky action bar at the bottom */
 .alert-banner { bottom: auto; top: 12px; }
 @media (max-width: 900px) { .alert-banner { bottom: auto; top: 8px; border-radius: 14px; } }
+
+.u-balance-val { overflow-wrap: anywhere; }

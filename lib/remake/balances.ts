@@ -13,7 +13,7 @@ export function balanceNumber(v: any): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
   if (v && typeof v === "object") {
-    for (const k of ["balance", "credits", "credit", "remaining", "available", "amount", "total", "data"]) {
+    for (const k of ["available_amount", "available_balance", "balance", "credits", "credit", "remaining", "available", "amount", "total", "data"]) {
       const n = balanceNumber(v[k]);
       if (n !== null) return n;
     }
