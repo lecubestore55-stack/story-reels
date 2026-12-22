@@ -6,13 +6,13 @@ import { getRemake } from "./store";
 import { ensureCover } from "./cover";
 import { adminInvites } from "./pageKit";
 import { captionComment, captionDescription } from "./comment";
-import { PAGE_CONNECTED, POST_AUTO, linkMessage, viewsProfile } from "./fbAuto";
+import { AGENT_PAGE, INVITE_STATE, PAGE_CONNECTED, PAGE_LOCKED, POST_AUTO, linkMessage, viewsProfile } from "./fbAuto";
 
 const mine = `($1 = 'admin' OR r.owner_id = $2)`;
 
 export async function toPostList(u: CurrentUser) {
   const due = await q<any>(
-    `SELECT x.id, x.remake_id, x.page_name, x.scheduled_at, x.status, x.error, x.auto_publish, COALESCE(${PAGE_CONNECTED}, false) AS can_auto, p.url AS page_url, p.market, p.paused_at, r.title
+    `SELECT x.id, x.remake_id, x.page_name, x.scheduled_at, x.status, x.error, x.auto_publish, COALESCE(${PAGE_CONNECTED}, false) AS can_auto, COALESCE(${PAGE_LOCKED}, false) AS locked, ${INVITE_STATE} AS invite_state, p.url AS page_url, p.market, p.paused_at, r.title
        FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.status IN ('scheduled','failed') AND x.scheduled_at < now() + interval '2 days'
         AND (x.status = 'failed' OR p.id IS NULL OR NOT ${POST_AUTO})
@@ -68,5 +68,10 @@ export async function toPostAlerts(u: CurrentUser) {
   const links = await q<any>(
     `SELECT x.id, x.page_name, x.plays, r.title, p.market FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.link_state = 'pending' AND x.link_posted_at IS NULL ORDER BY x.plays DESC NULLS LAST LIMIT 20`, [u.role, u.uid]);
-  return { manual: true, posts, links, invites: u.role === "admin" ? await adminInvites() : [] };
+  // Agents' pages the admin still has to connect (invitation accepted, or added without a kit).
+  const toConnect = u.role === "admin" ? await q<any>(
+    `SELECT p.id, p.name AS page_name, p.market, p.admin_profile, COALESCE(us.username, p.created_by) AS agent FROM fb_pages p
+       LEFT JOIN users us ON us.id::text = p.created_by
+      WHERE ${AGENT_PAGE} AND p.token IS NULL AND COALESCE(${INVITE_STATE}, 'accepted') = 'accepted' ORDER BY p.created_at NULLS LAST LIMIT 30`) : [];
+  return { manual: true, posts, links, invites: u.role === "admin" ? await adminInvites() : [], toConnect };
 }

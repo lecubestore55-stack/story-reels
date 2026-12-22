@@ -681,3 +681,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 /* Admin invitation alerts */
 .inv-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .inv-do { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Agent page waiting for the admin (not connected yet) */
+.page-lock { margin: 8px 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--warn, #e0a100); background: color-mix(in srgb, var(--warn, #e0a100) 10%, transparent); display: flex; flex-direction: column; gap: 4px; }
+.page-lock ol { margin: 2px 0; padding-inline-start: 18px; }

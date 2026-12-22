@@ -155,7 +155,7 @@ export default function PagesKit() {
                         </li>
                       ))}
                     </ol>
-                    {p.fb_page_id ? <div className="alert ok" style={{ margin: 0 }}>✅ {t("Added to your pages: the Autopilot can now plan reels on it.")} <a href="/dashboard">{t("See it on the Dashboard")}</a></div>
+                    {p.fb_page_id ? <div className="alert ok" style={{ margin: 0 }}>✅ {t("Added to your pages. You can post on it once the admin accepts the invitation and connects it: follow it on the Dashboard.")} <a href="/dashboard">{t("See it on the Dashboard")}</a></div>
                       : all && <div className="alert ok" style={{ margin: 0 }}>✅ {t("Page ready. Tell the admin: he connects it on the Dashboard (Connect Facebook pages).")}</div>}
                   </div>
                 );

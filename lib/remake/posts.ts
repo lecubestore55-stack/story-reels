@@ -2,7 +2,7 @@
 import { one, q } from "@/lib/db";
 import type { CurrentUser } from "@/lib/currentUser";
 import { isMarket } from "./markets";
-import { PAGE_AUTO, linkManualPost, schedulePost } from "./fbAuto";
+import { INVITE_STATE, LOCKED_MSG, PAGE_AUTO, PAGE_LOCKED, linkManualPost, schedulePost } from "./fbAuto";
 
 const err = (message: string, status = 400, extra?: object) => Object.assign(new Error(message), { status, ...extra });
 
@@ -17,7 +17,7 @@ export const STAGE_SQL = `CASE
 
 /** Pages: the admin sees all of them, an agent only the pages he owns (created_by). */
 export const listPages = (u?: CurrentUser) =>
-  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.admin_profile, p.post_mode, ${PAGE_AUTO} AS auto_on, p.token_error, p.paused_at, p.paused_reason,
+  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.admin_profile, p.post_mode, ${PAGE_AUTO} AS auto_on, ${PAGE_LOCKED} AS locked, ${INVITE_STATE} AS invite_state, p.token_error, p.paused_at, p.paused_reason,
             (SELECT round(avg(plays))::int FROM (SELECT x.plays FROM remake_posts x WHERE x.page_id = p.id AND x.plays IS NOT NULL ORDER BY x.posted_at DESC LIMIT 5) t) AS avg_views,
             p.auto_link, p.threshold, p.max_per_day, p.gap_minutes, p.track_days,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status = 'scheduled') AS scheduled,
@@ -60,8 +60,9 @@ export async function sameVideo(remakeId: string) {
 
 /** Mark a reel as posted on a page. Duplicates need force: true (the agent confirmed). */
 export async function addPost(u: CurrentUser, remake: { id: string; market: string }, b: { pageId?: string; reelUrl?: string; force?: boolean; auto?: boolean; at?: string }) {
-  const page = await one<{ id: string; name: string; market: string; created_by: string }>(`SELECT id, name, market, created_by FROM fb_pages WHERE id::text = $1`, [String(b.pageId || "")]);
+  const page = await one<{ id: string; name: string; market: string; created_by: string; locked: boolean }>(`SELECT p.id, p.name, p.market, p.created_by, ${PAGE_LOCKED} AS locked FROM fb_pages p WHERE p.id::text = $1`, [String(b.pageId || "")]);
   if (!page) throw err("Choose the Facebook page");
+  if (page.locked) throw err(LOCKED_MSG, 409);
   if (u.role !== "admin" && page.created_by !== u.uid) throw err("This page is not one of your pages", 403);
   const reelUrl = String(b.reelUrl || "").trim() || null;
   if (reelUrl && !/^https?:\/\//i.test(reelUrl)) throw err("The reel link must start with https://");

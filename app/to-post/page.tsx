@@ -5,7 +5,7 @@ import { Flag, api, kfmt, postJson } from "../ui";
 import { useT } from "../i18n";
 import { enableAlerts } from "../alerts";
 
-interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; auto_publish: boolean; can_auto: boolean; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; cover_url: string | null; description: string; comment: string }
+interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; auto_publish: boolean; can_auto: boolean; locked: boolean; invite_state: string | null; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; cover_url: string | null; description: string; comment: string }
 interface Link { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; reel_url: string | null; plays: number | null; title: string; message: string | null }
 interface Posted { id: string; remake_id: string; page_name: string; market: string | null; reel_url: string | null; plays: number | null; plays_checked_at: string | null; posted_at: string; title: string; threshold: number; connected: boolean }
 interface Data { auto: number; viewsProfile: { name: string; url: string } | null; manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
@@ -72,6 +72,16 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
         <div className={`tp-when${late ? " now" : ""}`}>{late ? `⏰ ${t("Post now")}` : `🕒 ${hhmm(x.scheduled_at)}`}</div>
       </header>
       <div className="tp-progress"><span style={{ width: `${progress}%` }} /></div>
+      {x.locked ? (
+        <div className="page-lock">
+          <b>🔒 {t("This page is not connected yet: you can't post this reel for now")}</b>
+          <ol className="small">
+            <li>{x.invite_state === "accepted" ? "✅" : "⏳"} {t("The admin accepts the invitation")}</li>
+            <li>⏳ {t("The admin connects the page to the Meta app")}</li>
+          </ol>
+          <span className="muted small">{t("The steps open by themselves once it is connected.")}</span>
+        </div>
+      ) : <>
       <div className="tp-mode">
         <span className="tp-mode-q">{t("How do you post this reel?")}</span>
         <button className="primary" disabled={!x.can_auto || busy} onClick={sendAuto}>⚡ {busy ? t("Sending…") : t("Publish auto (Meta app)")}</button>
@@ -109,6 +119,7 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
           </Step>
         </ol>
       </div>
+      </>}
     </article>
   );
 }

@@ -25,6 +25,14 @@ export const PAGE_AUTO = `(COALESCE(p.post_mode, (SELECT value->>'fbMode' FROM a
 /** Page connected with a working token (the Meta app can post there). */
 export const PAGE_CONNECTED = `(p.token IS NOT NULL AND p.token_error IS NULL)`;
 /** This post goes out through the Meta app: its page is automatic, or the agent chose "auto" for this one reel. Needs alias x = remake_posts. */
+/** Page made by an agent (not one of the admin's own pages). Needs alias p = fb_pages. */
+export const AGENT_PAGE = `EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by)`;
+/** An agent's page that is not connected yet: nobody posts on it until the admin accepts the invitation and connects it. */
+export const PAGE_LOCKED = `(${AGENT_PAGE} AND NOT ${PAGE_CONNECTED})`;
+/** Where the admin is for an agent's page: 'invited' (invitation not accepted), 'accepted' (to connect) or null. */
+export const INVITE_STATE = `(SELECT CASE WHEN e->>'admin_accepted_at' IS NOT NULL THEN 'accepted' WHEN e->>'admin_invited_at' IS NOT NULL THEN 'invited' END
+   FROM page_kits k, jsonb_array_elements(k.pages) e WHERE e->>'fb_page_id' = p.id::text LIMIT 1)`;
+export const LOCKED_MSG = "This page is not connected yet: you can post on it once the admin accepts the invitation and connects it";
 export const POST_AUTO = `((x.auto_publish OR ${PAGE_AUTO}) AND ${PAGE_CONNECTED})`;
 
 /** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
@@ -144,6 +152,8 @@ export async function viewsProfile(): Promise<{ name: string; url: string } | nu
 export async function markPostedByHand(postId: string, reelUrl: string) {
   const url = String(reelUrl || "").trim();
   if (!/^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.watch)\//i.test(url)) throw new MetaError("Paste the reel link from Facebook (https://www.facebook.com/reel/…)", undefined, 400);
+  const lock = await one<{ locked: boolean }>(`SELECT ${PAGE_LOCKED} AS locked FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.id::text=$1`, [postId]);
+  if (lock?.locked) throw new MetaError(LOCKED_MSG, undefined, 409);
   const r = await one<any>(
     `UPDATE remake_posts SET status='manual', posted_at=now(), reel_url=$2, fb_video_id=$3, error=NULL
       WHERE id::text=$1 AND status IN ('scheduled','failed') RETURNING id`, [postId, url, videoIdFromUrl(url)]);

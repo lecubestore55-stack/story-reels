@@ -8,7 +8,8 @@ import { Flag } from "./ui";
 
 interface Item { id: string; page_name: string; title: string; market?: string | null; plays?: number | null }
 interface Invite { id: string; kit_id: string; idx: number; page_name: string; admin_name: string | null; admin_url: string; fb_url: string | null; agent: string; market?: string | null }
-interface Alerts { manual: boolean; posts: Item[]; links: Item[]; invites?: Invite[] }
+interface ToConnect { id: string; page_name: string; market?: string | null; admin_profile: string | null; agent: string }
+interface Alerts { manual: boolean; posts: Item[]; links: Item[]; invites?: Invite[]; toConnect?: ToConnect[] }
 
 const SNOOZE_MIN = 10;
 let ctx: AudioContext | null = null;
@@ -73,7 +74,7 @@ export function AlertCenter() {
       if (!res.ok) return;
       const d: Alerts = await res.json();
       setA(d);
-      const keys = [...d.links.map((x) => `l${x.id}`), ...(d.manual ? d.posts.map((x) => `p${x.id}`) : []), ...(d.invites || []).map((x) => `i${x.id}`)];
+      const keys = [...d.links.map((x) => `l${x.id}`), ...(d.manual ? d.posts.map((x) => `p${x.id}`) : []), ...(d.invites || []).map((x) => `i${x.id}`), ...(d.toConnect || []).map((x) => `c${x.id}`)];
       if (!keys.length) { setOpen(false); return; }
       const seen = new Set((store.get("alertSeen") || "").split(",").filter(Boolean));
       const fresh = keys.some((k) => !seen.has(k));
@@ -81,9 +82,9 @@ export function AlertCenter() {
       if (!fresh && snoozed) return;
       store.set("alertSeen", keys.join(","));
       chime();
-      if (path !== "/to-post" || (d.invites || []).length) setOpen(true);
+      if (path !== "/to-post" || (d.invites || []).length || (d.toConnect || []).length) setOpen(true);
       if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-        const n = new Notification("Reelmaker", { body: d.links.length ? t("🔥 {n} reels need the recipe link now", { n: d.links.length }) : d.posts.length ? t("📤 {n} reels to post now", { n: d.posts.length }) : t("👤 {n} admin invitations to accept", { n: d.invites?.length || 0 }), tag: "reelmaker" });
+        const n = new Notification("Reelmaker", { body: d.links.length ? t("🔥 {n} reels need the recipe link now", { n: d.links.length }) : d.posts.length ? t("📤 {n} reels to post now", { n: d.posts.length }) : d.invites?.length ? t("👤 {n} admin invitations to accept", { n: d.invites.length }) : t("🔌 {n} agent pages to connect", { n: d.toConnect?.length || 0 }), tag: "reelmaker" });
         n.onclick = () => { window.focus(); window.location.href = "/to-post"; };
       }
     };
@@ -95,18 +96,19 @@ export function AlertCenter() {
   }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!a) return null;
-  const nLinks = a.links.length, nPosts = a.manual ? a.posts.length : 0, invites = a.invites || [], nInv = invites.length;
-  const sig = `${nLinks}-${nPosts}-${nInv}-${a.links.map((x) => x.id).join(",")}-${invites.map((x) => x.id).join(",")}`;
+  const nLinks = a.links.length, nPosts = a.manual ? a.posts.length : 0, invites = a.invites || [], nInv = invites.length, toConnect = a.toConnect || [], nCon = toConnect.length;
+  const sig = `${nLinks}-${nPosts}-${nInv}-${nCon}-${a.links.map((x) => x.id).join(",")}-${invites.map((x) => x.id).join(",")}`;
   const accept = async (x: Invite) => {
     await fetch(`/api/page-kits/${x.kit_id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ idx: x.idx, action: "admin_accepted" }) }).catch(() => null);
     setA({ ...a, invites: invites.filter((y) => y.id !== x.id) });
   };
-  const banner = (nLinks > 0 || nPosts > 0 || nInv > 0) && bannerOff !== sig && path !== "/login" ? (
+  const banner = (nLinks > 0 || nPosts > 0 || nInv > 0 || nCon > 0) && bannerOff !== sig && path !== "/login" ? (
     <div className={`alert-banner${nLinks ? " hot" : ""}`} role="status">
       <a href={nLinks || nPosts ? "/to-post" : "/pages-kit"} onClick={(e) => { if (!nLinks && !nPosts) { e.preventDefault(); setOpen(true); } }} className="alert-banner-text">
         {nLinks > 0 && <span>🔥 {t("{n} reels need the recipe link now", { n: nLinks })}</span>}
         {nPosts > 0 && <span>📤 {t("{n} reels to post now", { n: nPosts })}</span>}
         {nInv > 0 && <span>👤 {t("{n} admin invitations to accept", { n: nInv })}</span>}
+        {nCon > 0 && <span>🔌 {t("{n} agent pages to connect", { n: nCon })}</span>}
         <b>{nLinks || nPosts ? t("Open To post") : t("See them")} →</b>
       </a>
       <button className="alert-banner-x" aria-label={t("Hide")} onClick={() => setBannerOff(sig)}>✕</button>
@@ -146,6 +148,16 @@ export function AlertCenter() {
                 </span>
               </li>
             ))}</ul>
+          </>
+        )}
+        {toConnect.length > 0 && (
+          <>
+            <div className="alert-big">🔌 {t("Connect the agents' pages")}</div>
+            <p className="small" style={{ textAlign: "center", marginTop: 0 }}>{t("The agents can't post on these pages until you connect them. Log in to Facebook with the admin profile of the page, then press Connect Facebook pages on the Dashboard.")}</p>
+            <ul className="alert-list">{toConnect.slice(0, 6).map((x) => (
+              <li key={x.id}>{x.market && <Flag m={x.market} size={18} />} <b dir="auto">{x.page_name}</b>{x.admin_profile && <> · 👤 {x.admin_profile}</>} <span className="muted small">· {t("by {name}", { name: x.agent })}</span></li>
+            ))}</ul>
+            <div className="row" style={{ justifyContent: "center" }}><a className="btn primary" href="/dashboard">ⓕ {t("Connect Facebook pages")}</a></div>
           </>
         )}
         <div className="row" style={{ gap: 10, justifyContent: "center", marginTop: 14 }}>

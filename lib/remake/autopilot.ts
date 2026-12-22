@@ -7,7 +7,7 @@ import { enqueueRemake } from "@/lib/jobs";
 import { getIntegrations, type Integrations } from "@/lib/settings";
 import { pokeSite, usableSites } from "@/lib/wpSites";
 import { getRemake, setRemake, type RemakeRow } from "./store";
-import { freeSlot, schedulePost } from "./fbAuto";
+import { PAGE_LOCKED, freeSlot, schedulePost } from "./fbAuto";
 
 const MAX_TRIES = 3;
 /** A page the Autopilot can post on: connected, token working, not paused. */
@@ -40,7 +40,7 @@ async function attempt(r: RemakeRow, step: string, start: () => Promise<void>) {
 async function pickPage(r: { market: string; source_hash: string | null; owner_id?: string | null }, exceptPage?: string) {
   return one<{ id: string; name: string }>(
     `SELECT p.id, p.name FROM fb_pages p
-      WHERE p.market = $1 AND ${ACTIVE} AND ($3::uuid IS NULL OR p.id <> $3)
+      WHERE p.market = $1 AND ${ACTIVE} AND NOT ${PAGE_LOCKED} AND ($3::uuid IS NULL OR p.id <> $3)
         AND (CASE WHEN COALESCE($4, 'admin') = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $4 END)
         AND NOT EXISTS (SELECT 1 FROM remake_posts x JOIN remakes o ON o.id = x.remake_id
                          WHERE x.page_id = p.id AND $2::text IS NOT NULL AND o.source_hash = $2)
