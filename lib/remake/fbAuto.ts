@@ -30,8 +30,9 @@ export const AGENT_PAGE = `EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.
 /** An agent's page that is not connected yet: nobody posts on it until the admin accepts the invitation and connects it. */
 export const PAGE_LOCKED = `(${AGENT_PAGE} AND NOT ${PAGE_CONNECTED})`;
 /** Where the admin is for an agent's page: 'invited' (invitation not accepted), 'accepted' (to connect) or null. */
-export const INVITE_STATE = `(SELECT CASE WHEN e->>'admin_accepted_at' IS NOT NULL THEN 'accepted' WHEN e->>'admin_invited_at' IS NOT NULL THEN 'invited' END
-   FROM page_kits k, jsonb_array_elements(k.pages) e WHERE e->>'fb_page_id' = p.id::text LIMIT 1)`;
+export const INVITE_STATE = `(CASE WHEN p.admin_accepted_at IS NOT NULL THEN 'accepted' WHEN p.admin_invited_at IS NOT NULL THEN 'invited' ELSE
+   (SELECT CASE WHEN e->>'admin_accepted_at' IS NOT NULL THEN 'accepted' WHEN e->>'admin_invited_at' IS NOT NULL THEN 'invited' END
+      FROM page_kits k, jsonb_array_elements(k.pages) e WHERE e->>'fb_page_id' = p.id::text LIMIT 1) END)`;
 export const LOCKED_MSG = "This page is not connected yet: you can post on it once the admin accepts the invitation and connects it";
 export const POST_AUTO = `((x.auto_publish OR ${PAGE_AUTO}) AND ${PAGE_CONNECTED})`;
 

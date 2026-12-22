@@ -122,6 +122,10 @@ export async function updatePage(id: string, b: any) {
     created_by: typeof b.owner === "string" && b.owner ? b.owner : undefined,
     post_mode: b.post_mode === "api" || b.post_mode === "manual" ? b.post_mode : undefined,
   };
+  // Admin invitation: the agent says he sent it (invite: true / false), the admin says he accepted it.
+  if (b.invite === true) await q(`UPDATE fb_pages SET admin_invited_at=now(), admin_accepted_at=NULL, admin_profile=COALESCE(admin_profile, $2) WHERE id::text=$1 AND token IS NULL`, [id, b.adminName || null]);
+  if (b.invite === false) await q(`UPDATE fb_pages SET admin_invited_at=NULL, admin_accepted_at=NULL WHERE id::text=$1`, [id]);
+  if (b.invite_accepted === true) await q(`UPDATE fb_pages SET admin_accepted_at=now(), admin_invited_at=COALESCE(admin_invited_at, now()) WHERE id::text=$1`, [id]);
   if (b.post_mode === "default") await q(`UPDATE fb_pages SET post_mode=NULL WHERE id::text=$1`, [id]);
   if (fields.created_by && fields.created_by !== "admin" && !(await one(`SELECT 1 FROM users WHERE id::text = $1`, [fields.created_by]))) throw err("Unknown agent");
   // Resume: views are counted again only from now on.

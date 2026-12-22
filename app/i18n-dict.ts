@@ -454,6 +454,8 @@ export const DICT: Record<string, [string, string]> = {
   "The picture is too big (8 MB max)": ["La photo est trop lourde (8 Mo max)", "الصورة كبيرة بزاف (8 ميغا ماكس)"],
   "This file is not a picture (use JPG or PNG)": ["Ce fichier n'est pas une image (JPG ou PNG)", "هاد الملف ماشي صورة (JPG ولا PNG)"],
   "Choose a picture": ["Choisissez une photo", "ختار صورة"],
+  "Invitation sent": ["Invitation envoyée", "صيفطت الدعوة"],
+  "Add the admin profile to the page, then press Invitation sent on the Dashboard": ["Ajoutez le profil admin à la page, puis cliquez Invitation envoyée dans le Tableau de bord", "زيد البروفايل الأدمين للصفحة، ومن بعد ضغط صيفطت الدعوة فلوحة التحكم"],
   "Not connected yet": ["Pas encore connectée", "مازال ما مربوطاش"],
   "You can't post on this page yet": ["Vous ne pouvez pas encore publier sur cette page", "مازال ما تقدرش تنشر فهاد الصفحة"],
   "The admin accepts the invitation ({name})": ["L'admin accepte l'invitation ({name})", "الأدمين كيقبل الدعوة ({name})"],

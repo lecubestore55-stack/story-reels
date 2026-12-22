@@ -261,4 +261,6 @@ CREATE INDEX IF NOT EXISTS provider_balances_at ON provider_balances (provider, 
 
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS admin_profile text;   -- profile the agent added as admin on this page (views reader)
 
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS admin_invited_at timestamptz;   -- the agent says he sent the admin invitation
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS admin_accepted_at timestamptz;  -- the admin accepted it
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS post_mode text;      -- 'api' = the Meta app posts, 'manual' = by hand, NULL = Settings default

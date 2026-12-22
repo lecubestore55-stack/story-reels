@@ -7,7 +7,7 @@ import { useT } from "./i18n";
 import { Flag } from "./ui";
 
 interface Item { id: string; page_name: string; title: string; market?: string | null; plays?: number | null }
-interface Invite { id: string; kit_id: string; idx: number; page_name: string; admin_name: string | null; admin_url: string; fb_url: string | null; agent: string; market?: string | null }
+interface Invite { id: string; kind: "kit" | "page"; page_id?: string; kit_id: string; idx: number; page_name: string; admin_name: string | null; admin_url: string; fb_url: string | null; agent: string; market?: string | null }
 interface ToConnect { id: string; page_name: string; market?: string | null; admin_profile: string | null; agent: string }
 interface Alerts { manual: boolean; posts: Item[]; links: Item[]; invites?: Invite[]; toConnect?: ToConnect[] }
 
@@ -99,7 +99,8 @@ export function AlertCenter() {
   const nLinks = a.links.length, nPosts = a.manual ? a.posts.length : 0, invites = a.invites || [], nInv = invites.length, toConnect = a.toConnect || [], nCon = toConnect.length;
   const sig = `${nLinks}-${nPosts}-${nInv}-${nCon}-${a.links.map((x) => x.id).join(",")}-${invites.map((x) => x.id).join(",")}`;
   const accept = async (x: Invite) => {
-    await fetch(`/api/page-kits/${x.kit_id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ idx: x.idx, action: "admin_accepted" }) }).catch(() => null);
+    const [u, body] = x.kind === "page" ? [`/api/pages/${x.page_id}`, { invite_accepted: true }] : [`/api/page-kits/${x.kit_id}`, { idx: x.idx, action: "admin_accepted" }];
+    await fetch(u, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     setA({ ...a, invites: invites.filter((y) => y.id !== x.id) });
   };
   const banner = (nLinks > 0 || nPosts > 0 || nInv > 0 || nCon > 0) && bannerOff !== sig && path !== "/login" ? (

@@ -76,6 +76,7 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
         <div className="page-lock">
           <b>🔒 {t("This page is not connected yet: you can't post this reel for now")}</b>
           <ol className="small">
+            <li>{x.invite_state ? "✅" : "👉"} {t("Add the admin profile to the page, then press Invitation sent on the Dashboard")}</li>
             <li>{x.invite_state === "accepted" ? "✅" : "⏳"} {t("The admin accepts the invitation")}</li>
             <li>⏳ {t("The admin connects the page to the Meta app")}</li>
           </ol>

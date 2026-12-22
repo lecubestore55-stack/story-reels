@@ -266,16 +266,25 @@ export default function Dashboard() {
                   {p.token_error ? `⚠ ${t("Reconnect needed")}` : p.connected ? `● ${t("Connected to Facebook")}` : (p.locked ? `○ ${t("Not connected yet")}` : `○ ${t("Not connected (manual posting only)")}`)}
                   {p.connected_by && <span className="muted"> · {t("profile")}: <b>{p.connected_by}</b></span>}
                 </div>
-                {p.locked && (
-                  <div className="page-lock">
-                    <b>🔒 {t("You can't post on this page yet")}</b>
-                    <ol className="small">
-                      <li className={p.invite_state === "accepted" ? "done" : "now"}>{p.invite_state === "accepted" ? "✅" : "⏳"} {t("The admin accepts the invitation ({name})", { name: p.admin_profile || "admin" })}</li>
-                      <li className="now">⏳ {t("The admin connects the page to the Meta app")}</li>
-                    </ol>
-                    <span className="muted small">{t("No reels go to this page until then. It unlocks by itself.")}</span>
-                  </div>
-                )}
+                {p.locked && (() => {
+                  const admin = p.admin_profile || d.viewsProfile?.name || "admin";
+                  return (
+                    <div className="page-lock">
+                      <b>🔒 {t("You can't post on this page yet")}</b>
+                      <ol className="small">
+                        <li>{p.invite_state ? "✅" : "👉"} {t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin })}
+                          {!p.invite_state && d.role !== "admin" && <div><button className="primary" onClick={() => savePage(p.id, { invite: true })}>✓ {t("Invitation sent")}</button></div>}
+                        </li>
+                        <li>{p.invite_state === "accepted" ? "✅" : "⏳"} {t("The admin accepts the invitation ({name})", { name: admin })}
+                          {p.invite_state === "invited" && d.role === "admin" && <div><button className="primary" onClick={() => savePage(p.id, { invite_accepted: true })}>✓ {t("Accepted")}</button></div>}
+                          {p.invite_state === "invited" && d.role !== "admin" && <div><button className="link small" onClick={() => savePage(p.id, { invite: false })}>{t("Cancel")}</button></div>}
+                        </li>
+                        <li>⏳ {t("The admin connects the page to the Meta app")}</li>
+                      </ol>
+                      <span className="muted small">{t("No reels go to this page until then. It unlocks by itself.")}</span>
+                    </div>
+                  );
+                })()}
                 {!p.connected && !p.token_error && !p.locked && (p.admin_profile || d.viewsProfile) && (
                   <div className="small views-hint">👀 {t("To read the views automatically: add {name} as admin of this page, then the admin clicks Connect.", { name: p.admin_profile || d.viewsProfile!.name })}</div>
                 )}

@@ -72,6 +72,6 @@ export async function toPostAlerts(u: CurrentUser) {
   const toConnect = u.role === "admin" ? await q<any>(
     `SELECT p.id, p.name AS page_name, p.market, p.admin_profile, COALESCE(us.username, p.created_by) AS agent FROM fb_pages p
        LEFT JOIN users us ON us.id::text = p.created_by
-      WHERE ${AGENT_PAGE} AND p.token IS NULL AND COALESCE(${INVITE_STATE}, 'accepted') = 'accepted' ORDER BY p.created_at NULLS LAST LIMIT 30`) : [];
+      WHERE ${AGENT_PAGE} AND p.token IS NULL AND ${INVITE_STATE} = 'accepted' ORDER BY p.created_at NULLS LAST LIMIT 30`) : [];
   return { manual: true, posts, links, invites: u.role === "admin" ? await adminInvites() : [], toConnect };
 }

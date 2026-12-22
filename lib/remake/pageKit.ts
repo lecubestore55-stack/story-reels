@@ -194,21 +194,29 @@ export async function kitsFor(u: { role: string; uid: string }) {
  * must open it and accept the page invitation. Shown to admins as a loud alert until they press Accepted.
  */
 export async function adminInvites() {
-  const rows = await q<any>(
+  // New pages not saved yet (the invitation is on the kit page)…
+  const kits = await q<any>(
     `SELECT k.id AS kit_id, (e.n - 1)::int AS idx, e.p->>'name' AS page_name, e.p->>'admin_name' AS admin_name, e.p->>'fb_url' AS fb_url,
             e.p->>'admin_invited_at' AS invited_at, k.market, COALESCE(us.username, k.owner_id) AS agent
        FROM page_kits k CROSS JOIN LATERAL jsonb_array_elements(k.pages) WITH ORDINALITY AS e(p, n)
        LEFT JOIN users us ON us.id::text = k.owner_id
-      WHERE e.p->>'admin_invited_at' IS NOT NULL AND e.p->>'admin_accepted_at' IS NULL
+      WHERE e.p->>'admin_invited_at' IS NOT NULL AND e.p->>'admin_accepted_at' IS NULL AND e.p->>'fb_page_id' IS NULL
       ORDER BY e.p->>'admin_invited_at' LIMIT 50`);
+  // …and the agents' pages already in the platform, once the agent pressed "Invitation sent".
+  const pages = await q<any>(
+    `SELECT p.id AS page_id, p.name AS page_name, p.admin_profile AS admin_name, p.url AS fb_url, p.admin_invited_at AS invited_at, p.market,
+            COALESCE(us.username, p.created_by) AS agent
+       FROM fb_pages p LEFT JOIN users us ON us.id::text = p.created_by
+      WHERE p.admin_invited_at IS NOT NULL AND p.admin_accepted_at IS NULL AND p.token IS NULL ORDER BY p.admin_invited_at LIMIT 50`);
   const admins = (await getIntegrations()).pageAdmins;
-  return rows.map((x) => ({ ...x, id: `${x.kit_id}-${x.idx}`, admin_url: admins.find((a) => a.name.toLowerCase() === String(x.admin_name || "").toLowerCase())?.url || "" }));
+  const url = (n: string | null) => admins.find((a) => a.name.toLowerCase() === String(n || "").toLowerCase())?.url || "";
+  return [
+    ...kits.map((x) => ({ ...x, kind: "kit", id: `${x.kit_id}-${x.idx}`, admin_url: url(x.admin_name) })),
+    ...pages.map((x) => ({ ...x, kind: "page", id: `p${x.page_id}`, admin_url: url(x.admin_name) })),
+  ];
 }
 
-/**
- * Per admin profile (lower-case name): pages already in the platform, new pages still being made,
- * invitations waiting to be accepted, and the total that counts toward its max.
- */
+/** Per admin profile: pages in the platform, new pages being made, invitations to accept, total toward its max. */
 export async function adminLoadDetails() {
   const rows = await q<{ name: string; pages: number; making: number; waiting: number; names: string[] }>(
     `SELECT name, sum(pages)::int AS pages, sum(making)::int AS making, sum(waiting)::int AS waiting, array_remove(array_agg(page), NULL) AS names FROM (
