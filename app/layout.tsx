@@ -1,7 +1,7 @@
 import "./globals.css";
 import type { ReactNode } from "react";
 import { LogoutButton } from "./ui";
-import { Tabs, ThemeToggle } from "./nav";
+import { AccountCard, Tabs, ThemeToggle } from "./nav";
 import { I18n, LangSelect } from "./i18n";
 import { currentLang } from "@/lib/lang";
 import { AlertCenter } from "./alerts";
@@ -26,6 +26,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <a className="brand" href="/"><span className="logo">▶</span><span className="brand-text"><span className="brand-name">Reelmaker</span><span className="brand-by">by Amine</span></span></a>
             <Tabs />
             <div className="tools">
+              <AccountCard />
               <LangSelect />
               <ThemeToggle />
               <LogoutButton />
