@@ -542,4 +542,13 @@ export const DICT: Record<string, [string, string]> = {
   "Unknown agent": ["Agent inconnu", "agent ما معروفش"],
   "Admins this period (each page shows its own)": ["Admins de cette période (chaque page montre le sien)", "الأدمينات ديال هاد الفترة (كل صفحة كيبان فيها ديالها)"],
   "admin profile": ["profil admin", "بروفايل الأدمين"],
+  "Posting": ["Publication", "النشر"],
+  "Like the Settings": ["Comme les Réglages", "بحال الإعدادات"],
+  "By hand (To post page)": ["À la main (page À publier)", "باليد (صفحة للنشر)"],
+  "Automatic (Meta app)": ["Automatique (app Meta)", "أوتوماتيك (app ديال Meta)"],
+  "connect the page first": ["connectez d'abord la page", "ربط الصفحة أولاً"],
+  "automatic": ["automatique", "أوتوماتيك"],
+  "by hand": ["à la main", "باليد"],
+  "{n} reels are on pages set to automatic: the Meta app posts them by itself, nothing to do.": ["{n} reels sont sur des pages en automatique : l'app Meta les publie toute seule, rien à faire.", "{n} ريلز فصفحات أوتوماتيك: الـ app ديال Meta كينشرهم بوحدو، ما خاصك تدير والو."],
+  "default for pages (each page can choose on the Dashboard)": ["par défaut pour les pages (chaque page peut choisir dans le tableau de bord)", "الاختيار العادي للصفحات (كل صفحة تقدر تختار فلوحة التحكم)"],
 };

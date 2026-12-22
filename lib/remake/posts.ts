@@ -2,7 +2,7 @@
 import { one, q } from "@/lib/db";
 import type { CurrentUser } from "@/lib/currentUser";
 import { isMarket } from "./markets";
-import { linkManualPost, schedulePost } from "./fbAuto";
+import { PAGE_AUTO, linkManualPost, schedulePost } from "./fbAuto";
 
 const err = (message: string, status = 400, extra?: object) => Object.assign(new Error(message), { status, ...extra });
 
@@ -17,7 +17,7 @@ export const STAGE_SQL = `CASE
 
 /** Pages: the admin sees all of them, an agent only the pages he owns (created_by). */
 export const listPages = (u?: CurrentUser) =>
-  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.admin_profile, p.token_error, p.paused_at, p.paused_reason,
+  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.admin_profile, p.post_mode, ${PAGE_AUTO} AS auto_on, p.token_error, p.paused_at, p.paused_reason,
             (SELECT round(avg(plays))::int FROM (SELECT x.plays FROM remake_posts x WHERE x.page_id = p.id AND x.plays IS NOT NULL ORDER BY x.posted_at DESC LIMIT 5) t) AS avg_views,
             p.auto_link, p.threshold, p.max_per_day, p.gap_minutes, p.track_days,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status = 'scheduled') AS scheduled,
@@ -119,7 +119,9 @@ export async function updatePage(id: string, b: any) {
     paused_reason: b.pause === true ? "paused by hand" : undefined,
     // Owner: the agent whose reels go on this page ("admin" = the admin's own reels).
     created_by: typeof b.owner === "string" && b.owner ? b.owner : undefined,
+    post_mode: b.post_mode === "api" || b.post_mode === "manual" ? b.post_mode : undefined,
   };
+  if (b.post_mode === "default") await q(`UPDATE fb_pages SET post_mode=NULL WHERE id::text=$1`, [id]);
   if (fields.created_by && fields.created_by !== "admin" && !(await one(`SELECT 1 FROM users WHERE id::text = $1`, [fields.created_by]))) throw err("Unknown agent");
   // Resume: views are counted again only from now on.
   if (b.pause === false) await q(`UPDATE fb_pages SET paused_at=NULL, paused_reason=NULL, resumed_at=now() WHERE id::text=$1`, [id]);

@@ -8,7 +8,7 @@ import { enableAlerts } from "../alerts";
 interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; description: string; comment: string }
 interface Link { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; reel_url: string | null; plays: number | null; title: string; message: string | null }
 interface Posted { id: string; remake_id: string; page_name: string; market: string | null; reel_url: string | null; plays: number | null; plays_checked_at: string | null; posted_at: string; title: string; threshold: number; connected: boolean }
-interface Data { viewsProfile: { name: string; url: string } | null; manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
+interface Data { auto: number; viewsProfile: { name: string; url: string } | null; manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
 
 const STEPS = 5;
 const doneKey = (id: string) => `toPostSteps:${id}`;
@@ -167,6 +167,7 @@ export default function ToPost() {
         <a href="#watch" className="tp-stat"><b>{d.posted.length}</b><span>👀 {t("Watching the views")}</span></a>
       </div>
 
+      {d.auto > 0 && <p className="panel small">🤖 {t("{n} reels are on pages set to automatic: the Meta app posts them by itself, nothing to do.", { n: d.auto })}</p>}
       {d.manual && (
         <div className="tp-howto">
           <b>{t("For each reel:")}</b>

@@ -654,3 +654,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 @media (max-width: 900px) { .alert-banner { bottom: auto; top: 8px; border-radius: 14px; } }
 
 .u-balance-val { overflow-wrap: anywhere; }
+
+.post-mode { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.post-mode select { width: auto; min-width: 230px; }

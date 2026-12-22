@@ -16,6 +16,12 @@ const HOUR = 3600_000;
 /** Posting by hand (To post page) until the Meta app is Live: reels and comments made by an app in Development mode stay hidden from the public. */
 export const manualMode = async () => (await getIntegrations()).fbMode !== "api";
 
+/**
+ * SQL (page alias p): this page is posted by the Meta app. Each page has its own choice (post_mode),
+ * else the Settings default; it must also be connected with a working token. Otherwise: by hand.
+ */
+export const PAGE_AUTO = `(COALESCE(p.post_mode, (SELECT value->>'fbMode' FROM app_settings WHERE key='integrations'), 'manual') = 'api' AND p.token IS NOT NULL AND p.token_error IS NULL)`;
+
 /** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
 export async function importPages(userToken: string, alreadyLong = false) {
   const token = alreadyLong ? userToken : await longLived(userToken).catch(() => userToken);
@@ -79,7 +85,6 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
 export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string, maxPerDay?: number) {
   const p = await pageOf(pageId);
   if (p.paused_at) throw new MetaError(`The page "${p.name}" is paused (${p.paused_reason || "low views"}). Choose another page or resume it on the Dashboard.`);
-  if (!p.token && !(await manualMode())) throw new MetaError(`The page "${p.name}" is not connected to Facebook yet (Dashboard → Facebook pages → Connect).`);
   const r = await getRemake(remakeId);
   if (!r.final_path && !r.video_path) throw new MetaError("Make the video first");
   if (!r.caption) throw new MetaError("The Facebook description is not written yet");
@@ -158,11 +163,10 @@ export async function markLinkDone(postId: string) {
 // ---------------------------------------------------------------- worker tick (every minute)
 
 async function publishDue() {
-  if (await manualMode()) return; // agents post by hand from the To post page
   for (let i = 0; i < 3; i++) {
     const x = await one<any>(
       `UPDATE remake_posts SET status='publishing', attempts=attempts+1, error=NULL
-        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND p.token_error IS NULL AND p.paused_at IS NULL ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
+        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND p.paused_at IS NULL AND ${PAGE_AUTO} ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
         RETURNING *`,
     );
     if (!x) return;
@@ -224,7 +228,7 @@ async function trackViews() {
            AND (x2.plays_checked_at IS NULL OR x2.plays_checked_at < now() - interval '55 minutes')
          ORDER BY x2.plays_checked_at NULLS FIRST LIMIT 25 FOR UPDATE OF x2 SKIP LOCKED)
         AND p.id = x.page_id
-      RETURNING x.*, p.token, p.threshold, p.auto_link`,
+      RETURNING x.*, p.token, p.threshold, p.auto_link, ${PAGE_AUTO} AS page_auto`,
   );
   for (const x of rows) {
     try {
@@ -232,7 +236,7 @@ async function trackViews() {
       if (plays === null) continue;
       await q(`UPDATE remake_posts SET plays=$2 WHERE id=$1`, [x.id, plays]);
       if (plays < x.threshold || x.link_posted_at || x.link_state === "pending") continue;
-      if (x.auto_link && x.fb_comment_id && !(await manualMode())) {
+      if (x.auto_link && x.fb_comment_id && x.page_auto) {
         await addLinkNow(x.id).then(() => console.log(`[fb] link added on ${x.page_name} (${plays} plays)`))
           .catch(async (e) => { await q(`UPDATE remake_posts SET link_state=COALESCE(link_state,'pending'), error=$2 WHERE id=$1`, [x.id, e.message]); });
       } else {

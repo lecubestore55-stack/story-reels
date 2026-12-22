@@ -258,3 +258,5 @@ CREATE TABLE IF NOT EXISTS provider_balances (
 CREATE INDEX IF NOT EXISTS provider_balances_at ON provider_balances (provider, at);
 
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS admin_profile text;   -- profile the agent added as admin on this page (views reader)
+
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS post_mode text;      -- 'api' = the Meta app posts, 'manual' = by hand, NULL = Settings default
