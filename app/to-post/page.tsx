@@ -5,7 +5,7 @@ import { Flag, api, kfmt, postJson } from "../ui";
 import { useT } from "../i18n";
 import { enableAlerts } from "../alerts";
 
-interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; auto_publish: boolean; can_auto: boolean; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; description: string; comment: string }
+interface Due { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; scheduled_at: string; status: string; error: string | null; auto_publish: boolean; can_auto: boolean; paused_at: string | null; title: string; video_url: string | null; thumb: string | null; cover_url: string | null; description: string; comment: string }
 interface Link { id: string; remake_id: string; page_name: string; page_url: string | null; market: string | null; reel_url: string | null; plays: number | null; title: string; message: string | null }
 interface Posted { id: string; remake_id: string; page_name: string; market: string | null; reel_url: string | null; plays: number | null; plays_checked_at: string | null; posted_at: string; title: string; threshold: number; connected: boolean }
 interface Data { auto: number; viewsProfile: { name: string; url: string } | null; manual: boolean; later: number; due: Due[]; links: Link[]; posted: Posted[] }
@@ -93,6 +93,9 @@ function PostCard({ x, onDone }: { x: Due; onDone: (d: Data) => void }) {
           <Step n={3} done={done.includes(3)} title={t("Post the reel on the page")}>
             {x.page_url && <a className="btn" href={x.page_url} target="_blank" rel="noreferrer" onClick={() => mark(3)}><Flag m={x.market || ""} size={16} /> {t("Open the page")} ↗</a>}
             <span className="tp-hint">🤖 {t("Turn on the AI label (\"Made with AI\") before posting.")}</span>
+            {x.cover_url && <a className="btn copy-big" href={x.cover_url} download={`${x.page_name}-${x.id.slice(0, 6)}-cover.jpg`}>🖼️ {t("Download the cover")}</a>}
+            <span className="tp-hint">🖼️ {t("Cover: press \"Edit cover\" (or Thumbnail) → Upload, and pick this image, the first image of the video.")}</span>
+            <span className="tp-hint">📺 {t("Full HD: on the phone app, turn on \"Upload HD videos\" (Settings → Media). On a computer the reel goes up in HD.")}</span>
           </Step>
           <Step n={4} done={done.includes(4)} title={t("Add the ingredients as the first comment")}>
             <Copy text={x.comment} label={`💬 ${t("Copy the comment")}`} onCopied={() => mark(4)} />

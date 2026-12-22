@@ -3,6 +3,7 @@ import { q } from "@/lib/db";
 import { fileUrl } from "@/lib/storage";
 import type { CurrentUser } from "@/lib/currentUser";
 import { getRemake } from "./store";
+import { ensureCover } from "./cover";
 import { captionComment, captionDescription } from "./comment";
 import { PAGE_CONNECTED, POST_AUTO, linkMessage, viewsProfile } from "./fbAuto";
 
@@ -48,6 +49,7 @@ export async function toPostList(u: CurrentUser) {
         ...x,
         video_url: fileUrl(r?.final_path || r?.video_path),
         thumb: fileUrl(r?.reference_path),
+        cover_url: r ? fileUrl(await ensureCover(r).catch(() => null)) : null,
         description: r?.caption ? captionDescription(r.caption) : "",
         comment: r?.caption ? captionComment(r.market, r.caption) : "",
       };

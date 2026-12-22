@@ -137,7 +137,7 @@ export async function renderFinal(video: string, output: string, captions?: { as
     filters.push(`subtitles='${esc}'`);
   }
   await new Promise<void>((resolve, reject) => {
-    const p = spawn("ffmpeg", ["-y", "-i", video, "-vf", filters.join(","), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "copy", output], { stdio: ["ignore", "ignore", "pipe"] });
+    const p = spawn("ffmpeg", ["-y", "-i", video, "-vf", filters.join(","), "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "16M", "-bufsize", "32M", "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", output], { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
     p.stderr.on("data", (d) => (err += d));
     p.on("error", reject);

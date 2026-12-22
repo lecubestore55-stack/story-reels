@@ -96,6 +96,18 @@ export async function publishReel(pageId: string, token: string, file: string, d
   return { videoId: start.video_id as string, aiLabel };
 }
 
+/** Sets the reel's cover (thumbnail) from a JPEG file. */
+export async function setReelThumbnail(videoId: string, token: string, file: string) {
+  const { url } = await base();
+  const form = new FormData();
+  form.set("access_token", token);
+  form.set("is_preferred", "true");
+  form.set("source", new Blob([await readFile(file)], { type: "image/jpeg" }), "cover.jpg");
+  const res = await fetch(`${url}/${videoId}/thumbnails`, { method: "POST", body: form, signal: AbortSignal.timeout(120_000) });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) throw new MetaError(`Facebook cover: ${data.error?.error_user_msg || data.error?.message || `HTTP ${res.status}`}`, data.error?.code);
+}
+
 /** "published", "processing" or "error: …" */
 export async function reelState(videoId: string, token: string): Promise<string> {
   const r = await graph("GET", `/${videoId}`, { fields: "status", access_token: token });

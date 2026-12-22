@@ -6,8 +6,9 @@
 import { one, q } from "@/lib/db";
 import { abs } from "@/lib/storage";
 import { decrypt, encrypt } from "@/lib/secrets";
-import { MetaError, comment, editComment, graph, longLived, managedPages, publishReel, reelPlays, reelState, videoIdFromUrl } from "@/lib/meta";
+import { MetaError, comment, editComment, graph, longLived, managedPages, publishReel, reelPlays, reelState, setReelThumbnail, videoIdFromUrl } from "@/lib/meta";
 import { getRemake } from "./store";
+import { ensureCover } from "./cover";
 import { captionComment, captionDescription, captionLinkComment } from "./comment";
 import { getIntegrations } from "@/lib/settings";
 
@@ -217,11 +218,14 @@ async function finishProcessing() {
       }
       if (state.startsWith("error")) throw new MetaError(`Facebook: ${state.slice(7)}`);
       const r = await getRemake(x.remake_id);
+      // Cover = the first image of the video, so the page grid never shows a random frame with a caption.
+      const cover = await ensureCover(r).catch(() => null);
+      const coverErr = cover ? await setReelThumbnail(x.fb_video_id, token, abs(cover)).then(() => null, (e: any) => `The cover could not be set (${String(e.message).slice(0, 160)}): change it on Facebook`) : null;
       let commentId: string | null = null;
       if (r.caption) commentId = await comment(x.fb_video_id, token, captionComment(r.market, r.caption)).catch((e) => { console.error(`[fb] comment failed: ${e.message}`); return null; });
       await q(`UPDATE remake_posts SET status='published', posted_at=now(), fb_comment_id=$2, reel_url=COALESCE(reel_url, $3), error=$4 WHERE id=$1`,
         [x.id, commentId, `https://www.facebook.com/reel/${x.fb_video_id}`,
-          [!commentId && "Posted, but the ingredients comment failed: add it by hand", x.error].filter(Boolean).join(" · ") || null]);
+          [!commentId && "Posted, but the ingredients comment failed: add it by hand", coverErr, x.error].filter(Boolean).join(" · ") || null]);
       console.log(`[fb] reel ${x.fb_video_id} published`);
     } catch (e: any) {
       await q(`UPDATE remake_posts SET status='failed', error=$2 WHERE id=$1`, [x.id, String(e.message).slice(0, 500)]);
