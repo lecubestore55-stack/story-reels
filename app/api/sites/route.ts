@@ -13,7 +13,7 @@ export const GET = route(async (req: Request) => {
   const names = u.role === "admin" ? new Map((await q<{ id: string; username: string }>(`SELECT id, username FROM users`)).map((x) => [x.id, x.username])) : new Map();
   return json(
     usableSites(u, s.wpSites).map((w) => ({
-      owner: w.ownerId && w.ownerId !== "admin" ? names.get(w.ownerId) || null : null, assigned: !!w.assigned,
+      owner: w.ownerId && w.ownerId !== "admin" ? names.get(w.ownerId) || null : null, ownerId: u.role === "admin" ? w.ownerId || "admin" : undefined, assigned: !!w.assigned,
       id: w.id, name: w.name, url: w.url, markets: w.markets, category: w.category, status: w.status, imageInContent: w.imageInContent,
       mode: w.mode, lastSeen: w.lastSeen || null, homeUrl: w.homeUrl || null, mine: canManageSite(u, w),
     })),

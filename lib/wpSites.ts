@@ -18,27 +18,33 @@ async function save(value: any) {
   );
 }
 
-/** Sites this user may use. The admin: all. An agent: the sites given to them or added by them;
- *  an agent with no site of their own can use the admin's shared sites. */
+/** Sites this user may use. The admin: all. An agent: only the sites given to them or added by them
+ *  (an agent can have many sites; a site belongs to one agent or to the admin). */
 export function usableSites<T extends { ownerId?: string }>(u: CurrentUser, list: T[]): T[] {
   if (u.role === "admin") return list;
-  const mine = list.filter((w) => w.ownerId === u.uid);
-  return mine.length ? mine : list.filter((w) => (w.ownerId || "admin") === "admin");
+  return list.filter((w) => w.ownerId === u.uid);
 }
 export const canUseSite = (u: CurrentUser, w: { ownerId?: string }, list: { ownerId?: string }[]) => usableSites(u, list).includes(w);
 
-/** Admin: give a site to an agent (the agent can then download its plugin and publish to it).
- *  siteId null: take back the sites given to this agent. One given site per agent. */
-export async function assignSite(agentId: string, siteId: string | null) {
+/** Admin: give a site to an agent (the agent can then download its plugin and publish to it), or back
+ *  to the admin with "admin". An agent keeps every other site he has: one agent can have many sites. */
+export async function setSiteOwner(siteId: string, ownerId: string) {
   const v = await raw();
   const list: any[] = v.wpSites || [];
-  if (siteId && !list.some((w) => w.id === siteId)) throw Object.assign(new Error("Site not found"), { status: 404 });
-  for (const w of list) {
-    if (w.ownerId === agentId && w.assigned && w.id !== siteId) { w.ownerId = "admin"; delete w.assigned; }
-    if (w.id === siteId) { w.ownerId = agentId; w.assigned = true; }
+  const w = list.find((x) => x.id === siteId);
+  if (!w) throw Object.assign(new Error("Site not found"), { status: 404 });
+  if (ownerId === "admin") { w.ownerId = "admin"; delete w.assigned; }
+  else {
+    if (!(await one(`SELECT 1 FROM users WHERE id::text=$1`, [ownerId]))) throw Object.assign(new Error("Unknown agent"), { status: 400 });
+    w.ownerId = ownerId; w.assigned = true;
   }
   v.wpSites = list;
   await save(v);
+}
+
+/** Agents page (create an agent with a site): give this one site to the agent, keeping his others. */
+export async function assignSite(agentId: string, siteId: string | null) {
+  if (siteId) await setSiteOwner(siteId, agentId);
 }
 export const canManageSite = (u: CurrentUser, w: { ownerId?: string }) => u.role === "admin" || (w.ownerId || "admin") === u.uid;
 

@@ -12,7 +12,7 @@ export const GET = route(async (req: Request) => {
   requireAdmin(await currentUser(req));
   const sites = (await getIntegrations()).wpSites;
   const rows = await q<any>(`SELECT id, username, name, role, active, last_login_at, created_at FROM users ORDER BY created_at`);
-  return json(rows.map((a) => ({ ...a, site_id: sites.find((w) => w.ownerId === a.id && w.assigned)?.id || null, own_sites: sites.filter((w) => w.ownerId === a.id && !w.assigned).map((w) => w.name) })));
+  return json(rows.map((a) => ({ ...a, site_id: null, sites: sites.filter((w) => w.ownerId === a.id).map((w) => w.name), own_sites: sites.filter((w) => w.ownerId === a.id && !w.assigned).map((w) => w.name) })));
 });
 
 export const POST = route(async (req: Request) => {

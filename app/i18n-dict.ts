@@ -551,4 +551,9 @@ export const DICT: Record<string, [string, string]> = {
   "by hand": ["à la main", "باليد"],
   "{n} reels are on pages set to automatic: the Meta app posts them by itself, nothing to do.": ["{n} reels sont sur des pages en automatique : l'app Meta les publie toute seule, rien à faire.", "{n} ريلز فصفحات أوتوماتيك: الـ app ديال Meta كينشرهم بوحدو، ما خاصك تدير والو."],
   "default for pages (each page can choose on the Dashboard)": ["par défaut pour les pages (chaque page peut choisir dans le tableau de bord)", "الاختيار العادي للصفحات (كل صفحة تقدر تختار فلوحة التحكم)"],
+  "Websites": ["Sites", "المواقع"],
+  "No website: he can't publish recipes": ["Aucun site : il ne peut pas publier de recettes", "ما عندو حتى موقع: ما يقدرش ينشر الوصفات"],
+  "Give him a website": ["Lui donner un site", "عطيه موقع"],
+  "Change or take back on My sites": ["Changer ou reprendre dans Mes sites", "بدّل ولا رجّع من «مواقعي»"],
+  "admin only (give it to an agent so he can use it)": ["admin seulement (donnez-le à un agent pour qu'il l'utilise)", "غير للأدمين (عطيه لشي agent باش يستعملو)"],
 };

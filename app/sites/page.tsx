@@ -5,7 +5,7 @@ import { api, postJson } from "../ui";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 import { useT } from "../i18n";
 
-interface Site { owner: string | null; assigned: boolean; id: string; name: string; url: string; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: string; lastSeen: string | null; homeUrl: string | null; mine: boolean }
+interface Site { ownerId?: string; owner: string | null; assigned: boolean; id: string; name: string; url: string; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: string; lastSeen: string | null; homeUrl: string | null; mine: boolean }
 
 const ago = (iso: string, t: (s: string, v?: any) => string) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -18,7 +18,14 @@ export default function SitesPage() {
   const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
   const [form, setForm] = useState({ name: "", url: "https://", market: "pl", category: "", status: "draft" });
 
-  const load = () => api<Site[]>("/api/sites").then(setSites).catch((e) => setMsg({ cls: "bad", text: e.message }));
+  const [agents, setAgents] = useState<{ id: string; username: string; role: string }[]>([]);
+  const load = () => {
+    api<Site[]>("/api/sites").then((l) => {
+      setSites(l);
+      // The admin gets the owner of each site: one agent can have many sites.
+      if (l.some((w) => w.ownerId)) api<any[]>("/api/agents").then((a) => setAgents(a.filter((x) => x.role !== "admin"))).catch(() => {});
+    }).catch((e) => setMsg({ cls: "bad", text: e.message }));
+  };
   useEffect(() => {
     load();
     const t = setInterval(load, 15000); // shows "Connected" as soon as the plugin checks in
@@ -77,13 +84,18 @@ export default function SitesPage() {
                     : w.lastSeen ? <span style={{ color: "var(--ok, #2f855a)" }}>● {t("Connected")} · {t("last check")} {ago(w.lastSeen, t)}</span>
                     : <span style={{ color: "var(--warn, #b7791f)" }}>● {t("Not connected yet: install and activate the plugin")}</span>}
                   {" · "}{w.markets.map((m) => (MARKETS as any)[m]?.label || m).join(", ")}{" · "}{w.status === "publish" ? t("Publish directly") : t("Drafts")}
-                  {!w.mine && <span className="muted"> · {t("shared by the admin")}</span>}
                   {w.owner && <span className="muted"> · {t("agent")}: <b>{w.owner}</b></span>}
-                  {!w.owner && w.mine && <span className="muted"> · {t("shared with agents who have no site")}</span>}
+                  {!w.owner && w.mine && w.ownerId && <span className="muted"> · {t("admin only (give it to an agent so he can use it)")}</span>}
                 </div>
               </div>
               {w.mine && w.mode === "plugin" && (
                 <div className="row" style={{ gap: 8 }}>
+                  {w.ownerId && agents.length > 0 && (
+                    <select style={{ width: 170 }} value={w.ownerId} title={t("Agent")} onChange={(e) => patch(w.id, { owner: e.target.value })}>
+                      <option value="admin">👤 admin</option>
+                      {agents.map((a) => <option key={a.id} value={a.id}>👤 {a.username}</option>)}
+                    </select>
+                  )}
                   <a className="btn primary" href={`/api/sites/${w.id}/plugin`}>⬇ {t("Download plugin")}</a>
                   <select style={{ width: 170 }} value={w.status} onChange={(e) => patch(w.id, { status: e.target.value })}><option value="draft">{t("Drafts")}</option><option value="publish">{t("Publish directly")}</option></select>
                   <button className="link small" onClick={() => { if (confirm(t("Make a new key? The plugin already installed stops working until you install the new download."))) patch(w.id, { newKey: true }); }}>{t("new key")}</button>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, money, postJson } from "../ui";
 import { useT } from "../i18n";
 
-interface Agent { id: string; username: string; name: string; role: string; active: boolean; last_login_at: string | null; site_id: string | null; own_sites: string[] }
+interface Agent { id: string; username: string; name: string; role: string; active: boolean; last_login_at: string | null; site_id: string | null; own_sites: string[]; sites: string[] }
 interface Usage { user_id: string; username: string; name: string; remakes: number; plans: number; images: number; videos: number; video_seconds: number; reviews: number; captions: number; voices: number; cost_usd: number }
 interface Site { id: string; name: string; url: string; owner: string | null; assigned: boolean }
 
@@ -59,11 +59,13 @@ export default function AgentsPage() {
                 <div className="muted small">{t("Last login")}: {a.last_login_at ? new Date(a.last_login_at).toLocaleString(t.lang === "ar" ? "ar-MA" : t.lang) : t("never")}</div>
               </div>
               <div className="field site-pick">
-                <label>🌐 {t("Website")}</label>
-                <select value={a.site_id || ""} onChange={(e) => patch(a.id, { siteId: e.target.value || null }, t("Website saved for {u}", { u: a.username }))}>
-                  <option value="">{a.own_sites.length ? t("Their own: {s}", { s: a.own_sites.join(", ") }) : t("No website (uses the shared sites)")}</option>
-                  {sites.map((w) => <option key={w.id} value={w.id}>{siteLabel(w, a.username)}</option>)}
+                <label>🌐 {t("Websites")} ({a.sites.length})</label>
+                <div className="small">{a.sites.length ? a.sites.join(" · ") : <span className="bad-text">{t("No website: he can't publish recipes")}</span>}</div>
+                <select value="" onChange={(e) => e.target.value && patch(a.id, { siteId: e.target.value }, t("Website saved for {u}", { u: a.username }))}>
+                  <option value="">+ {t("Give him a website")}</option>
+                  {sites.filter((w) => !a.sites.includes(w.name)).map((w) => <option key={w.id} value={w.id}>{siteLabel(w, a.username)}</option>)}
                 </select>
+                <a className="small" href="/sites">{t("Change or take back on My sites")}</a>
               </div>
               <div className="row" style={{ gap: 8 }}>
                 <button onClick={() => { const pw = prompt(t("New password for {u} (8+ characters)", { u: a.username })); if (pw) patch(a.id, { password: pw }, t("Password changed for {u}", { u: a.username })); }}>{t("New password")}</button>
