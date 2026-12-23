@@ -2,7 +2,7 @@
 import { one, q } from "@/lib/db";
 import type { CurrentUser } from "@/lib/currentUser";
 import { isMarket } from "./markets";
-import { INVITE_STATE, LOCKED_MSG, PAGE_AUTO, PAGE_LOCKED, linkManualPost, schedulePost } from "./fbAuto";
+import { INVITE_STATE, LOCKED_MSG, PAGE_AUTO, PAGE_CONNECTED, PAGE_LOCKED, POST_AUTO, linkManualPost, schedulePost } from "./fbAuto";
 import { decrypt } from "@/lib/secrets";
 import { deleteVideo } from "@/lib/meta";
 
@@ -47,6 +47,7 @@ export async function removePage(u: CurrentUser, id: string) {
 export const postsFor = (remakeId: string) =>
   q(`SELECT x.id, x.page_id, x.page_name, x.reel_url, x.posted_at, x.link_posted_at, p.market AS page_market,
             x.status, x.scheduled_at, x.fb_scheduled_for, x.plays, x.plays_checked_at, x.error, x.link_state, x.fb_video_id, (p.token IS NOT NULL) AS connected, p.threshold,
+            COALESCE(${POST_AUTO}, false) AS post_auto, COALESCE(${PAGE_CONNECTED}, false) AS can_auto, COALESCE(${PAGE_LOCKED}, false) AS locked,
             COALESCE(us.username, x.posted_by) AS posted_by
        FROM remake_posts x LEFT JOIN fb_pages p ON p.id = x.page_id LEFT JOIN users us ON us.id::text = x.posted_by
       WHERE x.remake_id = $1 ORDER BY x.posted_at`, [remakeId]);

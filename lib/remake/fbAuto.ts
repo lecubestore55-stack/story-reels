@@ -180,7 +180,7 @@ export async function setViewsByHand(postId: string, plays: number) {
 /** The agent sends this one reel with the Meta app now, instead of posting it by hand. */
 export async function publishAutoNow(postId: string) {
   const ok = await one<{ id: string }>(
-    `UPDATE remake_posts x SET auto_publish=true, status='scheduled', scheduled_at=now(), attempts=0, error=NULL
+    `UPDATE remake_posts x SET auto_publish=true, status='scheduled', scheduled_at=GREATEST(x.scheduled_at, now()), attempts=0, error=NULL
        FROM fb_pages p WHERE p.id = x.page_id AND x.id::text=$1 AND x.status IN ('scheduled','failed') AND ${PAGE_CONNECTED} RETURNING x.id`, [postId]);
   if (!ok) throw Object.assign(new Error("Connect this page to Facebook first (Dashboard → Facebook pages)"), { status: 400 });
 }

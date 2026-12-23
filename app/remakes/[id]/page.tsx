@@ -135,7 +135,9 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
         <div key={x.id} className="posted">
           <span>{x.status === "scheduled" ? "🕒" : x.status === "failed" ? "❌" : ["publishing", "processing"].includes(x.status) ? "⏫" : x.link_posted_at ? "🔥" : "📤"} <b dir="auto">{x.page_name}</b> · {x.posted_by}</span>
           <span className={`post-status${x.status === "failed" ? " failed" : ""}`}>
-            {x.status === "scheduled" ? <>{t("Planned: {time}", { time: fmt(x.scheduled_at) })} · <a href="/to-post">📤 {t("To post")}</a></>
+            {x.status === "scheduled" && x.post_auto ? <>🤖 {t("Planned: {time}", { time: fmt(x.scheduled_at) })} · {t("the Meta app posts it by itself")}</>
+              : x.status === "scheduled" && x.locked ? <>🔒 {t("Planned: {time}", { time: fmt(x.scheduled_at) })} · {t("page not connected yet: the admin must connect it")}</>
+              : x.status === "scheduled" ? <>✋ {t("Planned: {time}", { time: fmt(x.scheduled_at) })} · {t("this page posts by hand: the agent posts it from")} <a href="/to-post">📤 {t("To post")}</a></>
               : x.status === "publishing" ? t("Sending to Facebook…")
               : x.status === "processing" && x.fb_scheduled_for && new Date(x.fb_scheduled_for) > new Date() ? `✓ ${t("Uploaded: Facebook publishes it at {time}", { time: fmt(x.fb_scheduled_for) })}`
               : x.status === "processing" ? t("Facebook is processing the reel…")
@@ -145,7 +147,8 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
           {x.plays != null && <b>👁 {kfmt(x.plays)} {t("views")}</b>}
           {x.status === "published" && x.error && <span className="small" style={{ color: "var(--warn)" }}>{x.error}</span>}
           {x.reel_url && <a className="small" href={x.reel_url} target="_blank" rel="noreferrer">{t("Open the reel")} ↗</a>}
-          {x.status === "scheduled" && <button className="link small" onClick={() => act(x.id, "now")}>{t("Post now")}</button>}
+          {x.status === "scheduled" && x.post_auto && <button className="link small" onClick={() => act(x.id, "now")}>{t("Post now")}</button>}
+          {x.status === "scheduled" && !x.post_auto && x.can_auto && <button className="primary" onClick={() => act(x.id, "auto")}>🤖 {t("Let the Meta app post it at this time")}</button>}
           {x.status === "failed" && <button className="link small" onClick={() => act(x.id, "retry")}>{t("Try again")}</button>}
           {x.link_state === "pending" && !x.link_posted_at && <button className="primary" onClick={() => act(x.id, "add_link")}>🔥 {t("Add the link now")}</button>}
           <button className="link small" onClick={() => del(x.id)}>{x.status === "scheduled" ? t("Cancel") : t("remove")}</button>

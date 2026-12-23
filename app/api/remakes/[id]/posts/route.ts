@@ -2,7 +2,7 @@ import { isUuid, json, route } from "@/lib/http";
 import { canSee, currentUser } from "@/lib/currentUser";
 import { getRemake } from "@/lib/remake/store";
 import { addPost, postsFor, removePost, updatePost } from "@/lib/remake/posts";
-import { addLinkNow, freeSlot } from "@/lib/remake/fbAuto";
+import { addLinkNow, freeSlot, publishAutoNow } from "@/lib/remake/fbAuto";
 import { q } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -36,6 +36,7 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
     const at = await freeSlot(own.page_id, new Date(), postId);
     await q(`UPDATE remake_posts SET status='scheduled', scheduled_at=$2, error=NULL, attempts=0 WHERE id=$1`, [postId, at.toISOString()]);
   } else if (b.action === "now" && own.status === "scheduled") await q(`UPDATE remake_posts SET scheduled_at=now() WHERE id=$1`, [postId]);
+  else if (b.action === "auto") await publishAutoNow(postId); // send this one with the Meta app, at its time (or now if past)
   else await updatePost(r.id, postId, b);
   return json(await postsFor(r.id));
 });
