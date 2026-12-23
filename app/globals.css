@@ -701,3 +701,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .admin-chip .btn, .admin-chip button { padding: 3px 10px; font-size: 12px; }
 
 .histats-btn { margin-inline-start: 8px; padding: 3px 10px; font-size: 12px; }
+
+.copy-ref { text-align: center; margin-top: 8px; }
+.copy-ref .link { font-weight: 600; }

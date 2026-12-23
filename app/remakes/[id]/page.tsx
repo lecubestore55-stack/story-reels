@@ -320,6 +320,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
             ))}
           </div>
           <button style={{ marginTop: 10, width: "100%" }} disabled={busy || !p} onClick={() => run("image", { imageModel: imgModel ?? "" })}>{r.reference_url ? t("Generate again") : t("Generate image")}</button>
+          {p?.reference_image_prompt && <div className="copy-ref"><Copy text={p.reference_image_prompt} label={`📋 ${t("Copy the reference image prompt")}`} /></div>}
           <label className="upload-own">
             <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => e.target.files?.[0] && uploadRef(e.target.files[0])} />
             <span>⬆ {t("Upload my own image")}</span>
