@@ -13,7 +13,7 @@ export const GET = route(async (req: Request) => {
   requireAdmin(await currentUser(req));
   const u = new URL(req.url);
   const origin = await publicOrigin(req);
-  const back = (qs: Record<string, string>) => NextResponse.redirect(`${origin}/dashboard?${new URLSearchParams(qs)}`);
+  const back = (qs: Record<string, string>) => NextResponse.redirect(`${origin}/fb-pages?${new URLSearchParams(qs)}`);
   if (u.searchParams.get("error")) return back({ fb_error: u.searchParams.get("error_description") || "Facebook login was cancelled" });
   if (!checkState(u.searchParams.get("state"))) return back({ fb_error: "The Facebook login expired. Try again." });
   try {

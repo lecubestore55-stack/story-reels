@@ -706,3 +706,44 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .copy-ref .link { font-weight: 600; }
 
 .hook-opt { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* Facebook pages screen */
+.fbp-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fbp-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 16px; }
+.fbp-tabs > button { border-radius: 999px; padding: 7px 14px; font-size: 13px; background: var(--input); border: 1px solid var(--line); }
+.fbp-tabs > button b { margin-inline-start: 4px; opacity: .7; }
+.fbp-tabs > button.on { background: var(--accent, #c8f031); color: #111; border-color: transparent; }
+.fbp-filters { margin-inline-start: auto; display: flex; gap: 8px; }
+.fbp-filters input, .fbp-filters select { min-height: 36px; padding: 6px 10px; font-size: 13px; width: auto; }
+.fbp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; align-items: start; }
+.fbp-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel, var(--input)); border-top: 4px solid var(--line); }
+.fbp-card.k-auto { border-top-color: #22c55e; } .fbp-card.k-hand { border-top-color: #60a5fa; } .fbp-card.k-wait { border-top-color: #f59e0b; }
+.fbp-card.k-fix, .fbp-card.k-paused { border-top-color: var(--bad, #ef4444); }
+.fbp-card header { display: flex; align-items: center; gap: 10px; }
+.fbp-name { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.fbp-name b { font-size: 16px; overflow-wrap: anywhere; }
+.fbp-open { text-decoration: none; padding: 2px 6px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; }
+.fbp-badge { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--input); border: 1px solid var(--line); white-space: nowrap; }
+.fbp-badge.k-auto { background: rgba(34,197,94,.14); color: #16a34a; border-color: rgba(34,197,94,.35); }
+.fbp-badge.k-hand { background: rgba(96,165,250,.14); color: #3b82f6; border-color: rgba(96,165,250,.35); }
+.fbp-badge.k-wait { background: rgba(245,158,11,.14); color: #d97706; border-color: rgba(245,158,11,.4); }
+.fbp-badge.k-fix, .fbp-badge.k-paused { background: rgba(239,68,68,.12); color: #dc2626; border-color: rgba(239,68,68,.35); }
+.fbp-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.fbp-stats div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 12px; background: var(--input); }
+.fbp-stats b { font-size: 16px; } .fbp-stats span { font-size: 11px; color: var(--muted); }
+.fbp-note { margin: 0; font-size: 13px; }
+.fbp-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.fbp-steps li { display: flex; gap: 10px; align-items: flex-start; opacity: .55; }
+.fbp-steps li.now, .fbp-steps li.done { opacity: 1; }
+.fbp-steps .dot { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--input); border: 1px solid var(--line); }
+.fbp-steps li.now .dot { background: #f59e0b; color: #111; border-color: transparent; }
+.fbp-steps li.done .dot { background: #22c55e; color: #fff; border-color: transparent; }
+.fbp-steps li > div { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-size: 13px; }
+.fbp-steps li.done b { text-decoration: line-through; opacity: .7; font-weight: 500; }
+.fbp-mode { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.fbp-mode button { flex: 1; border: 0; border-radius: 0; padding: 8px 6px; font-size: 12.5px; background: transparent; white-space: nowrap; }
+.fbp-mode button + button { border-inline-start: 1px solid var(--line); }
+.fbp-mode button.on { background: var(--accent, #c8f031); color: #111; font-weight: 700; }
+.fbp-rules summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+.fbp-card footer { display: flex; gap: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.fbp-card footer .danger { color: var(--bad, #dc2626); margin-inline-start: auto; }

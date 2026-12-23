@@ -11,6 +11,7 @@ const TABS = [
   { group: "Create", href: "/recipes/mine", icon: "🔗", label: "From my recipe", match: (p: string) => p.startsWith("/recipes/mine") },
   { group: "Publish", href: "/to-post", icon: "📤", label: "To post", match: (p: string) => p.startsWith("/to-post") },
   { group: "Publish", href: "/dashboard", icon: "📊", label: "Dashboard", match: (p: string) => p.startsWith("/dashboard") },
+  { group: "Publish", href: "/fb-pages", icon: "📘", label: "Facebook pages", match: (p: string) => p.startsWith("/fb-pages") },
   { group: "Grow", href: "/pages-kit", icon: "🧩", label: "New pages", match: (p: string) => p.startsWith("/pages-kit") },
   { group: "Grow", href: "/sites", icon: "🌐", label: "My sites", match: (p: string) => p.startsWith("/sites") },
   { group: "Account", href: "/usage", icon: "💰", label: "AI usage", match: (p: string) => p.startsWith("/usage") },
@@ -18,7 +19,7 @@ const TABS = [
   { group: "Account", href: "/settings", icon: "⚙️", label: "Settings", match: (p: string) => p.startsWith("/settings") },
   { group: "Account", href: "/guide", icon: "❓", label: "Guide", match: (p: string) => p.startsWith("/guide") },
 ];
-const AGENT_TABS = new Set(["/dashboard", "/to-post", "/remakes", "/sites", "/pages-kit", "/usage", "/guide"]);
+const AGENT_TABS = new Set(["/dashboard", "/fb-pages", "/to-post", "/remakes", "/sites", "/pages-kit", "/usage", "/guide"]);
 
 export function Tabs() {
   const t = useT();

@@ -8,7 +8,7 @@ const AGENT_OK = (p: string) =>
   p === "/sites" || p.startsWith("/api/sites") ||
   p === "/to-post" || p.startsWith("/api/to-post") ||
   p === "/usage" || p === "/api/usage/summary" ||
-  p === "/dashboard" || p.startsWith("/api/dashboard") || p.startsWith("/api/pages") ||
+  p === "/dashboard" || p === "/fb-pages" || p.startsWith("/api/dashboard") || p.startsWith("/api/pages") ||
   p === "/guide" || p.startsWith("/videos/") || p === "/pages-kit" || p.startsWith("/api/page-kits") || p === "/api/me" || p === "/api/me/avatar" || p === "/api/logout";
 
 export async function middleware(req: NextRequest) {

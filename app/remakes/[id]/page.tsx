@@ -154,7 +154,7 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
           <button className="link small" onClick={() => del(x.id)}>{x.status === "scheduled" ? t("Cancel") : t("remove")}</button>
         </div>
       ))}
-      {pages.length === 0 ? <p className="muted small">{t("No Facebook page yet. Add your pages on the Dashboard.")} <a href="/dashboard">📊 {t("Dashboard")}</a></p>
+      {pages.length === 0 ? <p className="muted small">{t("No Facebook page yet. Add your pages on the Dashboard.")} <a href="/fb-pages">📘 {t("Facebook pages")}</a></p>
         : free.length === 0 ? null : (
         <div className="auto-box" style={{ marginTop: posts.length ? 10 : 0 }}>
           <div className="row" style={{ gap: 8 }}>

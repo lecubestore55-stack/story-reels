@@ -20,16 +20,15 @@ export default function Dashboard() {
   const [days, setDays] = useState(0);
   const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
   const [f, setF] = useState({ q: "", market: "", page: "", stage: "", agent: "", tag: "" });
-  const [np, setNp] = useState({ name: "", market: "pl", url: "" });
 
   const load = () => api<Data>(`/api/dashboard?days=${days}`).then(setD).catch((e) => setMsg({ cls: "bad", text: e.message }));
   useEffect(() => { load(); }, [days]);
-  const [tok, setTok] = useState("");
   useEffect(() => {
     const u = new URLSearchParams(window.location.search);
     if (u.get("fb_ok")) setMsg({ cls: "ok", text: t("Facebook pages connected: {p}. Check the country of each page below.", { p: u.get("fb_ok")! }) });
     if (u.get("fb_error")) setMsg({ cls: "bad", text: u.get("fb_error")! });
     if (u.get("fb_ok") || u.get("fb_error")) window.history.replaceState(null, "", "/dashboard");
+    if (u.get("page")) setF((x) => ({ ...x, page: u.get("page")! }));
   }, []);
   const savePage = async (id: string, body: object) => {
     try { await postJson(`/api/pages/${id}`, body, "PATCH"); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
@@ -60,11 +59,6 @@ export default function Dashboard() {
     { label: "Viral (link posted)", n: count(["viral"]), stage: "viral" },
     { label: "In progress", n: count(["progress"]), stage: "progress" },
   ];
-  const addPage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try { await postJson("/api/pages", np); setNp({ name: "", market: np.market, url: "" }); setMsg({ cls: "ok", text: t("Page added") }); load(); }
-    catch (err: any) { setMsg({ cls: "bad", text: err.message }); }
-  };
 
   return (
     <>
@@ -235,99 +229,9 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="panel">
-        <h2>{t("Facebook pages")}</h2>
-        <p className="muted small">{t("Add each page once with its country. Agents choose the page when they mark a reel as posted.")}</p>
-        {d.role === "admin" && (
-          <div className="connect-box">
-            <a className="btn primary" href="/api/meta/connect">ⓕ {t("Connect Facebook pages")}</a>
-            <span className="muted small">{t("Connected pages can post reels automatically, track views and add the link comment.")}</span>
-            <span className="muted small" style={{ flexBasis: "100%" }}>{t("Several Facebook profiles: log in to Facebook with one profile, click Connect, choose its pages; then switch profile in Facebook and click Connect again. Each profile needs a role on the Meta app (Tester).")}</span>
-            <details>
-              <summary className="small muted">{t("Or paste an access token")}</summary>
-              <div className="row" style={{ gap: 8, marginTop: 8 }}>
-                <input type="password" placeholder="EAAG…" value={tok} onChange={(e) => setTok(e.target.value)} />
-                <button disabled={tok.length < 50} onClick={async () => { try { const r = await postJson("/api/meta/token", { token: tok }); setTok(""); setMsg({ cls: "ok", text: `${r.profile ? `${r.profile}: ` : ""}${t("Facebook pages connected: {p}. Check the country of each page below.", { p: r.pages.join(", ") })}` }); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } }}>{t("Connect")}</button>
-              </div>
-            </details>
-          </div>
-        )}
-        {d.pages.length === 0 && <p className="muted">{t("No page yet.")}</p>}
-        <div className="page-list">
-          {d.pages.map((p) => (
-            <div key={p.id} className="page-item">
-              <div>
-                <b dir="auto">{p.name}</b> <MarketChip m={p.market} />
-                {p.url && <a className="small" dir="ltr" href={p.url} target="_blank" rel="noreferrer"> ↗</a>}
-                <div className="muted small">{t("{n} reels posted", { n: p.posts })} · 🔥 {p.viral}{p.scheduled ? ` · 🕒 ${p.scheduled}` : ""}</div>
-                {p.paused_at && <div className="small bad-text">⛔ {t("Paused")}: {p.paused_reason}</div>}
-                {p.avg_views != null && <div className="muted small">👁 {t("average of the last reels")}: <b>{kfmt(p.avg_views)}</b></div>}
-                <div className={`small ${p.token_error ? "bad-text" : p.connected ? "ok-text" : "muted"}`}>
-                  {p.token_error ? `⚠ ${t("Reconnect needed")}` : p.connected ? `● ${t("Connected to Facebook")}` : (p.locked ? `○ ${t("Not connected yet")}` : `○ ${t("Not connected (manual posting only)")}`)}
-                  {p.connected_by && <span className="muted"> · {t("profile")}: <b>{p.connected_by}</b></span>}
-                </div>
-                {p.locked && (() => {
-                  const admin = p.admin_profile || d.viewsProfile?.name || "admin";
-                  return (
-                    <div className="page-lock">
-                      <b>🔒 {t("You can't post on this page yet")}</b>
-                      <ol className="small">
-                        <li>{p.invite_state ? "✅" : "👉"} {t("Add {name} as admin with full control (Settings → Page access → Add New)", { name: admin })}
-                          <div><AdminProfileChip name={admin} url={d.adminLinks?.[admin.toLowerCase()] || (admin === d.viewsProfile?.name ? d.viewsProfile?.url : "")} /></div>
-                          {!p.invite_state && d.role !== "admin" && <div><button className="primary" onClick={() => savePage(p.id, { invite: true })}>✓ {t("Invitation sent")}</button></div>}
-                        </li>
-                        <li>{p.invite_state === "accepted" ? "✅" : "⏳"} {t("The admin accepts the invitation ({name})", { name: admin })}
-                          {p.invite_state === "invited" && d.role === "admin" && <div><button className="primary" onClick={() => savePage(p.id, { invite_accepted: true })}>✓ {t("Accepted")}</button></div>}
-                          {p.invite_state === "invited" && d.role !== "admin" && <div><button className="link small" onClick={() => savePage(p.id, { invite: false })}>{t("Cancel")}</button></div>}
-                        </li>
-                        <li>⏳ {t("The admin connects the page to the Meta app")}</li>
-                      </ol>
-                      <span className="muted small">{t("No reels go to this page until then. It unlocks by itself.")}</span>
-                    </div>
-                  );
-                })()}
-                {!p.connected && !p.token_error && !p.locked && (p.admin_profile || d.viewsProfile) && (
-                  <div className="small views-hint">👀 {t("To read the views automatically: add {name} as admin of this page, then the admin clicks Connect.", { name: p.admin_profile || d.viewsProfile!.name })}</div>
-                )}
-                {p.admin_profile && p.connected && <div className="muted small">👤 {t("admin profile")}: <b>{p.admin_profile}</b></div>}
-                <div className="post-mode">
-                  <span className="small">{t("Posting")}:</span>
-                  <select value={p.post_mode || "default"} onChange={(e) => savePage(p.id, { post_mode: e.target.value })}>
-                    <option value="default">{t("Like the Settings")}</option>
-                    <option value="manual">✋ {t("By hand (To post page)")}</option>
-                    <option value="api" disabled={!p.connected}>🤖 {t("Automatic (Meta app)")}{!p.connected ? ` · ${t("connect the page first")}` : ""}</option>
-                  </select>
-                  <span className={`stage ${p.auto_on ? "stage-viral" : "stage-progress"}`}>{p.auto_on ? `🤖 ${t("automatic")}` : `✋ ${t("by hand")}`}</span>
-                </div>
-                {p.token_error && <div className="small bad-text" title={p.token_error}>{t("Facebook refused the token of this page. Log in to Facebook with the profile {p}, then click Connect Facebook pages again.", { p: p.connected_by || "?" })}</div>}
-                {d.role === "admin" && (
-                  <div className="page-rules">
-                    <label>{t("Country")}<select value={p.market} onChange={(e) => savePage(p.id, { market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{mLabel(k)}</option>)}</select></label>
-                    <label>{t("Agent")}<select value={d.agents.some((a) => a.id === p.created_by) ? p.created_by : "admin"} onChange={(e) => savePage(p.id, { owner: e.target.value })}><option value="admin">admin</option>{d.agents.map((a) => <option key={a.id} value={a.id}>{a.username}</option>)}</select></label>
-                    {p.connected && <>
-                      <label>{t("Link after (views)")}<input type="number" min={100} step={1000} defaultValue={p.threshold} onBlur={(e) => Number(e.target.value) !== p.threshold && savePage(p.id, { threshold: e.target.value })} /></label>
-                      <label>{t("Then")}<select value={p.auto_link ? "auto" : "ask"} onChange={(e) => savePage(p.id, { auto_link: e.target.value === "auto" })}><option value="ask">{t("Ask me first")}</option><option value="auto">{t("Add the link automatically")}</option></select></label>
-                      <label>{t("Max reels / day")}<input type="number" min={1} max={30} defaultValue={p.max_per_day} onBlur={(e) => Number(e.target.value) !== p.max_per_day && savePage(p.id, { max_per_day: e.target.value })} /></label>
-                      <label>{t("Minutes between reels")}<input type="number" min={10} max={1440} step={10} defaultValue={p.gap_minutes} onBlur={(e) => Number(e.target.value) !== p.gap_minutes && savePage(p.id, { gap_minutes: e.target.value })} /></label>
-                      <label>{t("Track views (days)")}<input type="number" min={1} max={14} defaultValue={p.track_days} onBlur={(e) => Number(e.target.value) !== p.track_days && savePage(p.id, { track_days: e.target.value })} /></label>
-                    </>}
-                  </div>
-                )}
-              </div>
-              <div className="row" style={{ gap: 6 }}>
-                <button className="link small" onClick={() => setF({ ...f, page: p.id })}>{t("See reels")}</button>
-                {d.role === "admin" && p.connected && <button className="link small" onClick={() => savePage(p.id, { pause: !p.paused_at })}>{p.paused_at ? t("Resume the page") : t("Pause")}</button>}
-                {(d.role === "admin") && <button className="link small" onClick={async () => { if (confirm(t("Remove {name}?", { name: p.name }))) { try { await api(`/api/pages/${p.id}`, { method: "DELETE" }); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } } }}>{t("remove")}</button>}
-              </div>
-            </div>
-          ))}
-        </div>
-        <form className="grid g4" style={{ marginTop: 14, alignItems: "end" }} onSubmit={addPage}>
-          <div className="field"><label>{t("Page name")}</label><input type="text" dir="auto" required value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} placeholder="Słodka Chwilka" /></div>
-          <div className="field"><label>{t("Country")}</label><select value={np.market} onChange={(e) => setNp({ ...np, market: e.target.value })}>{MARKET_KEYS.map((k) => <option key={k} value={k}>{mLabel(k)}</option>)}</select></div>
-          <div className="field"><label>{t("Page link (optional)")}</label><input type="url" dir="ltr" value={np.url} onChange={(e) => setNp({ ...np, url: e.target.value })} placeholder="https://facebook.com/…" /></div>
-          <div className="field"><button className="primary" style={{ width: "100%" }}>{t("Add page")}</button></div>
-        </form>
+      <div className="panel fbp-link">
+        <span>📘 <b>{t("Facebook pages")}</b> · {t("{n} pages", { n: d.pages.length })}{d.pages.some((p) => p.locked) ? ` · 🔒 ${d.pages.filter((p) => p.locked).length} ${t("waiting for the admin")}` : ""}</span>
+        <a className="btn" href="/fb-pages">{t("Manage the pages")} →</a>
       </div>
     </>
   );

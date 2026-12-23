@@ -150,7 +150,7 @@ export function AlertCenter() {
             <ul className="alert-list">{toConnect.slice(0, 6).map((x) => (
               <li key={x.id}>{x.market && <Flag m={x.market} size={18} />} <b dir="auto">{x.page_name}</b>{x.admin_profile && <> · 👤 {x.admin_profile}</>} <span className="muted small">· {t("by {name}", { name: x.agent })}</span></li>
             ))}</ul>
-            <div className="row" style={{ justifyContent: "center" }}><a className="btn primary" href="/dashboard">ⓕ {t("Connect Facebook pages")}</a></div>
+            <div className="row" style={{ justifyContent: "center" }}><a className="btn primary" href="/fb-pages">ⓕ {t("Connect Facebook pages")}</a></div>
           </>
         )}
         <div className="row" style={{ gap: 10, justifyContent: "center", marginTop: 14 }}>
