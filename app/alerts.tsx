@@ -19,28 +19,20 @@ function audio() {
   return ctx;
 }
 
-/** Loud two-tone alarm (about 3 s), hard to miss even with other tabs playing. */
+/** Soft message sound (a short two-note "ding"), played once per new alert. */
 export function chime() {
   const c = audio();
   if (!c) return;
-  const comp = c.createDynamicsCompressor();
-  comp.threshold.value = -10; comp.ratio.value = 4;
-  const master = c.createGain(); master.gain.value = 0.9;
-  master.connect(comp).connect(c.destination);
   const start = c.currentTime + 0.02;
-  for (let i = 0; i < 8; i++) {
-    const t0 = start + i * 0.36;
-    for (const [type, f, vol] of [["square", i % 2 ? 740 : 988, 0.35], ["sawtooth", i % 2 ? 370 : 494, 0.25]] as const) {
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = type; o.frequency.setValueAtTime(f, t0);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
-      g.gain.setValueAtTime(vol, t0 + 0.28);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.33);
-      o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.34);
-    }
+  for (const [f, dt] of [[880, 0], [1320, 0.12]] as const) {
+    const t0 = start + dt;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+    o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + 0.4);
   }
-  try { navigator.vibrate?.([300, 120, 300, 120, 600]); } catch { /* not supported */ }
 }
 
 /** Ask for desktop notifications and unlock the sound (needs a click). */
@@ -81,7 +73,7 @@ export function AlertCenter() {
       const snoozed = Number(store.get("alertSnooze") || 0) > Date.now();
       if (!fresh && snoozed) return;
       store.set("alertSeen", keys.join(","));
-      chime();
+      if (fresh) chime(); // one sound per new alert, not again when the pop-up comes back
       if (path !== "/to-post" || (d.invites || []).length || (d.toConnect || []).length) setOpen(true);
       if (document.hidden && "Notification" in window && Notification.permission === "granted") {
         const n = new Notification("Reelmaker", { body: d.links.length ? t("🔥 {n} reels need the recipe link now", { n: d.links.length }) : d.posts.length ? t("📤 {n} reels to post now", { n: d.posts.length }) : d.invites?.length ? t("👤 {n} admin invitations to accept", { n: d.invites.length }) : t("🔌 {n} agent pages to connect", { n: d.toConnect?.length || 0 }), tag: "reelmaker" });
