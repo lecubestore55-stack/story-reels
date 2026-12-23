@@ -84,6 +84,37 @@ export async function ensureVoiceScript(id: string, videoSeconds?: number): Prom
   throw new Error(`Claude did not write the voice script twice (${last}). Click Re-plan with Claude, or write the voice text in the plan.`);
 }
 
+const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+
+/**
+ * The voice is too long for the video (often: the plan was written for a longer video than the one generated).
+ * Claude rewrites it to `maxWords`, keeping the hook, the steps that are on screen, the secret tease and the CTA.
+ * Saves it in the plan and returns the new text.
+ */
+export async function shortenVoiceScript(id: string, text: string, videoSeconds: number, maxWords: number): Promise<string> {
+  const r = await getRemake(id);
+  const s = await getIntegrations();
+  const m = MARKETS[r.market] || MARKETS.pl;
+  const intro = [
+    `TARGET LANGUAGE: ${m.language}. Market: ${m.label}.`,
+    `The video is only ${Math.round(videoSeconds)} s long and this voice-over is too long for it (${wordCount(text)} words).`,
+    `Rewrite it SHORTER: at most ${maxWords} words in total, never more. Keep the hook, only the key steps, the secret tease and end with the CTA "${m.cta}". Same meaning, natural spoken style.`,
+    `Voice-over to shorten:\n${text}`,
+    `Scene map: ${JSON.stringify(r.plan?.scene_map || [])}`,
+  ].join("\n\n");
+  for (let i = 0; i < 2; i++) {
+    const { data, usage } = await brainJson(s, { system: VOICE_SCRIPT_SYSTEM, intro: i ? `${intro}\n\nYour last answer was still too long or empty. At most ${maxWords} words.` : intro, groups: [], maxTokens: 1500, parse: (d) => VoiceScriptSchema.parse(d) });
+    await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
+    const out = voiceTextOf(data);
+    if (out && wordCount(out) <= Math.ceil(maxWords * 1.1)) {
+      const fresh = await getRemake(id);
+      await setRemake(id, { plan: { ...fresh.plan, voice_script: data.voice_script, voice_text: data.voice_text || out } });
+      return out;
+    }
+  }
+  return text; // keep the old one: the note below tells the user
+}
+
 export async function remakeAnalyze(id: string) {
   const r = await getRemake(id);
   const s = await getIntegrations();
@@ -271,12 +302,17 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   if (!r.plan) throw new Error("Analyze the video first");
   if (!r.video_path) throw new Error("Generate the video first");
   // The full text, or else the timed lines of the script put together; Claude writes it if the plan has none.
-  const text = voiceTextOf(r.plan) || (await ensureVoiceScript(id, await duration(abs(r.video_path))));
+  const videoSecs = await duration(abs(r.video_path));
+  let text = voiceTextOf(r.plan) || (await ensureVoiceScript(id, videoSecs));
+  // Too many words for this video (the plan may have been made for a longer one): shorten before ElevenLabs.
+  const wps = (MARKETS[r.market] || MARKETS.pl).wordsPerSecond;
+  const budget = Math.max(8, Math.round((videoSecs - 0.6) * wps));
+  if (!payload.reuse && wordCount(text) > budget * 1.15) text = await shortenVoiceScript(id, text, videoSecs, budget).catch(() => text);
   const n = Date.now().toString(36);
   let voiceRel = r.voice_path;
   let words = r.voice_words;
 
-  if (!payload.reuse || !voiceRel || !words) {
+  for (let attempt = 0; !payload.reuse || !voiceRel || !words; attempt++) {
     const s = await getIntegrations();
     const ok = (v?: string | null) => !!v && (ALL_VOICES.includes(v) || PRESETS.includes(v) || isVoiceId(v));
     const voice = [r.narrator, s.defaultVoice[r.market]].find(ok) || DEFAULT_NARRATOR;
@@ -294,10 +330,18 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
     if (!out && isVoiceId(voice)) last = `voice ID ${voice} was refused (check it in ElevenLabs, or pick another voice). ${last}`;
     const audioUrl = out?.audio?.url || out?.audio_url;
     if (!audioUrl) throw new Error(`ElevenLabs (fal) failed: ${last.slice(0, 400) || "no audio returned"}`);
-    voiceRel = await downloadTo(audioUrl, `remakes/${id}/voice_${n}.mp3`);
+    voiceRel = await downloadTo(audioUrl, `remakes/${id}/voice_${n}${attempt ? "b" : ""}.mp3`);
     words = wordsFromTts(out, text, await duration(abs(voiceRel)));
     await logUsage({ userId: r.owner_id, remakeId: id, kind: "voice", provider: "fal", model: "elevenlabs", units: text.length, costUsd: text.length * TTS_PRICE_PER_CHAR });
     await setRemake(id, { voice_path: voiceRel, voice_words: words });
+    // Still longer than the video even sped up 1.15x: shorten to fit what was measured and read it again (once).
+    const spoken = await duration(abs(voiceRel));
+    const room = Math.max(1, videoSecs - 0.4) * 1.15;
+    if (attempt > 0 || spoken <= room) break;
+    const fewer = Math.max(8, Math.floor(wordCount(text) * (room / spoken) * 0.9));
+    const shorter = await shortenVoiceScript(id, text, videoSecs, fewer).catch(() => text);
+    if (shorter === text) break;
+    text = shorter;
   }
 
   const mixed = `remakes/${id}/mixed_${n}.mp4`;
@@ -310,7 +354,7 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
     : null;
   await renderFinal(abs(mixed), abs(finalRel), ass ? { assFile: abs(`remakes/${id}/captions_${n}.ass`), ass } : undefined);
   const notes = [
-    fit.tooLong ? `the voice (${fit.speechSeconds.toFixed(1)} s) is longer than the video (${fit.videoSeconds.toFixed(1)} s) even sped up; shorten the voice script and add the voice again` : "",
+    fit.tooLong ? `the voice (${fit.speechSeconds.toFixed(1)} s) is still longer than the video (${fit.videoSeconds.toFixed(1)} s) after shortening it; make the voice text shorter in the plan and add the voice again` : "",
     r.captions && words && !words.timed ? "captions timed approximately (the voice came without word timings)" : "",
   ].filter(Boolean);
   await setRemake(id, { final_path: finalRel, error: notes.length ? `voice: ${notes.join("; ")}.` : null });
