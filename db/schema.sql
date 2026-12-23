@@ -188,6 +188,14 @@ ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS fb_page_id text;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS token text;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS connected_at timestamptz;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS auto_link boolean NOT NULL DEFAULT false;  -- false: ask before adding the link
+ALTER TABLE fb_pages ALTER COLUMN auto_link SET DEFAULT true;  -- the link goes in by itself once the goal is passed
+-- Once: every page switches to the automatic link (it used to ask first by default).
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'mig_auto_link_v1') THEN
+    UPDATE fb_pages SET auto_link = true;
+    INSERT INTO app_settings (key, value) VALUES ('mig_auto_link_v1', 'true'::jsonb);
+  END IF;
+END $$;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS threshold int NOT NULL DEFAULT 10000;      -- views before the link goes in the comment
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS max_per_day int NOT NULL DEFAULT 6;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS gap_minutes int NOT NULL DEFAULT 120;

@@ -283,7 +283,8 @@ async function trackViews() {
       const plays = await reelPlays(x.fb_video_id, decrypt(x.token));
       if (plays === null) continue;
       await q(`UPDATE remake_posts SET plays=$2 WHERE id=$1`, [x.id, plays]);
-      if (plays < x.threshold || x.link_posted_at || x.link_state === "pending") continue;
+      if (plays < x.threshold || x.link_posted_at) continue;
+      if (x.link_state === "pending" && !(x.auto_link && x.page_auto)) continue; // waits for an OK by hand
       if (x.auto_link && x.page_auto) {
         await addLinkNow(x.id).then(() => console.log(`[fb] link added on ${x.page_name} (${plays} plays)`))
           .catch(async (e) => { await q(`UPDATE remake_posts SET link_state=COALESCE(link_state,'pending'), error=$2 WHERE id=$1`, [x.id, e.message]); });
