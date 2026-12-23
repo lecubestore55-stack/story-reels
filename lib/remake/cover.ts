@@ -20,11 +20,20 @@ function ffmpeg(args: string[]) {
  * Makes remakes/<id>/cover.jpg once and returns its path: the reference image (the first frame the video was made from),
  * or the first frame of the video when there is no reference image.
  */
-export async function ensureCover(r: { id: string; reference_path?: string | null; final_path?: string | null; video_path?: string | null }) {
-  const rel = `remakes/${r.id}/cover.jpg`;
-  if (await exists(rel)) return rel;
+export async function ensureCover(r: { id: string; reference_path?: string | null; final_path?: string | null; video_path?: string | null; hook_first?: boolean }) {
   const fit = `scale=${FINAL_W}:${FINAL_H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${FINAL_W}:${FINAL_H},setsar=1`;
   await ensureDir(`remakes/${r.id}`);
+  // The reel opens on the finished dish (hook opener): the cover is that first image.
+  if (r.hook_first !== false && r.video_path) {
+    const hooked = `remakes/${r.id}/hooked_${r.video_path.split("/").pop()!.replace(/\.mp4$/, "")}.mp4`;
+    if (await exists(hooked)) {
+      const relH = `remakes/${r.id}/cover_${hooked.split("/").pop()!.replace(/\.mp4$/, "")}.jpg`;
+      if (!(await exists(relH))) await ffmpeg(["-i", abs(hooked), "-vf", fit, "-frames:v", "1", "-q:v", "2", abs(relH)]);
+      return relH;
+    }
+  }
+  const rel = `remakes/${r.id}/cover.jpg`;
+  if (await exists(rel)) return rel;
   if (r.reference_path && (await exists(r.reference_path))) {
     await ffmpeg(["-i", abs(r.reference_path), "-vf", fit, "-frames:v", "1", "-q:v", "2", abs(rel)]);
     return rel;

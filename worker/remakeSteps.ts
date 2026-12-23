@@ -2,6 +2,7 @@
 import { pokeSite } from "@/lib/wpSites";
 import { imageModel } from "@/lib/ai/imageModels";
 import path from "node:path";
+import { stat } from "node:fs/promises";
 import { getIntegrations, isVoiceId } from "../lib/settings";
 import { abs, downloadTo } from "../lib/storage";
 import { publicFileUrl } from "../lib/publicFiles";
@@ -19,7 +20,7 @@ import { logUsage } from "../lib/remake/usage";
 import { fetchRecipe } from "../lib/recipeSource";
 import { ALL_VOICES, IMAGE_TIERS, TTS_ENDPOINT, TTS_PRICE_PER_CHAR, config } from "../lib/config";
 import { falError, firstImageUrl, run as falRun } from "../lib/ai/fal";
-import { addVoiceOver } from "../lib/remake/media";
+import { addVoiceOver, withHookOpener } from "../lib/remake/media";
 import { FINAL_H, FINAL_W, buildAss, renderFinal, wordsFromTts } from "../lib/remake/captions";
 import { wpPublishPost, wpUploadImage } from "../lib/wordpress";
 
@@ -301,8 +302,15 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   const r = await getRemake(id);
   if (!r.plan) throw new Error("Analyze the video first");
   if (!r.video_path) throw new Error("Generate the video first");
+  // Hook opener (on by default): the finished dish first, then the whole video. The voice is read over this.
+  let base = r.video_path;
+  if (r.hook_first !== false) {
+    const hooked = `remakes/${id}/hooked_${path.basename(r.video_path, ".mp4")}.mp4`;
+    const have = await stat(abs(hooked)).then((x) => x.size > 0, () => false);
+    if (have || (await withHookOpener(abs(r.video_path), abs(hooked)).catch(() => false))) base = hooked;
+  }
   // The full text, or else the timed lines of the script put together; Claude writes it if the plan has none.
-  const videoSecs = await duration(abs(r.video_path));
+  const videoSecs = await duration(abs(base));
   let text = voiceTextOf(r.plan) || (await ensureVoiceScript(id, videoSecs));
   // Too many words for this video (the plan may have been made for a longer one): shorten before ElevenLabs.
   const wps = (MARKETS[r.market] || MARKETS.pl).wordsPerSecond;
@@ -345,7 +353,7 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   }
 
   const mixed = `remakes/${id}/mixed_${n}.mp4`;
-  const fit = await addVoiceOver(abs(r.video_path), abs(voiceRel), abs(mixed));
+  const fit = await addVoiceOver(abs(base), abs(voiceRel), abs(mixed));
   // Always one final encode at 1080x1920 (full HD), with the captions burned in when they are on.
   const finalRel = `remakes/${id}/final_${n}.mp4`;
   const withCaptions = r.captions && words?.words.length;

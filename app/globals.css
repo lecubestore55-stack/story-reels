@@ -704,3 +704,5 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 
 .copy-ref { text-align: center; margin-top: 8px; }
 .copy-ref .link { font-weight: 600; }
+
+.hook-opt { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }

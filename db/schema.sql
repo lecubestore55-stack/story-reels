@@ -149,6 +149,8 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS wp jsonb;
 
 -- Where the captions sit: top (default, away from the food action), middle or bottom.
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS captions_pos text NOT NULL DEFAULT 'top';
+-- Start the final reel on the finished dish (its last seconds), then the whole video.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS hook_first boolean NOT NULL DEFAULT true;
 
 -- ---------------------------------------------------------------- dashboard
 -- Fingerprint of the uploaded original, to spot the same video uploaded twice.

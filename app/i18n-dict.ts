@@ -448,6 +448,8 @@ export const DICT: Record<string, [string, string]> = {
   "Save": ["Enregistrer", "سجل"],
   "Copy the reference image prompt": ["Copier le prompt de l'image de référence", "نسخ البرومبت ديال صورة المرجع"],
   "Like ChatGPT: high quality, 2K": ["Comme ChatGPT : haute qualité, 2K", "بحال ChatGPT: جودة عالية، 2K"],
+  "Start with the finished dish (hook)": ["Commencer par le plat fini (accroche)", "بدا بالماكلة واجدة (الهوك)"],
+  "The reel opens on the finished dish (its last 2 seconds), then plays the whole video. People decide in the first second.": ["Le reel s'ouvre sur le plat fini (ses 2 dernières secondes), puis la vidéo entière. Les gens décident dès la première seconde.", "الريل كيبدا بالماكلة واجدة (آخر جوج ثواني ديالو)، ومن بعد الفيديو كامل. الناس كيقررو فأول ثانية."],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

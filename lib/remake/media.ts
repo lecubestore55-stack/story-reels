@@ -103,3 +103,21 @@ export async function addVoiceOver(video: string, voice: string, output: string,
   await run("ffmpeg", args);
   return { videoSeconds: vDur, speechSeconds: sDur, tempo, tooLong: sDur / 1.15 > room };
 }
+
+/**
+ * Hook opener: the reel starts on the finished dish (its best last seconds), then plays the whole video.
+ * People decide in the first second; a reel that opens on raw ingredients loses them.
+ */
+export async function withHookOpener(video: string, output: string, secs = 2) {
+  const d = await duration(video);
+  if (d < secs + 3) return false; // too short to borrow its ending
+  const from = Math.max(0, d - secs - 0.25);
+  const a = await hasAudio(video);
+  const v = `[0:v]trim=start=${from.toFixed(2)}:duration=${secs},setpts=PTS-STARTPTS[hv];[0:v]setpts=PTS-STARTPTS[mv]`;
+  const filter = a
+    ? `${v};[0:a]atrim=start=${from.toFixed(2)}:duration=${secs},asetpts=PTS-STARTPTS[ha];[0:a]asetpts=PTS-STARTPTS[ma];[hv][ha][mv][ma]concat=n=2:v=1:a=1[ov][oa]`
+    : `${v};[hv][mv]concat=n=2:v=1:a=0[ov]`;
+  await run("ffmpeg", ["-y", "-i", video, "-filter_complex", filter, "-map", "[ov]", ...(a ? ["-map", "[oa]", "-c:a", "aac", "-b:a", "160k"] : []),
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", output]);
+  return true;
+}

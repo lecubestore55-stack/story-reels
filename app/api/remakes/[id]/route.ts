@@ -86,6 +86,7 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.autopilot === "stop") Object.assign(fields, { autopilot: "stopped", auto_note: "Stopped by hand" });
   if (b.tags !== undefined) fields.tags = cleanTags(b.tags);
   if (typeof b.captions === "boolean") fields.captions = b.captions;
+  if (typeof b.hook_first === "boolean") fields.hook_first = b.hook_first;
   if (b.captions_pos === "top" || b.captions_pos === "middle" || b.captions_pos === "bottom") fields.captions_pos = b.captions_pos;
   if (typeof b.narrator === "string") fields.narrator = ALL_VOICES.includes(b.narrator) || isVoiceId(b.narrator) ? b.narrator : null;
   if (typeof b.recipe_text === "string") fields.recipe_text = b.recipe_text.trim() || null;

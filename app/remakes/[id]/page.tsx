@@ -341,6 +341,10 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
               <select style={{ marginTop: 10 }} value={r.narrator || r.default_voice || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })} title={t("Voice")}>
                 {(r.voices || []).map((v: any) => <option key={v.value} value={v.value}>🎙 {v.label}</option>)}
               </select>
+              <label className="hook-opt" title={t("The reel opens on the finished dish (its last 2 seconds), then plays the whole video. People decide in the first second.")}>
+                <input type="checkbox" checked={r.hook_first !== false} disabled={busy} onChange={(e) => rerender({ hook_first: e.target.checked })} />
+                <span>🔥 {t("Start with the finished dish (hook)")}</span>
+              </label>
               <div className="seg" role="group" aria-label={t("Captions")}>
                 <button className={!r.captions ? "on" : ""} disabled={busy} onClick={() => rerender({ captions: false })}>{t("No captions")}</button>
                 {(["top", "middle", "bottom"] as const).map((pos) => (

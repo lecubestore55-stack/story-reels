@@ -29,6 +29,7 @@ export interface RemakeRow {
   final_path: string | null;
   captions: boolean;
   captions_pos: "top" | "middle" | "bottom";
+  hook_first: boolean;
   skipped: boolean;
   tags: string[];
   autopilot: "waiting" | "running" | "done" | "stopped" | null;
