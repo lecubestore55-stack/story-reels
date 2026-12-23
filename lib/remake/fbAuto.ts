@@ -113,8 +113,8 @@ export async function linkMessage(remakeId: string) {
   const r = await getRemake(remakeId);
   const url = (r.plan as any)?.article_url;
   if (!url || !r.caption) return null;
-  // The link part on top, the ingredients comment under it, in the same comment.
-  return `${captionLinkComment(r.market, r.caption, url)}\n\n${captionComment(r.market, r.caption)}`;
+  // Only the secret and the link: it replaces the ingredients comment (the full recipe is on the website).
+  return captionLinkComment(r.market, r.caption, url);
 }
 
 /** Add the recipe link now: edit the platform's comment, or post a new comment when there is none (manual posts). */
@@ -132,7 +132,7 @@ export async function addLinkNow(postId: string) {
   // Facebook reads the recipe page again first, so the preview shows its picture and title.
   const url = ((await getRemake(x.remake_id)).plan as any)?.article_url;
   if (url) await scrapeUrl(url, p.token);
-  // Edit the ingredients comment: the link goes on top of it (no second comment).
+  // Edit the ingredients comment: it becomes the secret + link comment (no second comment).
   if (x.fb_comment_id) await editComment(x.fb_comment_id, p.token, msg);
   else await q(`UPDATE remake_posts SET fb_comment_id=$2 WHERE id=$1`, [x.id, await comment(x.fb_video_id, p.token, msg)]);
   await q(`UPDATE remake_posts SET link_posted_at=now(), link_state='posted' WHERE id=$1`, [x.id]);
