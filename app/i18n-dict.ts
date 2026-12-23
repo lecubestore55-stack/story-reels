@@ -446,6 +446,7 @@ export const DICT: Record<string, [string, string]> = {
   "Paste the Histats link (https://www.histats.com/…) or the site ID number": ["Collez le lien Histats (https://www.histats.com/…) ou le numéro ID du site", "لصق اللينك ديال Histats (https://www.histats.com/…) ولا الرقم ديال الموقع"],
   "Save": ["Enregistrer", "سجل"],
   "Copy the reference image prompt": ["Copier le prompt de l'image de référence", "نسخ البرومبت ديال صورة المرجع"],
+  "Like ChatGPT: high quality, 2K": ["Comme ChatGPT : haute qualité, 2K", "بحال ChatGPT: جودة عالية، 2K"],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

@@ -14,6 +14,10 @@ export interface ImageModelChoice {
 export const IMAGE_MODELS: ImageModelChoice[] = [
   { id: "gpt-image-2.6", label: "GPT Image 2.6", maker: "OpenAI", note: "Best quality", model: "gpt-image-2-6/flare-text-to-image",
     template: { prompt: "{{prompt}}", aspect_ratio: "9:16", resolution: "1K", quality: "medium", output_format: "png" }, priceUsd: 0.05 },
+  // Same model at ChatGPT-like quality: "high" quality, 2K. kie bills by tokens, so this price is an estimate
+  // (the Usage page shows the real spend after calibration).
+  { id: "gpt-image-2.6-hd", label: "GPT Image 2.6 HD", maker: "OpenAI", note: "Like ChatGPT: high quality, 2K", model: "gpt-image-2-6/flare-text-to-image",
+    template: { prompt: "{{prompt}}", aspect_ratio: "9:16", resolution: "2K", quality: "high", output_format: "png" }, priceUsd: 0.2 },
   { id: "nano-banana-3", label: "Nano Banana 3", maker: "Google", note: "Very realistic food", model: "nano-banana-3",
     template: { prompt: "{{prompt}}", aspect_ratio: "9:16", resolution: "1K" }, priceUsd: 0.02 },
   { id: "seedream-5.5", label: "Seedream 5.5", maker: "ByteDance", note: "Cheapest", model: "seedream/5-5-text-to-image",
