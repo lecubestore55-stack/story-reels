@@ -131,6 +131,10 @@ export async function reelPlays(videoId: string, token: string): Promise<number 
 export const comment = async (objectId: string, token: string, message: string) =>
   (await graph("POST", `/${objectId}/comments`, { message, access_token: token })).id as string;
 
+/** Ask Facebook to read the page again (title, picture), so the link preview in the comment is complete. Best effort. */
+export const scrapeUrl = (url: string, token: string) =>
+  graph("POST", `/`, { id: url, scrape: "true", access_token: token }).then(() => true, () => false);
+
 export const editComment = (commentId: string, token: string, message: string) =>
   graph("POST", `/${commentId}`, { message, access_token: token });
 

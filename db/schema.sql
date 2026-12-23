@@ -196,6 +196,8 @@ ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT '
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS scheduled_at timestamptz;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS fb_video_id text;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS fb_comment_id text;
+-- The second comment, with the recipe link, added when the reel passes its views goal (the ingredients comment stays).
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS fb_link_comment_id text;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS error text;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS attempts int NOT NULL DEFAULT 0;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays int;

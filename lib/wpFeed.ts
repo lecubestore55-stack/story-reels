@@ -2,6 +2,7 @@ import { q } from "./db";
 import { getIntegrations, type WpSite } from "./settings";
 import { publicFileUrl } from "./publicFiles";
 import { safeEqual } from "./auth";
+import { ensureOgImage } from "./remake/cover";
 
 /** The site (plugin mode) whose id + key match, or null. */
 export async function siteFromKey(siteId: string, key: string): Promise<{ site: WpSite; baseUrl: string } | null> {
@@ -17,9 +18,10 @@ export async function feedFor(site: WpSite, baseUrl: string) {
     `SELECT id, plan, reference_path, wp FROM remakes WHERE wp->>'siteId' = $1 AND wp->>'state' = 'queued' ORDER BY updated_at LIMIT 10`,
     [site.id],
   );
-  return rows
+  return Promise.all(rows
     .filter((r) => r.plan?.website_recipe)
-    .map((r) => {
+    .map(async (r) => {
+      const og = await ensureOgImage(r).catch(() => null);
       const rec = r.plan.website_recipe;
       const imageChanged = !!r.reference_path && (r.wp?.mediaPath !== r.reference_path || !r.wp?.mediaId);
       return {
@@ -38,6 +40,9 @@ export async function feedFor(site: WpSite, baseUrl: string) {
         category: site.category,
         status: site.status,
         image_in_content: site.imageInContent,
+        // Wide picture for the Facebook link preview (the featured image stays the vertical one).
+        og_image_url: og && baseUrl ? publicFileUrl(baseUrl, og, 24 * 3600) : null,
+        og_image_path: og,
       };
-    });
+    }));
 }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Story Reels Connector
  * Description: Receives recipe articles from your Story Reels platform: creates or updates the post, with the reference image as featured image, and sends the link back. Your site asks the platform (every 5 minutes or "Sync now"), so bot protection on the site does not block it.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires at least: 5.6
  * Requires PHP: 7.4
  */
@@ -104,6 +104,31 @@ add_action(SRC_HOOK, 'src_sync');
  * Instant publishing: the platform calls this right after it queues an article, so the site doesn't
  * wait for WordPress cron (which only runs when the site gets visits). Same key as the feed.
  */
+/**
+ * Link preview on Facebook: Open Graph tags on posts (picture, title, description), so the recipe link
+ * in the reel comment shows a big card. Skipped when an SEO plugin already prints them.
+ */
+add_action('wp_head', function () {
+    if (!is_singular('post')) return;
+    if (defined('WPSEO_VERSION') || class_exists('RankMath') || defined('RANK_MATH_VERSION') || defined('AIOSEO_VERSION') || defined('SEOPRESS_VERSION') || class_exists('Jetpack')) return;
+    $id = get_queried_object_id();
+    $title = get_post_meta($id, 'rank_math_title', true) ?: get_the_title($id);
+    $desc = get_post_meta($id, '_yoast_wpseo_metadesc', true) ?: get_the_excerpt($id);
+    $wide = get_post_meta($id, '_src_og_image', true);
+    $img = $wide ?: get_the_post_thumbnail_url($id, 'full');
+    $tags = [
+        'og:type' => 'article', 'og:site_name' => get_bloginfo('name'), 'og:url' => get_permalink($id),
+        'og:title' => wp_strip_all_tags($title), 'og:description' => wp_trim_words(wp_strip_all_tags($desc), 40),
+    ];
+    if ($img) {
+        $tags['og:image'] = $img;
+        $meta = $wide ? ['width' => 1200, 'height' => 630] : wp_get_attachment_metadata(get_post_thumbnail_id($id));
+        if (!empty($meta['width'])) { $tags['og:image:width'] = $meta['width']; $tags['og:image:height'] = $meta['height']; }
+    }
+    foreach ($tags as $k => $v) if ($v !== '' && $v !== null) echo '<meta property="' . esc_attr($k) . '" content="' . esc_attr($v) . '" />' . "\n";
+    echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
+}, 5);
+
 add_action('rest_api_init', function () {
     register_rest_route('story-reels/v1', '/sync', [
         'methods'             => 'POST',
@@ -208,6 +233,14 @@ function src_publish_item($it) {
     if ($media_id) {
         set_post_thumbnail($post_id, $media_id);
         wp_update_post(['ID' => $media_id, 'post_parent' => $post_id]);
+    }
+    // Wide picture for the Facebook link preview (1200x630), downloaded once per new picture.
+    if (!empty($it['og_image_url']) && get_post_meta($post_id, '_src_og_path', true) !== (string) ($it['og_image_path'] ?? '')) {
+        $og = src_sideload($it['og_image_url'], $post_id, (string) ($it['slug'] ?? 'recipe') . '-share', (string) ($it['image_alt'] ?? ''));
+        if (!is_wp_error($og)) {
+            update_post_meta($post_id, '_src_og_image', wp_get_attachment_url((int) $og));
+            update_post_meta($post_id, '_src_og_path', (string) ($it['og_image_path'] ?? ''));
+        }
     }
     // SEO plugins, if present.
     if (!empty($it['seo_title'])) {

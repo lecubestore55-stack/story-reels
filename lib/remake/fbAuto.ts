@@ -6,7 +6,7 @@
 import { one, q } from "@/lib/db";
 import { abs } from "@/lib/storage";
 import { decrypt, encrypt } from "@/lib/secrets";
-import { MetaError, comment, editComment, graph, longLived, managedPages, publishReel, reelPlays, reelState, setReelThumbnail, videoIdFromUrl } from "@/lib/meta";
+import { MetaError, comment, editComment, graph, longLived, managedPages, publishReel, reelPlays, reelState, scrapeUrl, setReelThumbnail, videoIdFromUrl } from "@/lib/meta";
 import { getRemake } from "./store";
 import { ensureCover } from "./cover";
 import { captionComment, captionDescription, captionLinkComment } from "./comment";
@@ -113,7 +113,7 @@ export async function linkMessage(remakeId: string) {
   const r = await getRemake(remakeId);
   const url = (r.plan as any)?.article_url;
   if (!url || !r.caption) return null;
-  return `${captionLinkComment(r.market, r.caption, url)}\n\n${captionComment(r.market, r.caption)}`;
+  return captionLinkComment(r.market, r.caption, url);
 }
 
 /** Add the recipe link now: edit the platform's comment, or post a new comment when there is none (manual posts). */
@@ -127,9 +127,13 @@ export async function addLinkNow(postId: string) {
     await q(`UPDATE remake_posts SET link_state='no_link' WHERE id=$1`, [x.id]);
     throw new MetaError("No website link yet: publish the recipe on the website first.");
   }
-  if (x.fb_comment_id) await editComment(x.fb_comment_id, p.token, msg);
-  else if (x.fb_video_id) await q(`UPDATE remake_posts SET fb_comment_id=$2 WHERE id=$1`, [x.id, await comment(x.fb_video_id, p.token, msg)]);
-  else throw new MetaError("The reel link is missing: paste the reel link on the post first.");
+  if (!x.fb_video_id) throw new MetaError("The reel link is missing: paste the reel link on the post first.");
+  // Facebook reads the recipe page again first, so the preview shows its picture and title.
+  const url = ((await getRemake(x.remake_id)).plan as any)?.article_url;
+  if (url) await scrapeUrl(url, p.token);
+  // A new comment with the link; the ingredients comment stays under it, as before.
+  if (x.fb_link_comment_id) await editComment(x.fb_link_comment_id, p.token, msg);
+  else await q(`UPDATE remake_posts SET fb_link_comment_id=$2 WHERE id=$1`, [x.id, await comment(x.fb_video_id, p.token, msg)]);
   await q(`UPDATE remake_posts SET link_posted_at=now(), link_state='posted' WHERE id=$1`, [x.id]);
 }
 
@@ -263,7 +267,7 @@ async function trackViews() {
       if (plays === null) continue;
       await q(`UPDATE remake_posts SET plays=$2 WHERE id=$1`, [x.id, plays]);
       if (plays < x.threshold || x.link_posted_at || x.link_state === "pending") continue;
-      if (x.auto_link && x.fb_comment_id && x.page_auto) {
+      if (x.auto_link && x.page_auto) {
         await addLinkNow(x.id).then(() => console.log(`[fb] link added on ${x.page_name} (${plays} plays)`))
           .catch(async (e) => { await q(`UPDATE remake_posts SET link_state=COALESCE(link_state,'pending'), error=$2 WHERE id=$1`, [x.id, e.message]); });
       } else {

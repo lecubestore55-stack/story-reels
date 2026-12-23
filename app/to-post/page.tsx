@@ -210,7 +210,7 @@ export default function ToPost() {
       {d.links.length > 0 && (
         <section id="links" className="tp-section hot">
           <h2>🔥 {t("Add the link comment")} ({d.links.length})</h2>
-          <p className="muted small">{t("These reels passed the views goal. Open the reel, edit the ingredients comment, paste this text instead, then tick Done.")}</p>
+          <p className="muted small">{t("These reels passed the views goal. Open the reel, add a NEW comment with this text (keep the ingredients comment), then tick Done.")}</p>
           {d.links.map((x) => (
             <div key={x.id} className="tp-linkrow">
               <div className="tp-page">

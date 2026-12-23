@@ -445,6 +445,7 @@ export const DICT: Record<string, [string, string]> = {
   "Change the Histats link": ["Modifier le lien Histats", "بدل اللينك ديال Histats"],
   "Paste the Histats link (https://www.histats.com/…) or the site ID number": ["Collez le lien Histats (https://www.histats.com/…) ou le numéro ID du site", "لصق اللينك ديال Histats (https://www.histats.com/…) ولا الرقم ديال الموقع"],
   "Save": ["Enregistrer", "سجل"],
+  "These reels passed the views goal. Open the reel, add a NEW comment with this text (keep the ingredients comment), then tick Done.": ["Ces reels ont passé l'objectif de vues. Ouvrez le reel, ajoutez un NOUVEAU commentaire avec ce texte (gardez le commentaire des ingrédients), puis cochez Fait.", "هاد الريلز فاتو الهدف ديال المشاهدات. حل الريل، زيد كومنت جديد بهاد النص (خلي كومنت المكونات)، ومن بعد شعل تم."],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

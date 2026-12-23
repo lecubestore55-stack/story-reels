@@ -35,3 +35,15 @@ export async function ensureCover(r: { id: string; reference_path?: string | nul
   await ffmpeg(["-i", abs(video), "-vf", fit, "-frames:v", "1", "-q:v", "2", abs(rel)]);
   return rel;
 }
+
+/**
+ * Wide picture for the link preview on Facebook (1200x630, the size Facebook shows as a big card):
+ * the reference image cut to the middle of the dish. remakes/<id>/og.jpg, made once.
+ */
+export async function ensureOgImage(r: { id: string; reference_path?: string | null }) {
+  if (!r.reference_path || !(await exists(r.reference_path))) return null;
+  const rel = `remakes/${r.id}/og.jpg`;
+  if (await exists(rel)) return rel;
+  await ffmpeg(["-i", abs(r.reference_path), "-vf", "scale=1200:630:force_original_aspect_ratio=increase:flags=lanczos,crop=1200:630,setsar=1", "-frames:v", "1", "-q:v", "3", abs(rel)]);
+  return rel;
+}
