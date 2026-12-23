@@ -5,6 +5,7 @@ import { isMarket } from "./markets";
 import { INVITE_STATE, LOCKED_MSG, PAGE_AUTO, PAGE_CONNECTED, PAGE_LOCKED, POST_AUTO, linkManualPost, schedulePost, syncProfiles } from "./fbAuto";
 import { decrypt } from "@/lib/secrets";
 import { deleteVideo } from "@/lib/meta";
+import { getIntegrations } from "@/lib/settings";
 
 const err = (message: string, status = 400, extra?: object) => Object.assign(new Error(message), { status, ...extra });
 
@@ -18,14 +19,19 @@ export const STAGE_SQL = `CASE
   ELSE 'progress' END`;
 
 /** Pages: the admin sees all of them, an agent only the pages he owns (created_by). */
-export const listPages = (u?: CurrentUser) =>
-  q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.admin_profile, p.post_mode, ${PAGE_AUTO} AS auto_on, ${PAGE_LOCKED} AS locked, ${INVITE_STATE} AS invite_state, p.token_error, p.paused_at, p.paused_reason,
+export const listPages = async (u?: CurrentUser) => {
+  const tz = (await getIntegrations()).autopilot?.tz || "Africa/Casablanca";
+  return q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.admin_profile, p.post_mode, ${PAGE_AUTO} AS auto_on, ${PAGE_LOCKED} AS locked, ${INVITE_STATE} AS invite_state, p.token_error, p.paused_at, p.paused_reason,
             (SELECT round(avg(plays))::int FROM (SELECT x.plays FROM remake_posts x WHERE x.page_id = p.id AND x.plays IS NOT NULL ORDER BY x.posted_at DESC LIMIT 5) t) AS avg_views,
             p.auto_link, p.threshold, p.max_per_day, p.gap_minutes, p.track_days,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status = 'scheduled') AS scheduled,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id) AS posts,
-            (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.link_posted_at IS NOT NULL) AS viral
-       FROM fb_pages p WHERE ($1 = 'admin' OR p.created_by = $2) ORDER BY p.market, p.name`, [u?.role || "admin", u?.uid || ""]);
+            (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.link_posted_at IS NOT NULL) AS viral,
+            -- Reels on this page today (posted, or planned for today), in the Autopilot's time zone: to pick a fresh page.
+            (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status <> 'failed'
+               AND (COALESCE(x.posted_at, x.scheduled_at) AT TIME ZONE $3)::date = (now() AT TIME ZONE $3)::date) AS today
+       FROM fb_pages p WHERE ($1 = 'admin' OR p.created_by = $2) ORDER BY p.market, p.name`, [u?.role || "admin", u?.uid || "", tz]);
+};
 
 export async function addPage(u: CurrentUser, b: { name?: string; market?: string; url?: string }) {
   const name = String(b.name || "").trim().slice(0, 120);

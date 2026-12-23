@@ -102,14 +102,19 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
   const t = useT();
   const pages: any[] = r.fb_pages || [];
   const posts: any[] = r.posts || [];
-  const free = pages.filter((p) => !posts.some((x) => x.page_id === p.id)).sort((a, b) => Number(b.market === r.market) - Number(a.market === r.market));
+  const [otherCountries, setOtherCountries] = useState(false);
+  // Pages of the reel's country only (others on request), the freshest first: fewest reels today.
+  const notUsed = pages.filter((p) => !posts.some((x) => x.page_id === p.id));
+  const sameCountry = notUsed.filter((p) => p.market === r.market);
+  const free = (otherCountries || !sameCountry.length ? notUsed : sameCountry)
+    .sort((a, b) => Number(b.market === r.market) - Number(a.market === r.market) || Number(!!a.locked) - Number(!!b.locked) || (a.today || 0) / Math.max(1, a.max_per_day || 1) - (b.today || 0) / Math.max(1, b.max_per_day || 1) || (a.today || 0) - (b.today || 0));
   const [pageId, setPageId] = useState("");
   const [url, setUrl] = useState("");
   const [when, setWhen] = useState("");
   const [ok, setOk] = useState("");
   const [warn, setWarn] = useState<{ t: string; v: Record<string, string> }[] | null>(null);
   const [err, setErr] = useState("");
-  const chosen = pageId || free.find((p) => p.market === r.market)?.id || "";
+  const chosen = pageId || free.find((p) => p.market === r.market && !p.locked)?.id || "";
   const page = pages.find((p) => p.id === chosen);
   const [auto, setAuto] = useState(true);
   const isAuto = !!page?.connected && auto;
@@ -160,8 +165,18 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
           <div className="row" style={{ gap: 8 }}>
             <select style={{ maxWidth: 280 }} value={chosen} onChange={(e) => setPageId(e.target.value)}>
               <option value="" disabled>{t("Choose the page")}</option>
-              {free.map((p) => <option key={p.id} value={p.id}>{p.connected ? "ⓕ " : ""}{p.name} ({p.market.toUpperCase()})</option>)}
+              {free.map((p) => {
+                const full = p.max_per_day && (p.today || 0) >= p.max_per_day;
+                return <option key={p.id} value={p.id} disabled={!!p.locked}>
+                  {p.locked ? "🔒 " : p.connected ? "ⓕ " : ""}{p.name}{p.market !== r.market ? ` (${p.market.toUpperCase()})` : ""} · {t("{n} today", { n: p.today || 0 })}{p.max_per_day ? ` / ${p.max_per_day}` : ""}{full ? ` · ${t("full today")}` : (p.today || 0) === 0 ? " · 🟢" : ""}
+                </option>;
+              })}
             </select>
+            {sameCountry.length > 0 && notUsed.length > sameCountry.length && (
+              <label className="small muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <input type="checkbox" checked={otherCountries} onChange={(e) => setOtherCountries(e.target.checked)} /> {t("Show other countries")}
+              </label>
+            )}
             {page?.connected && (
               <div className="seg" style={{ marginTop: 0, minWidth: 280 }}>
                 <button className={auto ? "on" : ""} onClick={() => setAuto(true)}>🤖 {t("Post automatically")}</button>
