@@ -39,7 +39,10 @@ export const POST_AUTO = `((x.auto_publish OR ${PAGE_AUTO}) AND ${PAGE_CONNECTED
 /** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
 export async function importPages(userToken: string, alreadyLong = false) {
   const token = alreadyLong ? userToken : await longLived(userToken).catch(() => userToken);
-  const me = await graph("GET", "/me", { fields: "id,name", access_token: token }).catch(() => ({ name: "" }));
+  const me = await graph("GET", "/me", { fields: "id,name", access_token: token }).catch(() => ({ id: "", name: "" }));
+  // Keep the profile's token: new pages it gets later are connected by themselves (syncProfiles).
+  if (me.id) await q(`INSERT INTO fb_profiles(fb_user_id, name, token) VALUES ($1,$2,$3)
+    ON CONFLICT (fb_user_id) DO UPDATE SET name=EXCLUDED.name, token=EXCLUDED.token, connected_at=now(), error=NULL`, [me.id, me.name || null, encrypt(token)]);
   const pages = await managedPages(token);
   if (!pages.length) throw new MetaError("No Facebook page found for this account. Make sure you chose your pages in the Facebook window.");
   let added = 0, updated = 0;
@@ -55,6 +58,42 @@ export async function importPages(userToken: string, alreadyLong = false) {
     }
   }
   return { added, updated, profile: me.name || "", pages: pages.map((p) => p.name) };
+}
+
+/**
+ * Pages added later to a connected profile (an agent's new page, once the invitation is accepted):
+ * read each saved profile's pages again and connect the new ones. No Facebook login needed.
+ * Runs every 10 minutes, and right after the admin presses Accepted. Returns the newly connected pages.
+ */
+export async function syncProfiles(force = false) {
+  const profiles = await q<any>(`SELECT * FROM fb_profiles WHERE error IS NULL ${force ? "" : "AND (synced_at IS NULL OR synced_at < now() - interval '10 minutes')"}`);
+  // Only worth it while some page still waits to be connected.
+  if (!force && !(await one(`SELECT 1 FROM fb_pages WHERE token IS NULL LIMIT 1`))) return [];
+  const connected: string[] = [];
+  for (const pr of profiles) {
+    await q(`UPDATE fb_profiles SET synced_at=now() WHERE fb_user_id=$1`, [pr.fb_user_id]);
+    try {
+      const before = await q<{ fb_page_id: string }>(`SELECT fb_page_id FROM fb_pages WHERE token IS NOT NULL AND fb_page_id IS NOT NULL`);
+      const known = new Set(before.map((x) => x.fb_page_id));
+      const token = decrypt(pr.token);
+      const pages = await managedPages(token);
+      for (const p of pages.filter((x) => !known.has(x.id))) {
+        // Same name already used by another connected page: leave it (the admin sorts it out with Connect).
+        if (await one(`SELECT 1 FROM fb_pages WHERE lower(name)=lower($1) AND fb_page_id IS NOT NULL AND fb_page_id<>$2 AND token IS NOT NULL`, [p.name, p.id])) continue;
+        const hit = await one<{ id: string }>(`SELECT id FROM fb_pages WHERE fb_page_id=$1 OR (fb_page_id IS NULL AND lower(name)=lower($2)) ORDER BY (fb_page_id=$1) DESC NULLS LAST LIMIT 1`, [p.id, p.name]);
+        if (hit) await q(`UPDATE fb_pages SET fb_page_id=$2, token=$3, connected_at=now(), connected_by=$4, token_error=NULL WHERE id=$1`, [hit.id, p.id, encrypt(p.access_token), pr.name]);
+        else await q(`INSERT INTO fb_pages(name, market, url, created_by, fb_page_id, token, connected_at, connected_by) VALUES ($1,'us',$2,'admin',$3,$4,now(),$5)`,
+          [p.name, `https://www.facebook.com/${p.id}`, p.id, encrypt(p.access_token), pr.name]);
+        connected.push(p.name);
+      }
+    } catch (e: any) {
+      // 190: the profile's token expired (about 60 days) or was removed: the admin presses Connect once again.
+      if (e instanceof MetaError && (e.code === 190 || e.code === 102)) await q(`UPDATE fb_profiles SET error=$2 WHERE fb_user_id=$1`, [pr.fb_user_id, String(e.message).slice(0, 300)]);
+      console.error(`[fb] sync ${pr.name}: ${e.message}`);
+    }
+  }
+  if (connected.length) console.log(`[fb] new pages connected by themselves: ${connected.join(", ")}`);
+  return connected;
 }
 
 /** Facebook error 190 = the page token no longer works (password changed, app removed, profile blocked…). */
@@ -299,7 +338,7 @@ async function trackViews() {
 }
 
 export async function fbTick() {
-  for (const step of [publishDue, finishProcessing, trackViews]) {
+  for (const step of [() => syncProfiles(), publishDue, finishProcessing, trackViews]) {
     await step().catch((e) => console.error(`[fb] ${step.name}: ${e.message}`));
   }
 }

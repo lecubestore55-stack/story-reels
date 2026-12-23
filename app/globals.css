@@ -747,3 +747,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .fbp-rules summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
 .fbp-card footer { display: flex; gap: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .fbp-card footer .danger { color: var(--bad, #dc2626); margin-inline-start: auto; }
+
+.fbp-profiles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0 0; }
+.fbp-profiles .chip.bad { color: var(--bad, #dc2626); }

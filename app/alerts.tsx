@@ -146,11 +146,11 @@ export function AlertCenter() {
         {toConnect.length > 0 && (
           <>
             <div className="alert-big">🔌 {t("Connect the agents' pages")}</div>
-            <p className="small" style={{ textAlign: "center", marginTop: 0 }}>{t("The agents can't post on these pages until you connect them. Log in to Facebook with the admin profile of the page, then press Connect Facebook pages on the Dashboard.")}</p>
+            <p className="small" style={{ textAlign: "center", marginTop: 0 }}>{t("These pages connect by themselves within 10 minutes (the profile is already linked). Still here after that? Press Connect Facebook pages once with that profile.")}</p>
             <ul className="alert-list">{toConnect.slice(0, 6).map((x) => (
               <li key={x.id}>{x.market && <Flag m={x.market} size={18} />} <b dir="auto">{x.page_name}</b>{x.admin_profile && <> · 👤 {x.admin_profile}</>} <span className="muted small">· {t("by {name}", { name: x.agent })}</span></li>
             ))}</ul>
-            <div className="row" style={{ justifyContent: "center" }}><a className="btn primary" href="/fb-pages">ⓕ {t("Connect Facebook pages")}</a></div>
+            <div className="row" style={{ justifyContent: "center" }}><button className="primary" onClick={async () => { await fetch("/api/meta/sync", { method: "POST" }).catch(() => null); window.location.href = "/fb-pages"; }}>🔄 {t("Check now")}</button></div>
           </>
         )}
         <div className="row" style={{ gap: 10, justifyContent: "center", marginTop: 14 }}>

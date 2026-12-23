@@ -4,6 +4,7 @@ import { fail, isUuid, json, route } from "@/lib/http";
 import { currentUser } from "@/lib/currentUser";
 import { abs } from "@/lib/storage";
 import { STEPS, enqueueKit, kitsFor, setPage } from "@/lib/remake/pageKit";
+import { syncProfiles } from "@/lib/remake/fbAuto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
   if (b.action === "admin_accepted") {
     if (u.role !== "admin") return fail("Only the admin can do this", 403);
     await setPage(k.id, idx, { admin_accepted_at: new Date().toISOString() });
+    await syncProfiles(true).catch(() => []);
   }
   if (b.action === "logo") {
     await setPage(k.id, idx, { logo_state: "pending" });

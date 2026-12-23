@@ -34,6 +34,7 @@ export const GET = route(async (req: Request) => {
     pages: await listPages(u),
     autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz, (await getIntegrations()).autopilot.perPage)) },
     agents: u.role === "admin" ? await q(`SELECT id, username FROM users ORDER BY username`) : [],
+    profiles: u.role === "admin" ? await q(`SELECT name, synced_at, error FROM fb_profiles ORDER BY name`) : [],
     rows: rows.map((r) => ({ ...r, thumb: fileUrl(r.reference_path), video_url: fileUrl(r.final_path || r.video_path), final_path: undefined, video_path: undefined, reference_path: undefined })),
   });
 });

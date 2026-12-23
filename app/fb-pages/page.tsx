@@ -7,7 +7,7 @@ import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
 interface Page { locked: boolean; invite_state: string | null; post_mode: string | null; auto_on: boolean; admin_profile: string | null; paused_at: string | null; paused_reason: string | null; avg_views: number | null; connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
-interface Data { adminLinks?: Record<string, string>; viewsProfile: { name: string; url: string } | null; role: string; pages: Page[]; agents: { id: string; username: string }[] }
+interface Data { profiles?: { name: string; synced_at: string | null; error: string | null }[]; adminLinks?: Record<string, string>; viewsProfile: { name: string; url: string } | null; role: string; pages: Page[]; agents: { id: string; username: string }[] }
 
 const mLabel = (k: string) => { const d = (MARKETS as any)[k]; return d ? `${d.flag} ${d.label}` : k.toUpperCase(); };
 type Kind = "auto" | "hand" | "wait" | "fix" | "paused";
@@ -60,6 +60,16 @@ export default function FbPages() {
         {admin && <a className="btn primary" href="/api/meta/connect">ⓕ {t("Connect Facebook pages")}</a>}
       </div>
       <p className="muted">{t("Each page, how it posts, and what is left to do before it can post.")}</p>
+      {admin && (
+        <div className="fbp-profiles">
+          {d.profiles?.length ? <>
+            <span>🔄 {t("New pages connect by themselves (every 10 min) through:")}</span>
+            {d.profiles.map((pr) => <span key={pr.name} className={`chip${pr.error ? " bad" : ""}`} title={pr.error || ""}>{pr.error ? "⚠" : "✓"} {pr.name}</span>)}
+            <button className="link small" onClick={async () => { try { const r = await postJson("/api/meta/sync", {}); setMsg({ cls: "ok", text: r.connected.length ? t("Connected now: {p}", { p: r.connected.join(", ") }) : t("No new page on these profiles yet.") }); load(); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } }}>{t("Check now")}</button>
+            {d.profiles.some((pr) => pr.error) && <span className="small bad-text">{t("A profile marked ⚠ needs Connect Facebook pages once again.")}</span>}
+          </> : <span>🔄 {t("Press Connect Facebook pages once with each profile: after that, new pages connect by themselves.")}</span>}
+        </div>
+      )}
       {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
 
       <div className="fbp-tabs">
@@ -125,7 +135,7 @@ export default function FbPages() {
                     <span className="dot">3</span>
                     <div>
                       <b>{t("The admin connects the page to the Meta app")}</b>
-                      {p.invite_state === "accepted" && admin && <a className="btn small" href="/api/meta/connect">ⓕ {t("Connect Facebook pages")}</a>}
+                      {p.invite_state === "accepted" && <span className="muted small">🔄 {t("Connects by itself within 10 minutes.")}</span>}
                     </div>
                   </li>
                 </ol>

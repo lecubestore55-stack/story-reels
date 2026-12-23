@@ -2,7 +2,7 @@
 import { one, q } from "@/lib/db";
 import type { CurrentUser } from "@/lib/currentUser";
 import { isMarket } from "./markets";
-import { INVITE_STATE, LOCKED_MSG, PAGE_AUTO, PAGE_CONNECTED, PAGE_LOCKED, POST_AUTO, linkManualPost, schedulePost } from "./fbAuto";
+import { INVITE_STATE, LOCKED_MSG, PAGE_AUTO, PAGE_CONNECTED, PAGE_LOCKED, POST_AUTO, linkManualPost, schedulePost, syncProfiles } from "./fbAuto";
 import { decrypt } from "@/lib/secrets";
 import { deleteVideo } from "@/lib/meta";
 
@@ -133,6 +133,8 @@ export async function updatePage(id: string, b: any) {
   if (b.invite === true) await q(`UPDATE fb_pages SET admin_invited_at=now(), admin_accepted_at=NULL, admin_profile=COALESCE(admin_profile, $2) WHERE id::text=$1 AND token IS NULL`, [id, b.adminName || null]);
   if (b.invite === false) await q(`UPDATE fb_pages SET admin_invited_at=NULL, admin_accepted_at=NULL WHERE id::text=$1`, [id]);
   if (b.invite_accepted === true) await q(`UPDATE fb_pages SET admin_accepted_at=now(), admin_invited_at=COALESCE(admin_invited_at, now()) WHERE id::text=$1`, [id]);
+  // Accepted on Facebook: the page is now on the admin's profile, so it can be connected right away.
+  if (b.invite_accepted === true) await syncProfiles(true).catch(() => []);
   if (b.post_mode === "default") await q(`UPDATE fb_pages SET post_mode=NULL WHERE id::text=$1`, [id]);
   if (fields.created_by && fields.created_by !== "admin" && !(await one(`SELECT 1 FROM users WHERE id::text = $1`, [fields.created_by]))) throw err("Unknown agent");
   // Resume: views are counted again only from now on.

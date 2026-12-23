@@ -185,6 +185,16 @@ CREATE INDEX IF NOT EXISTS remake_posts_page_idx ON remake_posts(page_id);
 -- ---------------------------------------------------------------- automatic Facebook posting
 -- A page connected through the Meta app: its Facebook id, page token (encrypted) and automation rules.
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS fb_page_id text;
+-- Facebook profiles that connected pages: their long-lived token lets the platform pick up NEW pages
+-- (added later to the profile) by itself, without pressing Connect again.
+CREATE TABLE IF NOT EXISTS fb_profiles (
+  fb_user_id  text PRIMARY KEY,
+  name        text,
+  token       text NOT NULL,
+  connected_at timestamptz NOT NULL DEFAULT now(),
+  synced_at   timestamptz,
+  error       text
+);
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS token text;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS connected_at timestamptz;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS auto_link boolean NOT NULL DEFAULT false;  -- false: ask before adding the link
