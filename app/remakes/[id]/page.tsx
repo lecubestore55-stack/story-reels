@@ -137,6 +137,7 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
           <span className={`post-status${x.status === "failed" ? " failed" : ""}`}>
             {x.status === "scheduled" ? <>{t("Planned: {time}", { time: fmt(x.scheduled_at) })} · <a href="/to-post">📤 {t("To post")}</a></>
               : x.status === "publishing" ? t("Sending to Facebook…")
+              : x.status === "processing" && x.fb_scheduled_for && new Date(x.fb_scheduled_for) > new Date() ? `✓ ${t("Uploaded: Facebook publishes it at {time}", { time: fmt(x.fb_scheduled_for) })}`
               : x.status === "processing" ? t("Facebook is processing the reel…")
               : x.status === "failed" ? `${t("Failed")}: ${x.error}`
               : fmt(x.posted_at)}

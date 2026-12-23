@@ -314,6 +314,7 @@ export const DICT: Record<string, [string, string]> = {
   "Scheduled on {page}: {time}": ["Programmé sur {page} : {time}", "مجدول على {page}: {time}"],
   "Will be posted automatically: {time}": ["Sera publié automatiquement : {time}", "سيُنشر تلقائيًا: {time}"],
   "Sending to Facebook…": ["Envoi vers Facebook…", "جارٍ الإرسال إلى فيسبوك…"],
+  "Uploaded: Facebook publishes it at {time}": ["Envoyé : Facebook le publie à {time}", "تصيفط: فيسبوك غادي ينشرو مع {time}"],
   "Facebook is processing the reel…": ["Facebook traite le reel…", "فيسبوك يعالج الريل…"],
   "Failed": ["Échec", "فشل"],
   "views": ["vues", "مشاهدة"],

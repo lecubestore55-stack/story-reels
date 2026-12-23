@@ -191,11 +191,16 @@ export async function markLinkDone(postId: string) {
 
 // ---------------------------------------------------------------- worker tick (every minute)
 
+/** Reels go up this many minutes before their time, and Facebook publishes them on the dot (needs at least 10 min ahead). */
+const AHEAD_MIN = 30;
+const EARLY_MIN = 12;
+
 async function publishDue() {
   for (let i = 0; i < 3; i++) {
     const x = await one<any>(
       `UPDATE remake_posts SET status='publishing', attempts=attempts+1, error=NULL
-        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled' AND x.scheduled_at <= now() AND (p.paused_at IS NULL OR x.auto_publish) AND ${POST_AUTO} ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
+        WHERE id = (SELECT x.id FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='scheduled'
+          AND (x.scheduled_at <= now() OR (NOT x.no_early AND x.scheduled_at BETWEEN now() + interval '${EARLY_MIN} minutes' AND now() + interval '${AHEAD_MIN} minutes')) AND (p.paused_at IS NULL OR x.auto_publish) AND ${POST_AUTO} ORDER BY x.scheduled_at FOR UPDATE OF x SKIP LOCKED LIMIT 1)
         RETURNING *`,
     );
     if (!x) return;
@@ -205,11 +210,20 @@ async function publishDue() {
       const file = r.final_path || r.video_path;
       if (!p.token || !p.fb_page_id) throw new MetaError("The page is not connected to Facebook");
       if (!file || !r.caption) throw new MetaError("The video or the Facebook description is missing");
-      const { videoId, aiLabel } = await publishReel(p.fb_page_id, p.token, abs(file), captionDescription(r.caption));
-      await q(`UPDATE remake_posts SET status='processing', fb_video_id=$2, error=$3 WHERE id=$1`,
-        [x.id, videoId, aiLabel === true ? null : `The AI info label could not be added (${String(aiLabel).slice(0, 200)}): add it on Facebook (edit the reel)`]);
-      console.log(`[fb] reel ${videoId} sent to ${p.name}`);
+      // Still ahead of its time: upload now and let Facebook publish it exactly at the planned time.
+      const at = new Date(x.scheduled_at);
+      const ahead = at.getTime() - Date.now() > (EARLY_MIN - 2) * 60_000 ? at : undefined;
+      const { videoId, aiLabel } = await publishReel(p.fb_page_id, p.token, abs(file), captionDescription(r.caption), ahead);
+      await q(`UPDATE remake_posts SET status='processing', fb_video_id=$2, error=$3, uploaded_at=now(), fb_scheduled_for=$4 WHERE id=$1`,
+        [x.id, videoId, aiLabel === true ? null : `The AI info label could not be added (${String(aiLabel).slice(0, 200)}): add it on Facebook (edit the reel)`, ahead?.toISOString() || null]);
+      console.log(`[fb] reel ${videoId} sent to ${p.name}${ahead ? ` (Facebook publishes it at ${ahead.toISOString()})` : ""}`);
     } catch (e: any) {
+      if (String(e.message).startsWith("SCHEDULE_REFUSED")) {
+        // Facebook would not schedule it: post it at the planned time instead.
+        await q(`UPDATE remake_posts SET status='scheduled', no_early=true, attempts=GREATEST(attempts-1, 0), error=NULL WHERE id=$1`, [x.id]);
+        console.warn(`[fb] scheduling refused, will post at the time: ${e.message}`);
+        continue;
+      }
       if (await tokenBroken(x.page_id, e)) {
         await q(`UPDATE remake_posts SET status='scheduled', scheduled_at=now() + interval '1 hour', error=$2 WHERE id=$1`, [x.id, "The page must be reconnected (Dashboard → Facebook pages)"]);
         continue;
@@ -226,10 +240,12 @@ async function finishProcessing() {
   const rows = await q<any>(`SELECT x.*, p.token FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id WHERE x.status='processing' LIMIT 10`);
   for (const x of rows) {
     const token = decrypt(x.token);
+    // Scheduled on Facebook: nothing to check (no comment, no cover) before its time.
+    if (x.fb_scheduled_for && new Date(x.fb_scheduled_for).getTime() > Date.now()) continue;
     try {
       const state = await reelState(x.fb_video_id, token);
       if (state === "processing") {
-        if (Date.now() - new Date(x.scheduled_at || x.posted_at).getTime() > 2 * HOUR) throw new MetaError("Facebook is still processing the reel after 2 hours");
+        if (Date.now() - new Date(x.fb_scheduled_for || x.scheduled_at || x.posted_at).getTime() > 2 * HOUR) throw new MetaError("Facebook is still processing the reel after 2 hours");
         continue;
       }
       if (state.startsWith("error")) throw new MetaError(`Facebook: ${state.slice(7)}`);

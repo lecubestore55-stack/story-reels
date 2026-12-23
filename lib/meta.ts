@@ -71,7 +71,11 @@ export async function managedPages(userToken: string) {
 }
 
 /** Upload + publish a reel: start session, send the file, finish with the description. */
-export async function publishReel(pageId: string, token: string, file: string, description: string) {
+/**
+ * Uploads a reel and publishes it now, or (scheduleAt) lets Facebook publish it at that time:
+ * the upload happens ahead, so the reel goes out on time.
+ */
+export async function publishReel(pageId: string, token: string, file: string, description: string, scheduleAt?: Date) {
   const start = await graph("POST", `/${pageId}/video_reels`, { upload_phase: "start", access_token: token });
   const size = (await stat(file)).size;
   const up = await fetch(start.upload_url || `https://rupload.facebook.com/video-upload/${(await base()).s.metaGraphVersion}/${start.video_id}`, {
@@ -83,18 +87,24 @@ export async function publishReel(pageId: string, token: string, file: string, d
   const upData: any = await up.json().catch(() => ({}));
   if (!up.ok || upData.success === false || upData.error) throw new MetaError(`Facebook upload: ${upData.error?.message || upData.debug_info?.message || `HTTP ${up.status}`}`);
   // is_ai_generated: Meta's "AI info" disclosure, set when the reel is published (Reels Publishing API, finish step).
-  const finish = { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description, access_token: token };
+  const finish: Record<string, string | number | boolean | undefined> = scheduleAt
+    ? { upload_phase: "finish", video_id: start.video_id, video_state: "SCHEDULED", scheduled_publish_time: Math.floor(scheduleAt.getTime() / 1000), description, access_token: token }
+    : { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description, access_token: token };
   let aiLabel: true | string = true;
   try {
     await graph("POST", `/${pageId}/video_reels`, { ...finish, is_ai_generated: true });
   } catch (e: any) {
     // An older Graph version may not know the field: publish anyway and report it.
+    if (scheduleAt && /schedul/i.test(e.message)) throw new MetaError(`SCHEDULE_REFUSED: ${e.message}`, e.code);
     if (!/is_ai_generated|param/i.test(e.message)) throw e;
     await graph("POST", `/${pageId}/video_reels`, finish);
     aiLabel = e.message;
   }
   return { videoId: start.video_id as string, aiLabel };
 }
+
+/** Deletes a reel that Facebook has not published yet (a scheduled one being cancelled). */
+export const deleteVideo = (videoId: string, token: string) => graph("DELETE", `/${videoId}`, { access_token: token });
 
 /** Sets the reel's cover (thumbnail) from a JPEG file. */
 export async function setReelThumbnail(videoId: string, token: string, file: string) {

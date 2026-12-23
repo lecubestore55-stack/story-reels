@@ -3,6 +3,8 @@ import { one, q } from "@/lib/db";
 import type { CurrentUser } from "@/lib/currentUser";
 import { isMarket } from "./markets";
 import { INVITE_STATE, LOCKED_MSG, PAGE_AUTO, PAGE_LOCKED, linkManualPost, schedulePost } from "./fbAuto";
+import { decrypt } from "@/lib/secrets";
+import { deleteVideo } from "@/lib/meta";
 
 const err = (message: string, status = 400, extra?: object) => Object.assign(new Error(message), { status, ...extra });
 
@@ -44,7 +46,7 @@ export async function removePage(u: CurrentUser, id: string) {
 
 export const postsFor = (remakeId: string) =>
   q(`SELECT x.id, x.page_id, x.page_name, x.reel_url, x.posted_at, x.link_posted_at, p.market AS page_market,
-            x.status, x.scheduled_at, x.plays, x.plays_checked_at, x.error, x.link_state, x.fb_video_id, (p.token IS NOT NULL) AS connected, p.threshold,
+            x.status, x.scheduled_at, x.fb_scheduled_for, x.plays, x.plays_checked_at, x.error, x.link_state, x.fb_video_id, (p.token IS NOT NULL) AS connected, p.threshold,
             COALESCE(us.username, x.posted_by) AS posted_by
        FROM remake_posts x LEFT JOIN fb_pages p ON p.id = x.page_id LEFT JOIN users us ON us.id::text = x.posted_by
       WHERE x.remake_id = $1 ORDER BY x.posted_at`, [remakeId]);
@@ -100,8 +102,12 @@ export async function updatePost(remakeId: string, postId: string, b: { link?: b
 
 /** Remove a post record. A scheduled post is cancelled; a reel already on Facebook stays there (delete it on Facebook). */
 export async function removePost(remakeId: string, postId: string) {
-  const x = await one<{ status: string }>(`SELECT status FROM remake_posts WHERE id::text=$1 AND remake_id=$2`, [postId, remakeId]);
-  if (x && ["publishing", "processing"].includes(x.status)) throw err("This reel is being sent to Facebook right now. Wait a minute.");
+  const x = await one<{ status: string; fb_video_id: string | null; fb_scheduled_for: string | null; token: string | null }>(
+    `SELECT x.status, x.fb_video_id, x.fb_scheduled_for, p.token FROM remake_posts x LEFT JOIN fb_pages p ON p.id = x.page_id WHERE x.id::text=$1 AND x.remake_id=$2`, [postId, remakeId]);
+  const waitingOnFb = x?.status === "processing" && x.fb_scheduled_for && new Date(x.fb_scheduled_for).getTime() > Date.now() + 60_000;
+  if (x && ["publishing", "processing"].includes(x.status) && !waitingOnFb) throw err("This reel is being sent to Facebook right now. Wait a minute.");
+  // Uploaded and waiting for its time on Facebook: cancel it there too, or it would still go out.
+  if (waitingOnFb && x!.fb_video_id && x!.token) await deleteVideo(x!.fb_video_id, decrypt(x!.token)).catch((e) => { throw err(`Facebook did not cancel the reel: ${e.message}`); });
   await q(`DELETE FROM remake_posts WHERE id::text=$1 AND remake_id=$2`, [postId, remakeId]);
 }
 

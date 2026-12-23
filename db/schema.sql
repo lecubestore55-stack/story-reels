@@ -202,6 +202,10 @@ ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays int;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS plays_checked_at timestamptz;
 -- One reel sent by the Meta app even when its page posts by hand (chosen on the To post page).
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS auto_publish boolean NOT NULL DEFAULT false;
+-- Uploaded ahead of time: Facebook itself publishes the reel at this time (on time, even if the upload is slow).
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS fb_scheduled_for timestamptz;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS uploaded_at timestamptz;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS no_early boolean NOT NULL DEFAULT false;  -- Facebook refused scheduling: post at the time instead
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_state text;  -- pending (waiting for OK) | no_link | posted
 CREATE INDEX IF NOT EXISTS remake_posts_status_idx ON remake_posts(status, scheduled_at);
 -- Which Facebook profile (or system user) connected the page, and a token that stopped working.
