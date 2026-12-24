@@ -207,6 +207,23 @@ DO $$ BEGIN
   END IF;
 END $$;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS threshold int NOT NULL DEFAULT 10000;      -- views before the link goes in the comment
+-- Per country: views before the recipe link goes in (Settings). New pages of that country, and a page moved
+-- to that country, take it by themselves; each page can still be changed on its own.
+CREATE TABLE IF NOT EXISTS country_settings (
+  market         text PRIMARY KEY,
+  link_threshold int CHECK (link_threshold BETWEEN 100 AND 100000000)
+);
+CREATE OR REPLACE FUNCTION fb_pages_country_threshold() RETURNS trigger AS $f$
+DECLARE v int;
+BEGIN
+  IF TG_OP = 'INSERT' OR NEW.market IS DISTINCT FROM OLD.market THEN
+    SELECT link_threshold INTO v FROM country_settings WHERE market = NEW.market;
+    IF v IS NOT NULL THEN NEW.threshold := v; END IF;
+  END IF;
+  RETURN NEW;
+END $f$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS fb_pages_country_threshold ON fb_pages;
+CREATE TRIGGER fb_pages_country_threshold BEFORE INSERT OR UPDATE OF market ON fb_pages FOR EACH ROW EXECUTE FUNCTION fb_pages_country_threshold();
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS max_per_day int NOT NULL DEFAULT 6;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS gap_minutes int NOT NULL DEFAULT 120;
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS track_days int NOT NULL DEFAULT 3;

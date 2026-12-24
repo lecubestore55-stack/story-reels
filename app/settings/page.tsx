@@ -250,6 +250,7 @@ export default function SettingsPage() {
         {s.hasDownloadCookies && <p className="small ok-text">● Cookies saved</p>}
       </div>
 
+      <CountryLinks />
       <div className="panel">
         <h2>New pages: admins to add</h2>
         <p className="muted small">Each new page gets one of these profiles as admin (full control), in turn: the profile with the fewest pages goes first, so no profile carries all the pages. Agents see the name on each page of the New pages screen. Max pages = 0 means no limit. Each profile must also have a role in the Meta app (App roles) so it can connect its pages.</p>
@@ -403,5 +404,43 @@ export default function SettingsPage() {
 
       <button className="primary" onClick={save}>Save settings</button>
     </>
+  );
+}
+
+/** Views before the recipe link goes in the comment, per country: saved and applied to every page of the country. */
+function CountryLinks() {
+  const t = useT();
+  const [rows, setRows] = useState<{ market: string; link_threshold: number | null; pages: number; different: number }[]>([]);
+  const [val, setVal] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
+  useEffect(() => { api<{ countries: typeof rows }>("/api/settings/countries").then((r) => setRows(r.countries)).catch(() => {}); }, []);
+  const save = async (m: string) => {
+    try {
+      const r = await postJson("/api/settings/countries", { market: m, threshold: Number(val[m]) }, "PUT");
+      setRows(r.countries); setVal({ ...val, [m]: "" });
+      setMsg({ cls: "ok", text: t("Saved: every page of this country now adds the link after {n} views.", { n: Number(val[m]).toLocaleString() }) });
+    } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
+  };
+  return (
+    <div className="panel">
+      <h2>🔗 {t("Recipe link: views per country")}</h2>
+      <p className="muted small">{t("When a reel passes this number of views, the ingredients comment becomes the secret + recipe link. Saving applies it to every page of the country, and new pages of that country take it by themselves. You can still change one page on Facebook pages → Settings.")}</p>
+      {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
+      <div className="country-links">
+        {[...rows].sort((a, b) => b.pages - a.pages).map((c) => {
+          const d = (MARKETS as any)[c.market];
+          const v = val[c.market] ?? "";
+          return (
+            <div key={c.market} className="cl-row">
+              <span className="cl-name">{d?.flag} {d?.label || c.market} <span className="muted small">· {t("{n} pages", { n: c.pages })}</span></span>
+              <input type="number" min={100} step={1000} placeholder={c.link_threshold ? String(c.link_threshold) : "10000"} value={v} onChange={(e) => setVal({ ...val, [c.market]: e.target.value })} />
+              <span className="muted small">{t("views")}</span>
+              <button className="primary" disabled={!v || Number(v) < 100 || Number(v) === c.link_threshold} onClick={() => save(c.market)}>{t("Save")}</button>
+              <span className="small muted">{c.link_threshold ? `✓ ${c.link_threshold.toLocaleString()}` : t("not set (10,000)")}{c.different ? ` · ${t("{n} pages changed by hand", { n: c.different })}` : ""}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
