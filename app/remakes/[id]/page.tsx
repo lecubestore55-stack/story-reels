@@ -359,6 +359,9 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
               <select style={{ marginTop: 10 }} value={r.narrator || r.default_voice || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })} title={t("Voice")}>
                 {(r.voices || []).map((v: any) => <option key={v.value} value={v.value}>🎙 {v.label}</option>)}
               </select>
+              {r.final_sound && <p className="muted small" style={{ margin: "6px 0 0" }}>
+                🎧 {t("In this video:")} {r.final_sound.music ? `🎵 ${r.final_sound.music}` : `🎵 ${t("no music")}`} · {r.final_sound.intro ? `✨ ${r.final_sound.intro}` : `✨ ${t("no start sound")}`}{r.final_sound.outro ? ` · 🔚 ${r.final_sound.outro}` : ""}
+              </p>}
               {r.sound_default && (r.sound_default.music || r.sound_default.fx) && <div className="sound-opts">
                 {r.sound_default.music && <label className="hook-opt"><input type="checkbox" checked={r.sound_music ?? r.sound_default.on} disabled={busy} onChange={(e) => rerender({ sound_music: e.target.checked })} /><span>🎵 {t("Background music")}</span></label>}
                 {r.sound_default.fx && <label className="hook-opt"><input type="checkbox" checked={r.sound_fx ?? r.sound_default.on} disabled={busy} onChange={(e) => rerender({ sound_fx: e.target.checked })} /><span>✨ {t("Sound effect at the start and the end")}</span></label>}

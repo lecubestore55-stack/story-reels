@@ -32,6 +32,7 @@ export interface RemakeRow {
   hook_first: boolean;
   sound_music: boolean | null;
   sound_fx: boolean | null;
+  final_sound: { music: string | null; intro: string | null; outro: string | null } | null;
   skipped: boolean;
   tags: string[];
   autopilot: "waiting" | "running" | "done" | "stopped" | null;

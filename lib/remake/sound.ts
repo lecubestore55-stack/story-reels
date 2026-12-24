@@ -61,7 +61,8 @@ export async function soundFor(s: SoundSettings, remakeId: string, market: strin
   const track = wantMusic ? pickTrack(s, remakeId, market) : null;
   const music = track && (await exists(track.file)) ? track.file : null;
   if (!intro && !music && !outro) return null;
-  return { outro: outro ? abs(outro) : null, outroVolume: Math.min(1.5, Math.max(0, s.outroVolume ?? 0.9)), intro: intro ? abs(intro) : null, introVolume: Math.min(1.5, Math.max(0, s.introVolume ?? 0.8)), music: music ? abs(music) : null, musicVolume: Math.min(1, Math.max(0, s.musicVolume ?? 0.18)), track: track?.name || null };
+  const label = (k: string, file: string | null) => !file ? null : k === "custom" ? "my file" : k;
+  return { names: { music: music ? track!.name : null, intro: label(s.intro, intro), outro: label(s.outro, outro) }, outro: outro ? abs(outro) : null, outroVolume: Math.min(1.5, Math.max(0, s.outroVolume ?? 0.9)), intro: intro ? abs(intro) : null, introVolume: Math.min(1.5, Math.max(0, s.introVolume ?? 0.8)), music: music ? abs(music) : null, musicVolume: Math.min(1, Math.max(0, s.musicVolume ?? 0.18)), track: track?.name || null };
 }
 
 /** Saves an uploaded sound as 48 kHz stereo AAC (any mp3/wav/m4a works). Music is cut to 3 minutes. */

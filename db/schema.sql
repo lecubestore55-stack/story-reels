@@ -154,6 +154,8 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS hook_first boolean NOT NULL DEFAULT
 -- This reel's music and start/end sound: NULL = as in Settings, true/false = chosen on the remake page.
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS sound_music boolean;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS sound_fx boolean;
+-- What the last final video got: { music, intro, outro } names (shown under the player).
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS final_sound jsonb;
 
 -- ---------------------------------------------------------------- dashboard
 -- Fingerprint of the uploaded original, to spot the same video uploaded twice.

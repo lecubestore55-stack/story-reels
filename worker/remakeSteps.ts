@@ -364,6 +364,7 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   // Music and intro sound from Settings (if on).
   const sound = await soundFor((await getIntegrations()).sound, id, r.market, { music: r.sound_music, fx: r.sound_fx }).catch(() => null);
   await renderFinal(abs(mixed), abs(finalRel), ass ? { assFile: abs(`remakes/${id}/captions_${n}.ass`), ass } : undefined, sound);
+  await setRemake(id, { final_sound: sound?.names || { music: null, intro: null, outro: null } } as any);
   const notes = [
     fit.tooLong ? `the voice (${fit.speechSeconds.toFixed(1)} s) is still longer than the video (${fit.videoSeconds.toFixed(1)} s) after shortening it; make the voice text shorter in the plan and add the voice again` : "",
     r.captions && words && !words.timed ? "captions timed approximately (the voice came without word timings)" : "",
