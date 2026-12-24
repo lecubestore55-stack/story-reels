@@ -52,6 +52,13 @@ const looksLikeFileName = (t: string) => t.length > 40 && !/\s/.test(t);
 
 /** Plan text of the voice-over, or "" when Claude left it out. */
 import { voiceProblems } from "@/lib/remake/voiceCheck";
+import { mergeTags } from "@/lib/remake/markets";
+import { one } from "@/lib/db";
+/** The country's big food hashtags: Settings, else the built-in list. */
+async function countryTags(market: string) {
+  const row = await one<{ hashtags: string[] | null }>(`SELECT hashtags FROM country_settings WHERE market=$1`, [market]).catch(() => null);
+  return row?.hashtags?.length ? row.hashtags : ((MARKETS as any)[market]?.topTags || []);
+}
 const voiceTextOf = (plan: any) => String(plan?.voice_text || (plan?.voice_script || []).map((l: any) => l?.text || "").join(" ")).replace(/\s+/g, " ").trim();
 
 /**
@@ -297,13 +304,16 @@ export async function remakeCaption(id: string) {
   if (!r.plan) throw new Error("Analyze the video first");
   const s = await getIntegrations();
   const m = MARKETS[r.market] || MARKETS.pl;
+  const top = await countryTags(r.market);
   const intro = [
     `Target market: ${m.label}. Language: ${m.language}.`,
     `Remake plan: ${JSON.stringify({ dish: r.plan.dish, secret: r.plan.secret, hook: r.plan.hook, scene_map: r.plan.scene_map, voice: r.plan.voice_text, ingredients_from_plan: r.plan.facebook.ingredients })}`,
     await recipeContext(r),
   ].join("\n\n");
-  const { data: caption, usage } = await brainJson(s, { system: REMAKE_CAPTION_SYSTEM, intro, groups: [], maxTokens: 3000, parse: (d) => RemakeCaptionSchema.parse(d) });
+  const { data: caption, usage } = await brainJson(s, { system: REMAKE_CAPTION_SYSTEM, intro: `${intro}\n\nThese big food hashtags of the country are added by themselves after yours: ${top.join(" ")}. Do not repeat them: write 4-6 hashtags for THIS dish.`, groups: [], maxTokens: 3000, parse: (d) => RemakeCaptionSchema.parse(d) });
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "caption", provider: "brain", model: usage.model, costUsd: usage.costUsd });
+  // The dish's own hashtags + the country's high-audience food hashtags.
+  caption.hashtags = mergeTags(caption.hashtags, top);
   await setRemake(id, { caption });
 }
 

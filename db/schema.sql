@@ -345,3 +345,5 @@ BEGIN
     INSERT INTO app_settings (key, value) VALUES ('mig_campaigns_v1', 'true'::jsonb);
   END IF;
 END $$;
+
+ALTER TABLE country_settings ADD COLUMN IF NOT EXISTS hashtags text[];   -- big food hashtags of the country (NULL = built-in list)

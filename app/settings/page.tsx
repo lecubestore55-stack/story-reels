@@ -251,6 +251,7 @@ export default function SettingsPage() {
       </div>
 
       <CountryLinks />
+      <CountryTags />
       <SoundPanel />
       <div className="panel">
         <div className="panel-head"><h2>New pages: admins to add</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
@@ -441,6 +442,42 @@ function CountryLinks() {
               <span className="muted small">{t("views")}</span>
               <button className="primary" disabled={!v || Number(v) < 100 || Number(v) === c.link_threshold} onClick={() => save(c.market)}>{t("Save")}</button>
               <span className="small muted">{c.link_threshold ? `✓ ${c.link_threshold.toLocaleString()}` : t("not set (10,000)")}{c.different ? ` · ${t("{n} pages changed by hand", { n: c.different })}` : ""}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The big food hashtags of each country, added after each reel's own hashtags. */
+function CountryTags() {
+  const t = useT();
+  const [rows, setRows] = useState<{ market: string; hashtags: string[] | null; pages: number }[]>([]);
+  const [defs, setDefs] = useState<Record<string, string[]>>({});
+  const [val, setVal] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
+  const take = (r: any) => { setRows(r.countries); setDefs(r.defaults || {}); setVal(Object.fromEntries(r.countries.map((c: any) => [c.market, (c.hashtags?.length ? c.hashtags : r.defaults?.[c.market] || []).join(" ")]))); };
+  useEffect(() => { api("/api/settings/countries").then(take).catch(() => {}); }, []);
+  const save = async (m: string, v: string) => {
+    try { take(await postJson("/api/settings/countries", { market: m, hashtags: v }, "PUT")); setMsg({ cls: "ok", text: t("Saved") }); }
+    catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
+  };
+  return (
+    <div className="panel">
+      <div className="panel-head"><h2># {t("Food hashtags per country")}</h2><span className="muted small">{t("each country has its own Save")}</span></div>
+      <p className="muted small">{t("Every new reel gets its own dish hashtags, then these big recipe and food hashtags of its country (10 hashtags at most).")}</p>
+      {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
+      <div className="country-links">
+        {[...rows].sort((a, b) => b.pages - a.pages).map((c) => {
+          const d = (MARKETS as any)[c.market];
+          const saved = (c.hashtags?.length ? c.hashtags : defs[c.market] || []).join(" ");
+          return (
+            <div key={c.market} className="cl-row">
+              <span className="cl-name">{d?.flag} {d?.label || c.market}</span>
+              <input type="text" dir="auto" style={{ flex: 1, minWidth: 260 }} value={val[c.market] ?? ""} onChange={(e) => setVal({ ...val, [c.market]: e.target.value })} />
+              <button className="primary" disabled={(val[c.market] ?? "") === saved} onClick={() => save(c.market, val[c.market] || "")}>{t("Save")}</button>
+              {c.hashtags?.length ? <button className="link small" onClick={() => save(c.market, "")}>{t("Built-in list")}</button> : <span className="muted small">{t("built-in")}</span>}
             </div>
           );
         })}
