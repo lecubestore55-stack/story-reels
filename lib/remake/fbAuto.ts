@@ -67,8 +67,9 @@ export async function importPages(userToken: string, alreadyLong = false) {
  */
 export async function syncProfiles(force = false) {
   const profiles = await q<any>(`SELECT * FROM fb_profiles WHERE error IS NULL ${force ? "" : "AND (synced_at IS NULL OR synced_at < now() - interval '10 minutes')"}`);
-  // Only worth it while some page still waits to be connected.
-  if (!force && !(await one(`SELECT 1 FROM fb_pages WHERE token IS NULL LIMIT 1`))) return [];
+  // Only worth it while an accepted page waits to be connected (invitation accepted, page still without token):
+  // a page whose invitation is not accepted yet is not on the profile, so asking Facebook would be a wasted call.
+  if (!force && !(await one(`SELECT 1 FROM fb_pages p WHERE p.token IS NULL AND ${INVITE_STATE} = 'accepted' LIMIT 1`))) return [];
   const connected: string[] = [];
   for (const pr of profiles) {
     await q(`UPDATE fb_profiles SET synced_at=now() WHERE fb_user_id=$1`, [pr.fb_user_id]);
