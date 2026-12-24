@@ -90,7 +90,7 @@ export default function Dashboard() {
         return (
           <div className="panel autopanel">
             <div className="row between">
-              <h2 style={{ margin: 0 }}>🤖 {t("Autopilot")} <span className={`chip${ap.on ? " page" : ""}`}>{ap.on ? `● ${t("on")}` : `○ ${t("off")}`}</span></h2>
+              <h2 style={{ margin: 0 }}>🤖 {t("Autopilot")} <a href="/campaigns" className={`chip${ap.on ? " page" : ""}`}>🚀 {t("{n} campaigns running", { n: (ap as any).campaigns || 0 })}</a></h2>
               <span className="muted small">{t("{a}:00 to {b}:00 · max {n}/day · {p} at a time", { a: ap.from, b: ap.to, n: dayMax, p: ap.parallel })}</span>
             </div>
             <div className="kpis" style={{ marginTop: 12, marginBottom: 12 }}>
@@ -115,7 +115,7 @@ export default function Dashboard() {
                 <button className="link small" onClick={async () => { await postJson(`/api/remakes/${r.id}`, { autopilot: "resume" }, "PATCH"); load(); }}>{t("Resume")}</button>
               </div>
             ))}
-            {!ap.on && <p className="muted small" style={{ margin: 0 }}>{t("The Autopilot is off: turn it on in Settings → Autopilot.")}</p>}
+            {!ap.on && <p className="muted small" style={{ margin: 0 }}>{t("No campaign is running:")} <a href="/campaigns">{t("launch one on Campaigns")}</a></p>}
           </div>
         );
       })()}

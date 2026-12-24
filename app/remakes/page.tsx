@@ -19,6 +19,10 @@ export default function RemakesPage() {
   const [autoLinks, setAutoLinks] = useState("");
   const linkCount = autoLinks.split(/[\s,]+/).filter((x) => /^https?:\/\//.test(x)).length;
   const [autoMsg, setAutoMsg] = useState<{ cls: string; text: string } | null>(null);
+  const [camps, setCamps] = useState<{ id: string; name: string; market: string; status: string }[]>([]);
+  const [camp, setCamp] = useState("");
+  const [lastCamp, setLastCamp] = useState("");
+  useEffect(() => { api<{ campaigns: any[] }>("/api/campaigns").then((d) => setCamps(d.campaigns.filter((c) => c.status !== "done"))).catch(() => {}); }, []);
   async function uploadAuto(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -26,8 +30,8 @@ export default function RemakesPage() {
     try {
       const r = await api<{ ids: string[] }>("/api/remakes", { method: "POST", body: new FormData(form) });
       const sk = (r as any).skipped?.length || 0;
-      setAutoMsg({ cls: "ok", text: t("{n} videos added to the Autopilot queue. Follow them on the Dashboard.", { n: r.ids.length }) + (sk ? ` ${t("{n} links were already imported and were skipped.", { n: sk })}` : "") });
-      form.reset(); setAutoFiles([]); setAutoLinks("");
+      setAutoMsg({ cls: "ok", text: t("{n} videos added to the campaign. Follow them on the campaign page.", { n: r.ids.length }) + (sk ? ` ${t("{n} links were already imported and were skipped.", { n: sk })}` : "") });
+      form.reset(); setAutoFiles([]); setAutoLinks(""); setLastCamp((r as any).campaign || "");
     } catch (err: any) { setAutoMsg({ cls: "bad", text: err.message }); }
     finally { setBusy(false); }
   }
@@ -53,8 +57,11 @@ export default function RemakesPage() {
       <form className="panel autopanel" onSubmit={uploadAuto}>
         <input type="hidden" name="autopilot" value="on" />
         <input type="hidden" name="voice_mode" value="elevenlabs" />
-        <h2>🤖 {t("Autopilot: upload many viral videos")}</h2>
-        <p className="muted small">{t("The platform makes them one by one during the day (image, video, check, voice, texts, website) and schedules them on a Facebook page of the country. Nothing to click.")}</p>
+        <div className="row between" style={{ alignItems: "center" }}>
+          <h2 style={{ margin: 0 }}>🚀 {t("Autopilot: add reels to a campaign")}</h2>
+          <a className="btn small" href="/campaigns">＋ {t("New campaign")}</a>
+        </div>
+        <p className="muted small">{t("The campaign makes them one by one with its own settings (pages, reels per day, look, posting, budget) and schedules them on its Facebook pages. Nothing to click.")}</p>
         <label className={`dropzone${autoFiles.length ? " has" : ""}`} style={{ minHeight: 120 }}>
           <input type="file" name="video" multiple accept="video/mp4,video/quicktime,video/webm,.m4v" onChange={(e) => setAutoFiles(Array.from(e.target.files || []).map((f) => f.name))} />
           <span className="dz-ico">📥</span>
@@ -67,10 +74,15 @@ export default function RemakesPage() {
           <span className="muted small">{t("The platform downloads each video and uses the reel's description as the recipe.")}</span>
         </div>
         <div className="row" style={{ gap: 12, marginTop: 14, alignItems: "flex-end" }}>
-          <div className="field" style={{ margin: 0, minWidth: 220 }}><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
-          <button className="primary big" disabled={busy || !(autoFiles.length || linkCount)}>{busy ? t("Uploading…") : t("Add to the Autopilot")}{autoFiles.length + linkCount > 0 ? ` (${autoFiles.length + linkCount})` : ""}</button>
+          <div className="field" style={{ margin: 0, minWidth: 240 }}><label>{t("Campaign")}</label>
+            <select name="campaign" value={camp} onChange={(e) => setCamp(e.target.value)}>
+              <option value="">{t("Default campaign of the country")}</option>
+              {camps.map((c) => <option key={c.id} value={c.id}>{MARKETS[c.market as keyof typeof MARKETS]?.flag || ""} {c.name}{c.status === "paused" ? ` (${t("Paused")})` : ""}</option>)}
+            </select></div>
+          {!camp && <div className="field" style={{ margin: 0, minWidth: 220 }}><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>}
+          <button className="primary big" disabled={busy || !(autoFiles.length || linkCount)}>{busy ? t("Uploading…") : t("Add to the campaign")}{autoFiles.length + linkCount > 0 ? ` (${autoFiles.length + linkCount})` : ""}</button>
         </div>
-        {autoMsg && <div className={`alert ${autoMsg.cls}`} style={{ marginTop: 12, marginBottom: 0 }}>{autoMsg.text} {autoMsg.cls === "ok" && <a href="/dashboard">📊 {t("Dashboard")}</a>}</div>}
+        {autoMsg && <div className={`alert ${autoMsg.cls}`} style={{ marginTop: 12, marginBottom: 0 }}>{autoMsg.text} {autoMsg.cls === "ok" && lastCamp && <a href={`/campaigns/${lastCamp}`}>🚀 {t("Open the campaign")}</a>}</div>}
       </form>
 
       <form className="panel" onSubmit={upload}>

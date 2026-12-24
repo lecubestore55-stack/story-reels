@@ -34,7 +34,7 @@ export const INVITE_STATE = `(CASE WHEN p.admin_accepted_at IS NOT NULL THEN 'ac
    (SELECT CASE WHEN e->>'admin_accepted_at' IS NOT NULL THEN 'accepted' WHEN e->>'admin_invited_at' IS NOT NULL THEN 'invited' END
       FROM page_kits k, jsonb_array_elements(k.pages) e WHERE e->>'fb_page_id' = p.id::text LIMIT 1) END)`;
 export const LOCKED_MSG = "This page is not connected yet: you can post on it once the admin accepts the invitation and connects it";
-export const POST_AUTO = `((x.auto_publish OR ${PAGE_AUTO}) AND ${PAGE_CONNECTED})`;
+export const POST_AUTO = `((x.auto_publish OR ${PAGE_AUTO}) AND NOT x.by_hand AND ${PAGE_CONNECTED})`;
 
 /** Save the pages a person manages (with their page tokens). Existing pages are matched by Facebook id, then by name. */
 export async function importPages(userToken: string, alreadyLong = false) {
@@ -136,15 +136,16 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
 }
 
 /** Schedule an automatic post. Returns the time it will go out. */
-export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string, maxPerDay?: number) {
+export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string, maxPerDay?: number,
+  opts: { autoPublish?: boolean; byHand?: boolean; linkViews?: number | null } = {}) {
   const p = await pageOf(pageId);
   if (p.paused_at) throw new MetaError(`The page "${p.name}" is paused (${p.paused_reason || "low views"}). Choose another page or resume it on the Dashboard.`);
   const r = await getRemake(remakeId);
   if (!r.final_path && !r.video_path) throw new MetaError("Make the video first");
   if (!r.caption) throw new MetaError("The Facebook description is not written yet");
   const at = await freeSlot(pageId, wanted ? new Date(wanted) : new Date(), undefined, maxPerDay);
-  await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, posted_by, status, scheduled_at) VALUES ($1,$2,$3,$4,'scheduled',$5)`,
-    [remakeId, pageId, p.name, uid, at.toISOString()]);
+  await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, posted_by, status, scheduled_at, auto_publish, by_hand, link_views) VALUES ($1,$2,$3,$4,'scheduled',$5,$6,$7,$8)`,
+    [remakeId, pageId, p.name, uid, at.toISOString(), !!opts.autoPublish, !!opts.byHand, opts.linkViews ?? null]);
   return at;
 }
 
@@ -212,7 +213,7 @@ export async function setViewsByHand(postId: string, plays: number) {
   if (!Number.isFinite(n) || n < 0 || n > 2_000_000_000) throw new MetaError("Type the number of views", undefined, 400);
   await q(
     `UPDATE remake_posts x SET plays=$2, plays_checked_at=now(),
-            link_state = CASE WHEN x.link_posted_at IS NULL AND $2 >= COALESCE(p.threshold, 10000) THEN 'pending' ELSE x.link_state END
+            link_state = CASE WHEN x.link_posted_at IS NULL AND $2 >= COALESCE(x.link_views, p.threshold, 10000) THEN 'pending' ELSE x.link_state END
        FROM fb_pages p WHERE x.id::text=$1 AND p.id = x.page_id AND x.status IN ('published','manual')`, [postId, n]);
 }
 
@@ -220,7 +221,7 @@ export async function setViewsByHand(postId: string, plays: number) {
 /** The agent sends this one reel with the Meta app now, instead of posting it by hand. */
 export async function publishAutoNow(postId: string) {
   const ok = await one<{ id: string }>(
-    `UPDATE remake_posts x SET auto_publish=true, status='scheduled', scheduled_at=GREATEST(x.scheduled_at, now()), attempts=0, error=NULL
+    `UPDATE remake_posts x SET auto_publish=true, by_hand=false, status='scheduled', scheduled_at=GREATEST(x.scheduled_at, now()), attempts=0, error=NULL
        FROM fb_pages p WHERE p.id = x.page_id AND x.id::text=$1 AND x.status IN ('scheduled','failed') AND ${PAGE_CONNECTED} RETURNING x.id`, [postId]);
   if (!ok) throw Object.assign(new Error("Connect this page to Facebook first (Dashboard → Facebook pages)"), { status: 400 });
 }
@@ -316,7 +317,7 @@ async function trackViews() {
            AND (x2.plays_checked_at IS NULL OR x2.plays_checked_at < now() - interval '55 minutes')
          ORDER BY x2.plays_checked_at NULLS FIRST LIMIT 25 FOR UPDATE OF x2 SKIP LOCKED)
         AND p.id = x.page_id
-      RETURNING x.*, p.token, p.threshold, p.auto_link, ${POST_AUTO} AS page_auto`,
+      RETURNING x.*, p.token, COALESCE(x.link_views, p.threshold, 10000) AS threshold, p.auto_link, ${POST_AUTO} AS page_auto`,
   );
   for (const x of rows) {
     try {

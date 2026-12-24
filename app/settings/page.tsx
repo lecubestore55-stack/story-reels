@@ -218,10 +218,10 @@ export default function SettingsPage() {
       </div>
 
       <div className="panel">
-        <div className="panel-head"><h2>Autopilot</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
+        <div className="panel-head"><h2>Autopilot: defaults for new campaigns</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <p className="muted small">Videos uploaded with "Add to the Autopilot" go through every step by themselves (plan, image, video, AI check, voice, Facebook text, website recipe, WordPress) and get scheduled on the connected Facebook page of their country with the fewest reels. A video the AI check finds bad is made again once; if it is still bad, it stops and waits for you.</p>
         {(() => { const a = s.autopilot; const set = (x: Partial<S["autopilot"]>) => setS({ ...s, autopilot: { ...a, ...x } }); return (<>
-          <label className="check" style={{ marginBottom: 12 }}><input type="checkbox" checked={a.on} onChange={(e) => set({ on: e.target.checked })} /> <b>Autopilot on</b></label>
+          <p className="small" style={{ marginBottom: 12 }}>The Autopilot now runs by campaign: each campaign has its own pages, hours, reels per day, look, posting and budget, and is launched or paused on its own. <a href="/campaigns">🚀 Campaigns →</a> The values below are what a new campaign starts with.</p>
           <div className="grid g4">
             <div className="field"><label>Starts new reels from (hour)</label><input type="number" min={0} max={23} value={a.from} onChange={(e) => set({ from: Number(e.target.value) })} /></div>
             <div className="field"><label>Until (hour)</label><input type="number" min={1} max={24} value={a.to} onChange={(e) => set({ to: Number(e.target.value) })} /></div>

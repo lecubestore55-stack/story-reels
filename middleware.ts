@@ -5,6 +5,7 @@ const PUBLIC = (p: string) => p.startsWith("/flags/") || p === "/icon.svg" || p 
 // What an agent may open: Muse remakes only (plus its files and own account info).
 const AGENT_OK = (p: string) =>
   p === "/remakes" || p.startsWith("/remakes/") || p.startsWith("/api/remakes") || p.startsWith("/api/files/") ||
+  p === "/campaigns" || p.startsWith("/campaigns/") || p.startsWith("/api/campaigns") ||
   p === "/sites" || p.startsWith("/api/sites") ||
   p === "/to-post" || p.startsWith("/api/to-post") ||
   p === "/usage" || p === "/api/usage/summary" ||

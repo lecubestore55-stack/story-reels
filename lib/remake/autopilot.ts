@@ -8,6 +8,7 @@ import { getIntegrations, type Integrations } from "@/lib/settings";
 import { pokeSite, usableSites } from "@/lib/wpSites";
 import { getRemake, setRemake, type RemakeRow } from "./store";
 import { PAGE_LOCKED, freeSlot, schedulePost } from "./fbAuto";
+import { campaignStats, defaultConfig, getCampaign, reelFields, type Campaign, type CampaignConfig } from "./campaigns";
 
 const MAX_TRIES = 3;
 /** A page the Autopilot can post on: connected, token working, not paused. */
@@ -37,16 +38,18 @@ async function attempt(r: RemakeRow, step: string, start: () => Promise<void>) {
 
 /** The active page of this country with the fewest reels in the last 24 h, where this video was never posted. */
 // A reel goes only on its owner's pages: an agent's own pages, or for the admin's reels the pages no agent owns.
-async function pickPage(r: { market: string; source_hash: string | null; owner_id?: string | null }, exceptPage?: string) {
+// A campaign with chosen pages posts only on those pages.
+async function pickPage(r: { market: string; source_hash: string | null; owner_id?: string | null }, exceptPage?: string, only: string[] = []) {
   return one<{ id: string; name: string }>(
     `SELECT p.id, p.name FROM fb_pages p
       WHERE p.market = $1 AND ${ACTIVE} AND NOT ${PAGE_LOCKED} AND ($3::uuid IS NULL OR p.id <> $3)
+        AND (cardinality($5::text[]) = 0 OR p.id::text = ANY($5::text[]))
         AND (CASE WHEN COALESCE($4, 'admin') = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $4 END)
         AND NOT EXISTS (SELECT 1 FROM remake_posts x JOIN remakes o ON o.id = x.remake_id
                          WHERE x.page_id = p.id AND $2::text IS NOT NULL AND o.source_hash = $2)
       ORDER BY (SELECT count(*) FROM remake_posts x WHERE x.page_id = p.id AND COALESCE(x.scheduled_at, x.posted_at) > now() - interval '1 day'),
                (SELECT max(COALESCE(x.scheduled_at, x.posted_at)) FROM remake_posts x WHERE x.page_id = p.id) NULLS FIRST
-      LIMIT 1`, [r.market, r.source_hash, exceptPage || null, r.owner_id || "admin"]);
+      LIMIT 1`, [r.market, r.source_hash, exceptPage || null, r.owner_id || "admin", only]);
 }
 
 /** WordPress site for this country that the remake's owner may use. */
@@ -56,10 +59,17 @@ async function pickSite(s: Integrations, r: RemakeRow) {
 }
 
 /** Look at one running remake and start what is missing. */
+/** The settings this reel follows: its campaign's, or the Settings defaults for a reel started by hand. */
+async function configOf(r: RemakeRow): Promise<CampaignConfig> {
+  const cid = (r as any).campaign_id as string | null;
+  return (cid && (await getCampaign(cid))?.config) || (await defaultConfig());
+}
+
 async function advance(s: Integrations, id: string) {
   if (await busy(id)) return;
   const r = await getRemake(id);
   if (r.autopilot !== "running") return;
+  const cfg = await configOf(r);
   const p: any = r.plan;
 
   // A reel link: wait for the download (the import job), stop if it failed.
@@ -90,8 +100,7 @@ async function advance(s: Integrations, id: string) {
   if (!r.caption) return attempt(r, "facebook text", () => enqueueRemake("remake_caption", id).then(() => {}));
   if (!p.website_recipe) return attempt(r, "website recipe", () => enqueueRemake("remake_recipe", id).then(() => {}));
 
-  const a = s.autopilot;
-  if (a.website) {
+  if (cfg.website) {
     const site = await pickSite(s, r);
     if (site && r.wp?.state !== "done") {
       if (r.wp?.state === "queued") {
@@ -108,7 +117,7 @@ async function advance(s: Integrations, id: string) {
     }
   }
 
-  if (!a.facebook) return setRemake(id, { autopilot: "done", auto_note: "Ready (Facebook posting is off in Autopilot settings)" });
+  if (!cfg.facebook) return setRemake(id, { autopilot: "done", auto_note: "Ready (Facebook posting is off in this campaign)" });
   const posts = await q(`SELECT 1 FROM remake_posts WHERE remake_id=$1`, [id]);
   if (posts.length) return setRemake(id, { autopilot: "done", auto_note: "Scheduled on Facebook" });
   if (r.source_hash) {
@@ -116,45 +125,64 @@ async function advance(s: Integrations, id: string) {
       `SELECT x.page_name FROM remake_posts x JOIN remakes o ON o.id = x.remake_id WHERE o.source_hash=$1 AND o.id <> $2 LIMIT 1`, [r.source_hash, id]);
     if (dup) return stop(id, `The same original video is already on the page "${dup.page_name}": not posted again.`);
   }
-  const page = await pickPage(r);
-  if (!page) return stop(id, `No active Facebook page of yours for this country (${r.market.toUpperCase()}). The admin can give you a page on the Dashboard.`);
+  const page = await pickPage(r, undefined, cfg.pages);
+  if (!page) return stop(id, cfg.pages.length ? `None of the campaign's pages can take this reel (paused, waiting for the admin, or it already has this video).`
+    : `No active Facebook page of yours for this country (${r.market.toUpperCase()}). The admin can give you a page on the Dashboard.`);
   try {
-    const at = await schedulePost(id, page.id, r.owner_id, undefined, s.autopilot.perPage);
+    const at = await schedulePost(id, page.id, r.owner_id, undefined, cfg.perPage,
+      { autoPublish: cfg.posting === "auto", byHand: cfg.posting === "hand", linkViews: cfg.linkViews });
     await setRemake(id, { autopilot: "done", auto_note: `Scheduled on ${page.name}: ${at.toISOString()}` });
   } catch (e: any) {
     await stop(id, `Facebook: ${e.message}`);
   }
 }
 
-/** Start new waiting remakes within the limits. */
-async function startNew(s: Integrations) {
-  const a = s.autopilot;
+/** Each running campaign starts its waiting reels within its own limits (hours, pages × reels per day, at the same time, budget). */
+async function startCampaigns() {
+  const cs = await q<Campaign>(`SELECT * FROM campaigns WHERE status='running' AND EXISTS (SELECT 1 FROM remakes r WHERE r.campaign_id = campaigns.id AND r.autopilot IN ('waiting','running'))`);
+  for (const raw of cs) {
+    const c = (await getCampaign(raw.id))!;
+    const note = await startCampaign(c).catch((e) => `error: ${e.message}`);
+    if (note !== c.note) await q(`UPDATE campaigns SET note=$2 WHERE id=$1`, [c.id, note]);
+  }
+}
+
+/** Starts what this campaign may start now; returns why it waits (or null). */
+async function startCampaign(c: Campaign): Promise<string | null> {
+  const a = c.config;
+  if (a.startAt && Date.parse(a.startAt) > Date.now()) return `Starts on ${a.startAt.slice(0, 16).replace("T", " ")}`;
   const { hour } = localNow(a.tz);
   const open = a.from < a.to ? hour >= a.from && hour < a.to : hour >= a.from || hour < a.to;
-  if (!open) return;
-  const st = await one<{ running: number; today: number; cost: number }>(
-    `SELECT (SELECT count(*)::int FROM remakes WHERE autopilot='running') AS running,
-            (SELECT count(*)::int FROM remakes WHERE auto_started_at >= date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1) AS today,
-            (SELECT COALESCE(sum(e.cost_usd), 0)::float FROM usage_events e JOIN remakes r ON r.id = e.remake_id
-              WHERE r.autopilot IS NOT NULL AND e.created_at >= date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1) AS cost`, [a.tz]);
-  if (!st) return;
-  if (a.budgetUsd > 0 && st.cost >= a.budgetUsd) return;
-  let free = Math.min(a.parallel - st.running, a.perDay > 0 ? a.perDay - st.today : Infinity);
-  // Each country makes as many reels a day as its active pages can post (pages × reels per page).
-  // The other videos wait for the next day.
-  const open_markets = a.facebook ? (await capacity(a.tz, a.perPage)).filter((c) => c.left > 0).map((c) => c.market) : null;
-  while (free-- > 0) {
-    const r = await one<{ id: string; market: string }>(
-      `UPDATE remakes SET autopilot='running', auto_started_at=now(), auto_note='starting…'
-        WHERE id = (SELECT id FROM remakes WHERE autopilot='waiting' AND ($1::text[] IS NULL OR market = ANY($1))
-                     ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id, market`, [open_markets]);
-    if (!r) return;
-    console.log(`[autopilot] start ${r.id} (${r.market})`);
-    if (open_markets) {
-      const left = (await capacity(a.tz, a.perPage)).find((c) => c.market === r.market)?.left || 0;
-      if (left <= 0) open_markets.splice(open_markets.indexOf(r.market), 1);
-    }
+  const st = (await campaignStats([c.id], a.tz))[c.id];
+  if (!st) return null;
+  if (a.budgetTotal > 0 && st.cost >= a.budgetTotal) {
+    await q(`UPDATE campaigns SET status='paused' WHERE id=$1`, [c.id]);
+    return `Paused: total budget reached ($${st.cost.toFixed(2)} of $${a.budgetTotal})`;
   }
+  if (a.budgetDay > 0 && st.cost_today >= a.budgetDay) return `Daily budget reached ($${st.cost_today.toFixed(2)}): continues tomorrow`;
+  if (!open) return `Outside the hours (${a.from}:00–${a.to}:00)`;
+  // Reels a day = active pages of the campaign × reels per page.
+  let room = Infinity;
+  if (a.facebook) {
+    const pages = await one<{ n: number }>(
+      `SELECT count(*)::int AS n FROM fb_pages p WHERE p.market = $1 AND ${ACTIVE} AND NOT ${PAGE_LOCKED}
+          AND (CASE WHEN $2 = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $2 END)
+          AND (cardinality($3::text[]) = 0 OR p.id::text = ANY($3::text[]))`, [c.market, c.owner_id, a.pages]);
+    if (!pages?.n) return "No active Facebook page for this campaign";
+    room = pages.n * a.perPage - st.today;
+    if (room <= 0) return `Today's reels are all started (${pages.n} pages × ${a.perPage}): continues tomorrow`;
+  }
+  let free = Math.min(a.parallel - st.running, room);
+  if (free <= 0) return null;
+  while (free-- > 0) {
+    const r = await one<{ id: string }>(
+      `UPDATE remakes SET autopilot='running', auto_started_at=now(), auto_note='starting…'
+        WHERE id = (SELECT id FROM remakes WHERE campaign_id=$1 AND autopilot='waiting' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`, [c.id]);
+    if (!r) break;
+    await setRemake(r.id, reelFields(a));
+    console.log(`[campaign] ${c.name}: start ${r.id}`);
+  }
+  return null;
 }
 
 /** Per country: active pages, reels a day they can take, reels started today, and what is left. */
@@ -206,7 +234,7 @@ async function pageHealth(s: Integrations) {
 export async function autopilotTick() {
   const s = await getIntegrations();
   await pageHealth(s).catch((e) => console.error(`[health] ${e.message}`));
-  if (s.autopilot.on) await startNew(s).catch((e) => console.error(`[autopilot] start: ${e.message}`));
+  await startCampaigns().catch((e) => console.error(`[campaigns] start: ${e.message}`));
   // Running remakes keep going even outside the hours (a started reel is finished).
   for (const r of await q<{ id: string }>(`SELECT id FROM remakes WHERE autopilot='running' ORDER BY auto_started_at LIMIT 20`)) {
     await advance(s, r.id).catch((e) => console.error(`[autopilot] ${r.id}: ${e.message}`));

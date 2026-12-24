@@ -32,7 +32,10 @@ export const GET = route(async (req: Request) => {
     viewsProfile: await viewsProfile(),
     adminLinks: Object.fromEntries((await getIntegrations()).pageAdmins.map((a) => [a.name.toLowerCase(), a.url || ""])),
     pages: await listPages(u),
-    autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz, (await getIntegrations()).autopilot.perPage)) },
+    autopilot: { ...(await getIntegrations()).autopilot, ...(await autopilotStatus((await getIntegrations()).autopilot.tz, (await getIntegrations()).autopilot.perPage)),
+      // The Autopilot is "on" while a campaign of this user (all campaigns for the admin) is running.
+      on: !!(await q(`SELECT 1 FROM campaigns WHERE status='running' AND ($1 = 'admin' OR owner_id = $2) LIMIT 1`, [u.role, u.uid])).length,
+      campaigns: (await q<{ n: number }>(`SELECT count(*)::int AS n FROM campaigns WHERE status='running' AND ($1 = 'admin' OR owner_id = $2)`, [u.role, u.uid]))[0]?.n || 0 },
     agents: u.role === "admin" ? await q(`SELECT id, username FROM users ORDER BY username`) : [],
     profiles: u.role === "admin" ? await q(`SELECT name, synced_at, error FROM fb_profiles ORDER BY name`) : [],
     rows: rows.map((r) => ({ ...r, thumb: fileUrl(r.reference_path), video_url: fileUrl(r.final_path || r.video_path), final_path: undefined, video_path: undefined, reference_path: undefined })),

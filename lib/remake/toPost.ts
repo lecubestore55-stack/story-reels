@@ -28,7 +28,7 @@ export async function toPostList(u: CurrentUser) {
       ORDER BY x.plays DESC NULLS LAST LIMIT 100`, [u.role, u.uid]);
   const posted = await q<any>(
     `SELECT x.id, x.remake_id, x.page_name, x.reel_url, x.plays, x.plays_checked_at, x.posted_at, r.title, p.market,
-            COALESCE(p.threshold, 10000) AS threshold, (p.token IS NOT NULL AND p.token_error IS NULL) AS connected
+            COALESCE(x.link_views, p.threshold, 10000) AS threshold, (p.token IS NOT NULL AND p.token_error IS NULL) AS connected
        FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.status IN ('published','manual') AND x.link_posted_at IS NULL AND x.link_state IS DISTINCT FROM 'pending'
         AND x.posted_at > now() - make_interval(days => COALESCE(p.track_days, 3))

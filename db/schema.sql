@@ -310,3 +310,38 @@ ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS admin_profile text;   -- profile t
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS admin_invited_at timestamptz;   -- the agent says he sent the admin invitation
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS admin_accepted_at timestamptz;  -- the admin accepted it
 ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS post_mode text;      -- 'api' = the Meta app posts, 'manual' = by hand, NULL = Settings default
+
+-- ---------------------------------------------------------------- campaigns (the Autopilot)
+-- A campaign = a list of reels + its own settings (pages, reels per day, hours, look of the reel, posting, budget).
+-- status: running | paused | done.  config: see lib/remake/campaigns.ts (CampaignConfig).
+CREATE TABLE IF NOT EXISTS campaigns (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  owner_id text NOT NULL,
+  market text NOT NULL,
+  status text NOT NULL DEFAULT 'paused',
+  note text,
+  config jsonb NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  started_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS campaigns_owner_idx ON campaigns(owner_id, created_at DESC);
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS campaign_id uuid REFERENCES campaigns(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS remakes_campaign_idx ON remakes(campaign_id, autopilot);
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_views integer;   -- the campaign's "link after X views" (NULL = the page's goal)
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS by_hand boolean NOT NULL DEFAULT false;  -- the campaign posts by hand: the Meta app never publishes it
+
+-- One time: the reels already in the old Autopilot go in a "Default" campaign per owner and country.
+DO $$
+DECLARE on_ boolean;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'mig_campaigns_v1') THEN
+    SELECT COALESCE((value->'autopilot'->>'on')::boolean, false) INTO on_ FROM app_settings WHERE key = 'integrations';
+    INSERT INTO campaigns (name, owner_id, market, status, started_at)
+      SELECT 'Default ' || upper(market), owner_id, market, CASE WHEN COALESCE(on_, false) THEN 'running' ELSE 'paused' END, now()
+        FROM (SELECT DISTINCT owner_id, market FROM remakes WHERE autopilot IN ('waiting','running','stopped') AND campaign_id IS NULL AND owner_id IS NOT NULL) t;
+    UPDATE remakes r SET campaign_id = c.id FROM campaigns c
+     WHERE r.campaign_id IS NULL AND r.autopilot IN ('waiting','running','stopped') AND c.owner_id = r.owner_id AND c.market = r.market AND c.name = 'Default ' || upper(r.market);
+    INSERT INTO app_settings (key, value) VALUES ('mig_campaigns_v1', 'true'::jsonb);
+  END IF;
+END $$;

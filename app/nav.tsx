@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useT } from "./i18n";
 
 const TABS = [
+  { group: "Create", href: "/campaigns", icon: "🚀", label: "Campaigns", match: (p: string) => p.startsWith("/campaigns") },
   { group: "Create", href: "/remakes", icon: "🎬", label: "Muse remakes", match: (p: string) => p.startsWith("/remakes") },
   { group: "Create", href: "/", icon: "📖", label: "Stories", match: (p: string) => p === "/" || p.startsWith("/references") },
   { group: "Create", href: "/recipes", icon: "🍰", label: "Recipe reels", match: (p: string) => p === "/recipes" },
@@ -19,7 +20,7 @@ const TABS = [
   { group: "Account", href: "/settings", icon: "⚙️", label: "Settings", match: (p: string) => p.startsWith("/settings") },
   { group: "Account", href: "/guide", icon: "❓", label: "Guide", match: (p: string) => p.startsWith("/guide") },
 ];
-const AGENT_TABS = new Set(["/dashboard", "/fb-pages", "/to-post", "/remakes", "/sites", "/pages-kit", "/usage", "/guide"]);
+const AGENT_TABS = new Set(["/campaigns", "/dashboard", "/fb-pages", "/to-post", "/remakes", "/sites", "/pages-kit", "/usage", "/guide"]);
 
 export function Tabs() {
   const t = useT();
