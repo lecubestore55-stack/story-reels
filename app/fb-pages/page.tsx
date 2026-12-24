@@ -6,7 +6,7 @@ import { AdminProfileChip, Flag, api, kfmt, postJson } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
-interface Page { locked: boolean; invite_state: string | null; post_mode: string | null; auto_on: boolean; admin_profile: string | null; paused_at: string | null; paused_reason: string | null; avg_views: number | null; connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
+interface Page { created_at: string; today?: number; locked: boolean; invite_state: string | null; post_mode: string | null; auto_on: boolean; admin_profile: string | null; paused_at: string | null; paused_reason: string | null; avg_views: number | null; connected_by: string | null; token_error: string | null; id: string; name: string; market: string; url: string | null; posts: number; viral: number; created_by: string; connected: boolean; auto_link: boolean; threshold: number; max_per_day: number; gap_minutes: number; track_days: number; scheduled: number }
 interface Data { profiles?: { name: string; synced_at: string | null; error: string | null }[]; adminLinks?: Record<string, string>; viewsProfile: { name: string; url: string } | null; role: string; pages: Page[]; agents: { id: string; username: string }[] }
 
 const mLabel = (k: string) => { const d = (MARKETS as any)[k]; return d ? `${d.flag} ${d.label}` : k.toUpperCase(); };
@@ -27,6 +27,9 @@ export default function FbPages() {
   const [filter, setFilter] = useState<"" | Kind>("");
   const [q, setQ] = useState("");
   const [market, setMarket] = useState("");
+  const [agentF, setAgentF] = useState("");
+  const [sort, setSort] = useState<"new" | "name" | "today" | "views">("new");
+  const [typing, setTyping] = useState(false); // the search box stays read-only until clicked, so the browser never fills it with a username
   const [np, setNp] = useState({ name: "", market: "pl", url: "" });
   const [tok, setTok] = useState("");
 
@@ -49,8 +52,20 @@ export default function FbPages() {
 
   if (!d) return msg ? <div className="alert bad">{msg.text}</div> : <p className="muted">{t("Loading…")}</p>;
   const admin = d.role === "admin";
-  const counts = (k: Kind) => d.pages.filter((p) => kindOf(p) === k).length;
-  const shown = d.pages.filter((p) => (!filter || kindOf(p) === filter) && (!market || p.market === market) && (!q || p.name.toLowerCase().includes(q.toLowerCase())));
+  const agentName = (p: Page) => d.agents.find((a) => a.id === p.created_by)?.username || "admin";
+  const needle = q.trim().toLowerCase();
+  const match = (p: Page) => !needle || [p.name, agentName(p), p.connected_by, p.admin_profile].some((x) => String(x || "").toLowerCase().includes(needle));
+  const base = d.pages.filter((p) => (!market || p.market === market) && (!agentF || agentName(p) === agentF) && match(p));
+  const counts = (k: Kind) => base.filter((p) => kindOf(p) === k).length;
+  const sorters: Record<typeof sort, (a: Page, b: Page) => number> = {
+    new: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
+    name: (a, b) => a.name.localeCompare(b.name),
+    today: (a, b) => (b.today || 0) - (a.today || 0),
+    views: (a, b) => (b.avg_views || 0) - (a.avg_views || 0),
+  };
+  const shown = base.filter((p) => !filter || kindOf(p) === filter).sort(sorters[sort]);
+  const filtered = !!(filter || market || agentF || needle);
+  const clear = () => { setFilter(""); setMarket(""); setAgentF(""); setQ(""); };
   const markets = MARKET_KEYS.filter((k) => d.pages.some((p) => p.market === k));
 
   return (
@@ -73,18 +88,26 @@ export default function FbPages() {
       {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
 
       <div className="fbp-tabs">
-        <button className={!filter ? "on" : ""} onClick={() => setFilter("")}>{t("All")} <b>{d.pages.length}</b></button>
+        <button className={!filter ? "on" : ""} onClick={() => setFilter("")}>{t("All")} <b>{base.length}</b></button>
         {(["auto", "hand", "wait", "fix", "paused"] as Kind[]).filter((k) => k !== "fix" && k !== "paused" || counts(k)).map((k) => (
           <button key={k} className={`${filter === k ? "on" : ""} k-${k}`} onClick={() => setFilter(filter === k ? "" : k)}>{KIND[k].icon} {t(KIND[k].label)} <b>{counts(k)}</b></button>
         ))}
         <span className="fbp-filters">
-          {markets.length > 1 && <select value={market} onChange={(e) => setMarket(e.target.value)}><option value="">{t("All countries")}</option>{markets.map((k) => <option key={k} value={k}>{mLabel(k)}</option>)}</select>}
-          <input type="search" dir="auto" placeholder={t("Search a page")} value={q} onChange={(e) => setQ(e.target.value)} />
+          {markets.length > 1 && <select value={market} onChange={(e) => setMarket(e.target.value)}><option value="">{t("All countries")}</option>{markets.map((k) => <option key={k} value={k}>{mLabel(k)} ({d.pages.filter((p) => p.market === k).length})</option>)}</select>}
+          {admin && d.agents.length > 0 && <select value={agentF} onChange={(e) => setAgentF(e.target.value)}><option value="">{t("All agents")}</option><option value="admin">admin</option>{d.agents.map((a) => <option key={a.id} value={a.username}>👤 {a.username}</option>)}</select>}
+          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} title={t("Sort")}>
+            <option value="new">🆕 {t("Newest first")}</option><option value="name">🔤 {t("Name")}</option><option value="today">📅 {t("Most reels today")}</option><option value="views">👁 {t("Most views")}</option>
+          </select>
+          <input type="search" name="fbp-search" autoComplete="off" readOnly={!typing} onFocus={() => setTyping(true)} dir="auto" placeholder={`🔍 ${t("Search a page")}`} value={q} onChange={(e) => setQ(e.target.value)} />
         </span>
       </div>
 
       {d.pages.length === 0 && <div className="panel"><p className="muted" style={{ margin: 0 }}>{t("No page yet.")} {t("Add your first page below, or create one on New pages.")} <a href="/pages-kit">🧩 {t("New pages")}</a></p></div>}
 
+      {d.pages.length > 0 && shown.length === 0 && (
+        <div className="panel fbp-empty"><span>{t("No page matches these filters.")}</span><button onClick={clear}>✕ {t("Clear the filters")}</button></div>
+      )}
+      {filtered && shown.length > 0 && <p className="muted small" style={{ margin: "-6px 0 10px" }}>{t("{n} of {m} pages", { n: shown.length, m: d.pages.length })} · <button className="link small" onClick={clear}>{t("Clear the filters")}</button></p>}
       <div className="fbp-grid">
         {shown.map((p) => {
           const k = kindOf(p);
@@ -100,6 +123,7 @@ export default function FbPages() {
                   <span className="muted small">{[admin ? (agent ? `👤 ${agent}` : t("Admin page")) : "", p.connected_by ? `ⓕ ${p.connected_by}` : ""].filter(Boolean).join(" · ") || mLabel(p.market)}</span>
                 </div>
                 {p.url && <a className="fbp-open" href={p.url} target="_blank" rel="noreferrer" title={t("Open the page")}>↗</a>}
+                {Date.now() - new Date(p.created_at).getTime() < 2 * 86400_000 && <span className="fbp-new">{t("New")}</span>}
                 <span className={`fbp-badge k-${k}`}>{KIND[k].icon} {t(KIND[k].label)}</span>
               </header>
 
