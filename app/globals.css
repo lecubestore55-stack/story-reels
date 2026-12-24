@@ -754,3 +754,5 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .fbp-filters { flex-wrap: wrap; }
 .fbp-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .fbp-new { flex: none; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: var(--accent, #c8f031); color: #111; }
+
+.desc-edit textarea { width: 100%; font: inherit; line-height: 1.55; padding: 12px; border-radius: 14px; }

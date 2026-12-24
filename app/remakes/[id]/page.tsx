@@ -386,7 +386,7 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
             </li>
             <li>
               <div className="row between"><b>{t("Post the final video with this description")}</b>{r.reel_description && <Copy big text={r.reel_description} label={t("Copy description")} />}</div>
-              {r.reel_description ? <pre dir="auto" className="pre box">{r.reel_description}</pre>
+              {r.reel_description ? <DescriptionEditor r={r} onSaved={reload} />
                 : <p className="muted small">{busy ? t("Being written…") : <button className="link" onClick={() => run("caption")}>{t("Write it now")}</button>}</p>}
             </li>
             <li>
@@ -493,6 +493,42 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
           ? <a className="btn primary big" href={next.href}>⬇ {t(next.label)}</a>
           : <button className="primary big" disabled={busy} onClick={next.go}>{t(next.label)} {t.lang === "ar" ? "←" : "→"}</button>)}
       </div>
+    </div>
+  );
+}
+
+/** The reel description, editable before posting. Saved on the remake: To post and the Meta app use the edited text. */
+function DescriptionEditor({ r, onSaved }: { r: any; onSaved: () => void }) {
+  const t = useT();
+  const [edit, setEdit] = useState(false);
+  const [text, setText] = useState(r.reel_description as string);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = async (v: string) => {
+    setBusy(true); setErr("");
+    try { await postJson(`/api/remakes/${r.id}`, { reel_description: v }, "PATCH"); setEdit(false); onSaved(); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  if (!edit) return (
+    <>
+      <pre dir="auto" className="pre box">{r.reel_description}</pre>
+      <div className="row" style={{ gap: 12, marginTop: 6 }}>
+        <button className="link small" onClick={() => { setText(r.reel_description); setEdit(true); }}>✏️ {t("Edit the description")}</button>
+        {r.reel_description_edited && <><span className="muted small">✓ {t("edited by hand")}</span><button className="link small" disabled={busy} onClick={() => save("")}>↺ {t("Back to the written one")}</button></>}
+      </div>
+    </>
+  );
+  return (
+    <div className="desc-edit">
+      <textarea dir="auto" rows={Math.min(16, Math.max(6, text.split("\n").length + 2))} value={text} onChange={(e) => setText(e.target.value)} maxLength={2200} />
+      <div className="row between" style={{ marginTop: 6 }}>
+        <span className="muted small">{text.length} / 2200</span>
+        <span className="row" style={{ gap: 8 }}>
+          <button onClick={() => setEdit(false)} disabled={busy}>{t("Cancel")}</button>
+          <button className="primary" onClick={() => save(text)} disabled={busy || !text.trim()}>{busy ? t("Saving…") : t("Save")}</button>
+        </span>
+      </div>
+      {err && <p className="bad small">{err}</p>}
     </div>
   );
 }

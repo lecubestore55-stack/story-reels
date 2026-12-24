@@ -58,6 +58,7 @@ async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser
     first_comment: r.plan?.facebook ? firstComment(r.market, r.plan.facebook.comment_tease, articleUrl) : null,
     // Written after the video is generated: short description + first comment with ingredients.
     reel_description: r.caption ? captionDescription(r.caption) : null,
+    reel_description_edited: !!(r.caption as any)?.custom_description,
     reel_comment: r.caption ? captionComment(r.market, r.caption) : null,
     reel_link_comment: r.caption ? captionLinkComment(r.market, r.caption, articleUrl) : null,
   };
@@ -95,6 +96,8 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
     if (url && !/^https?:\/\//i.test(url)) return fail("The recipe link must start with http:// or https://");
     fields.recipe_url = url || null;
   }
+  // Reel description edited before posting (empty = back to the written one).
+  if (typeof b.reel_description === "string" && r.caption) fields.caption = { ...r.caption, custom_description: b.reel_description.trim().slice(0, 2200) || null };
   if (r.plan) {
     const plan: any = { ...r.plan };
     for (const k of ["reference_image_prompt", "video_prompt", "voice_text", "secret", "article_url"]) if (typeof b[k] === "string") plan[k] = b[k];

@@ -35,7 +35,9 @@ export function description(f: { title: string; body: string; ingredients: strin
 /** Strip emoji from model text (the reel description must have none). */
 export const noEmoji = (s: string) => s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2B00}-\u{2BFF}]/gu, "").replace(/[ \t]{2,}/g, " ").trim();
 
-export function captionDescription(c: { description: string; cta: string; hashtags: string[] }): string {
+export function captionDescription(c: { description: string; cta: string; hashtags: string[]; custom_description?: string | null }): string {
+  // Edited by hand before posting: used as it is (by hand and by the Meta app).
+  if (c.custom_description?.trim()) return c.custom_description.trim();
   const tags = c.hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`).replace(/\s+/g, "")).join(" ");
   return [noEmoji(c.description), noEmoji(c.cta), tags].filter(Boolean).join("\n\n");
 }
