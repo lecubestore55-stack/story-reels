@@ -195,7 +195,7 @@ export default function SettingsPage() {
       {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
 
       <div className="panel">
-        <h2>API keys</h2>
+        <div className="panel-head"><h2>API keys</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <div className="grid g2">
           <div className="field">
             <label>kie.ai API key {s.hasKie && <span className="muted">(saved: {s.kieApiKey})</span>}</label>
@@ -218,7 +218,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="panel">
-        <h2>Autopilot</h2>
+        <div className="panel-head"><h2>Autopilot</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <p className="muted small">Videos uploaded with "Add to the Autopilot" go through every step by themselves (plan, image, video, AI check, voice, Facebook text, website recipe, WordPress) and get scheduled on the connected Facebook page of their country with the fewest reels. A video the AI check finds bad is made again once; if it is still bad, it stops and waits for you.</p>
         {(() => { const a = s.autopilot; const set = (x: Partial<S["autopilot"]>) => setS({ ...s, autopilot: { ...a, ...x } }); return (<>
           <label className="check" style={{ marginBottom: 12 }}><input type="checkbox" checked={a.on} onChange={(e) => set({ on: e.target.checked })} /> <b>Autopilot on</b></label>
@@ -244,7 +244,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="panel">
-        <h2>Reel links: download cookies (optional)</h2>
+        <div className="panel-head"><h2>Reel links: download cookies (optional)</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <p className="muted small">Public reels download without anything. If Facebook or Instagram asks to log in for some reels, paste a cookies.txt file here (Netscape format, exported with a browser extension such as "Get cookies.txt"). Use a separate account made for this, not your main profile or a page admin: downloading many videos with an account can get it checked by Facebook. Stored encrypted. Type - to remove.</p>
         <textarea rows={4} style={{ fontFamily: "monospace", fontSize: 12 }} placeholder={s.hasDownloadCookies ? "(saved: leave empty to keep)" : "# Netscape HTTP Cookie File\n.facebook.com\tTRUE\t/\tTRUE\t…"} value={s.downloadCookies === "(saved)" ? "" : s.downloadCookies || ""} onChange={(e) => setS({ ...s, downloadCookies: e.target.value })} />
         {s.hasDownloadCookies && <p className="small ok-text">● Cookies saved</p>}
@@ -253,7 +253,7 @@ export default function SettingsPage() {
       <CountryLinks />
       <SoundPanel />
       <div className="panel">
-        <h2>New pages: admins to add</h2>
+        <div className="panel-head"><h2>New pages: admins to add</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <p className="muted small">Each new page gets one of these profiles as admin (full control), in turn: the profile with the fewest pages goes first, so no profile carries all the pages. Agents see the name on each page of the New pages screen. Max pages = 0 means no limit. Each profile must also have a role in the Meta app (App roles) so it can connect its pages.</p>
         {(s.pageAdmins || []).map((a, i) => (
           <div key={i}>
@@ -280,7 +280,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="panel">
-        <h2>Facebook (Meta app): automatic posting</h2>
+        <div className="panel-head"><h2>Facebook (Meta app): automatic posting</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <p className="muted small">Used to post reels on your pages, read their views and add the link comment. Setup steps are in the README (section "Automatic Facebook posting"). After saving, connect the pages on the Dashboard.</p>
         <div className="field">
           <label>{t("How reels get posted")} · {t("default for pages (each page can choose on the Dashboard)")}</label>
@@ -307,7 +307,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="panel">
-        <h2>Brain: watches the video and writes the plan</h2>
+        <div className="panel-head"><h2>Brain: watches the video and writes the plan</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <div className="grid g2">
           <div className="field">
             <label>Provider</label>
@@ -338,7 +338,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="panel">
-        <h2>Captions for new remakes</h2>
+        <div className="panel-head"><h2>Captions for new remakes</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <div className="grid g2">
           <div className="field">
             <label>By default</label>
@@ -363,7 +363,7 @@ export default function SettingsPage() {
       <WpBox s={s} setS={setS} test={test} />
 
       <div className="panel">
-        <h2>Prices (for the usage counter per agent)</h2>
+        <div className="panel-head"><h2>Prices (for the usage counter per agent)</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <p className="muted small">Estimates only. Put the prices from your kie.ai and yir.ai dashboards.</p>
         <div className="grid g4">
           {([
@@ -384,7 +384,7 @@ export default function SettingsPage() {
       <RoleBox name="Video" help="Makes the clip from the reference image + video prompt (e.g. Muse Video 2 on yir.ai, up to 30 s)." value={s.video} onChange={(video) => setS({ ...s, video })} />
 
       <div className="panel">
-        <h2>yir.ai models</h2>
+        <div className="panel-head"><h2>yir.ai models</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
         <p className="muted small">Load the list to copy the exact model id, then open its parameters to adjust the video template.</p>
         <button onClick={loadModels}>Load yir.ai models</button>
         {models && (
@@ -403,7 +403,10 @@ export default function SettingsPage() {
         {params && <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, maxHeight: 360, overflow: "auto", marginTop: 12 }}>{params}</pre>}
       </div>
 
-      <button className="primary" onClick={save}>Save settings</button>
+      <div className="save-bar">
+        {msg && <span className={`save-msg ${msg.cls}`}>{msg.cls === "ok" ? "✓ " : ""}{msg.text.slice(0, 140)}</span>}
+        <button className="primary" onClick={save}>💾 Save settings</button>
+      </div>
     </>
   );
 }
@@ -424,7 +427,7 @@ function CountryLinks() {
   };
   return (
     <div className="panel">
-      <h2>🔗 {t("Recipe link: views per country")}</h2>
+      <div className="panel-head"><h2>🔗 {t("Recipe link: views per country")}</h2><span className="muted small">{t("each country has its own Save")}</span></div>
       <p className="muted small">{t("When a reel passes this number of views, the ingredients comment becomes the secret + recipe link. Saving applies it to every page of the country, and new pages of that country take it by themselves. You can still change one page on Facebook pages → Settings.")}</p>
       {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
       <div className="country-links">
@@ -475,7 +478,7 @@ function SoundPanel() {
   const mk = (m: string) => { const d = (MARKETS as any)[m]; return d ? `${d.flag} ${d.label}` : m; };
   return (
     <div className="panel">
-      <h2>🎵 {t("Music and intro sound")}</h2>
+      <div className="panel-head"><h2>🎵 {t("Music and intro sound")}</h2><span className="muted small">✓ {t("saved by itself")}</span></div>
       <p className="muted small">{t("Added to every final reel when you make or redo the voice: an intro effect at the very start, and music under the voice (it gets quieter while someone speaks). Use sounds you are allowed to use: Facebook can mute reels with music from other people.")}</p>
       {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
       <label className="hook-opt"><input type="checkbox" checked={s.on} onChange={(e) => patch({ on: e.target.checked })} /> <span>{t("Add music and the intro sound to the reels")}</span></label>

@@ -524,6 +524,8 @@ export const DICT: Record<string, [string, string]> = {
   "Background music": ["Musique de fond", "موسيقى فالخلفية"],
   "Sound effect at the start and the end": ["Effet sonore au début et à la fin", "مؤثر صوتي فالبداية والنهاية"],
   "Add music or a start sound in Settings": ["Ajouter une musique ou un son de début dans les Réglages", "زيد موسيقى ولا صوت البداية فالإعدادات"],
+  "saved by itself": ["enregistré tout seul", "كيتسجل بوحدو"],
+  "each country has its own Save": ["chaque pays a son bouton Enregistrer", "كل بلاد عندها التسجيل ديالها"],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],
