@@ -73,10 +73,10 @@ export const POST = route(async (req: Request) => {
     if (!auto) await enqueueRemake("remake_analyze", id);
     ids.push(id);
   }
-  // Links: skip the ones already imported, then queue the downloads.
+  // Links: skip the ones already imported FOR THIS COUNTRY (the same reel can be remade for another country), then queue the downloads.
   const skipped: string[] = [];
   for (const url of urls) {
-    if (await one(`SELECT 1 FROM remakes WHERE source_url=$1`, [url])) { skipped.push(url); continue; }
+    if (await one(`SELECT 1 FROM remakes WHERE source_url=$1 AND market=$2`, [url, market])) { skipped.push(url); continue; }
     const id = randomUUID();
     const single = videos.length === 0 && urls.length === 1;
     await one(
@@ -88,6 +88,6 @@ export const POST = route(async (req: Request) => {
     await enqueueRemake("remake_import", id);
     ids.push(id);
   }
-  if (!ids.length) return fail("These links were already imported");
+  if (!ids.length) return fail("These links were already imported for this country");
   return json({ id: ids[0], ids, autopilot: auto, skipped }, 201);
 });

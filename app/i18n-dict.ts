@@ -529,6 +529,7 @@ export const DICT: Record<string, [string, string]> = {
   "In this video:": ["Dans cette vidéo :", "فهاد الفيديو:"],
   "no music": ["pas de musique", "بلا موسيقى"],
   "no start sound": ["pas de son au début", "بلا صوت فالبداية"],
+  "These links were already imported for this country": ["Ces liens ont déjà été importés pour ce pays", "هاد الروابط تزادو من قبل لهاد البلاد"],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],
@@ -567,7 +568,7 @@ export const DICT: Record<string, [string, string]> = {
 
   "Or paste reel links, one per line (Facebook, Instagram, TikTok)": ["Ou collez des liens de reels, un par ligne (Facebook, Instagram, TikTok)", "ولا لصق روابط الريلز، رابط فكل سطر (فيسبوك، إنستغرام، تيك توك)"],
   "The platform downloads each video and uses the reel's description as the recipe.": ["La plateforme télécharge chaque vidéo et utilise la description du reel comme recette.", "المنصة كتحمل كل فيديو وكتاخد الوصف ديال الريل كوصفة."],
-  "{n} links were already imported and were skipped.": ["{n} liens étaient déjà importés et ont été ignorés.", "{n} روابط كانو مستوردين من قبل وتجاوزناهم."],
+  "{n} links were already imported and were skipped.": ["{n} liens étaient déjà importés pour ce pays et ont été ignorés.", "{n} روابط كانو مستوردين من قبل لهاد البلاد وتجاوزناهم."],
   "Or the link of the reel (instead of the file)": ["Ou le lien du reel (au lieu du fichier)", "ولا الرابط ديال الريل (بلاصة الملف)"],
   "Downloading the reel…": ["Téléchargement du reel…", "كيتحمل الريل…"],
   "downloading the reel": ["téléchargement du reel", "كيتحمل الريل"],
