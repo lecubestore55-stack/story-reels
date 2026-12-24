@@ -129,7 +129,7 @@ export const FINAL_W = 1080, FINAL_H = 1920;
  * Final encode at 1080x1920: upscale (lanczos), pad to 9:16 if needed, burn the captions when an .ass is given.
  * Only this step re-encodes, so the generated video is never compressed twice.
  */
-export interface FinalSound { intro: string | null; introVolume: number; music: string | null; musicVolume: number }
+export interface FinalSound { intro: string | null; introVolume: number; music: string | null; musicVolume: number; outro?: string | null; outroVolume?: number }
 
 export async function renderFinal(video: string, output: string, captions?: { assFile: string; ass: string }, sound?: FinalSound | null) {
   const filters = [`scale=${FINAL_W}:${FINAL_H}:force_original_aspect_ratio=decrease:flags=lanczos`, `pad=${FINAL_W}:${FINAL_H}:(ow-iw)/2:(oh-ih)/2:color=black`, "setsar=1"];
@@ -142,7 +142,7 @@ export async function renderFinal(video: string, output: string, captions?: { as
   const inputs = ["-i", video];
   let audioMap: string[] = [];
   let complex = "";
-  if (sound && (sound.music || sound.intro)) {
+  if (sound && (sound.music || sound.intro || sound.outro)) {
     const parts: string[] = ["[0:a]aresample=48000,asplit=2[main][key]"];
     const mixIn = ["[main]"];
     let n = 1;
@@ -155,6 +155,14 @@ export async function renderFinal(video: string, output: string, captions?: { as
       inputs.push("-i", sound.intro);
       parts.push(`[${n}:a]aresample=48000,volume=${sound.introVolume.toFixed(2)}[fx]`);
       mixIn.push("[fx]"); n++;
+    }
+    if (sound.outro) {
+      // Placed so that its tail ends with the reel.
+      const [vd, od] = await Promise.all([probeSecs(video), probeSecs(sound.outro)]);
+      const at = Math.max(0, vd - od - 0.05);
+      inputs.push("-i", sound.outro);
+      parts.push(`[${n}:a]aresample=48000,volume=${(sound.outroVolume ?? 0.9).toFixed(2)},adelay=${Math.round(at * 1000)}|${Math.round(at * 1000)}[ox]`);
+      mixIn.push("[ox]"); n++;
     }
     parts.push(`${mixIn.join("")}amix=inputs=${mixIn.length}:duration=first:normalize=0,alimiter=limit=0.95[aout]`);
     complex = parts.join(";");
@@ -172,4 +180,14 @@ export async function renderFinal(video: string, output: string, captions?: { as
 /** Kept for callers that only burn captions. */
 export async function burnCaptions(video: string, assFile: string, output: string, ass: string) {
   await renderFinal(video, output, { assFile, ass });
+}
+
+function probeSecs(file: string) {
+  return new Promise<number>((resolve) => {
+    const p = spawn("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
+    let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.on("close", () => resolve(Number(out.trim()) || 0));
+    p.on("error", () => resolve(0));
+  });
 }

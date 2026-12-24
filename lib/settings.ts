@@ -19,9 +19,12 @@ export interface GenRole {
 export interface SoundTrack { id: string; name: string; file: string; markets: string[] }
 export interface SoundSettings {
   on: boolean;
-  intro: "none" | "snap" | "whoosh" | "impact" | "pop" | "custom";
+  intro: "none" | "tak" | "snap" | "whoosh" | "impact" | "pop" | "custom";
   introFile: string;        // custom intro sound (data path), when intro = custom
   introVolume: number;      // 0 - 1.5
+  outro: "none" | "tak_echo" | "custom";   // sound on the last second (it ends with the reel)
+  outroFile: string;
+  outroVolume: number;
   musicVolume: number;      // 0 - 1 (under the voice, lowered more while someone speaks)
   tracks: SoundTrack[];     // one is picked per reel (same country first)
 }
@@ -132,7 +135,7 @@ export const DEFAULTS: Integrations = {
   pageAdmin: { name: "", url: "", note: "" },
   pageAdmins: [],
   downloadCookies: "",
-  sound: { on: false, intro: "whoosh", introFile: "", introVolume: 0.8, musicVolume: 0.18, tracks: [] },
+  sound: { on: false, intro: "tak", introFile: "", introVolume: 0.9, outro: "tak_echo", outroFile: "", outroVolume: 0.9, musicVolume: 0.18, tracks: [] },
   autopilot: { on: false, from: 8, to: 22, tz: "Africa/Casablanca", perDay: 0, perPage: 2, parallel: 2, budgetUsd: 15, website: true, facebook: true, healthReels: 5, healthViews: 500 },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },

@@ -458,7 +458,7 @@ function SoundPanel() {
   const patch = async (b: object) => {
     try { const r = await postJson("/api/settings/sound", b, "PATCH"); setS(r.sound); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
   };
-  const upload = async (kind: "intro" | "music", f: File) => {
+  const upload = async (kind: "intro" | "outro" | "music", f: File) => {
     setBusy(true); setMsg(null);
     try {
       const fd = new FormData(); fd.set("kind", kind); fd.set("file", f);
@@ -468,7 +468,7 @@ function SoundPanel() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Upload failed");
       setS(d.sound); setTrack({ name: "", markets: [] });
-      setMsg({ cls: "ok", text: kind === "intro" ? t("Intro sound saved.") : t("Music added.") });
+      setMsg({ cls: "ok", text: kind === "music" ? t("Music added.") : t("Sound saved.") });
     } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } finally { setBusy(false); }
   };
   if (!s) return null;
@@ -482,7 +482,7 @@ function SoundPanel() {
 
       <h3 style={{ marginTop: 16 }}>✨ {t("Intro sound (first second)")}</h3>
       <div className="snd-intros">
-        {[["none", `🔇 ${t("None")}`], ["snap", "⚡ Snap"], ["whoosh", "💨 Whoosh"], ["impact", "💥 Whoosh + boom"], ["pop", "🫧 Pop"], ["custom", `📁 ${t("My file")}`]].map(([k, label]) => (
+        {[["none", `🔇 ${t("None")}`], ["tak", "🪵 Tak"], ["snap", "⚡ Snap"], ["whoosh", "💨 Whoosh"], ["impact", "💥 Whoosh + boom"], ["pop", "🫧 Pop"], ["custom", `📁 ${t("My file")}`]].map(([k, label]) => (
           <button key={k} className={s.intro === k ? "on" : ""} disabled={k === "custom" && !s.introFile} onClick={() => patch({ intro: k })}>{label}</button>
         ))}
       </div>
@@ -491,6 +491,18 @@ function SoundPanel() {
         <span className="small snd-cut">{t("Take from")} <input type="number" min={0} step={0.05} value={cut.start} onChange={(e) => setCut({ ...cut, start: e.target.value })} /> s, {t("length")} <input type="number" min={0.1} max={4} step={0.05} value={cut.length} onChange={(e) => setCut({ ...cut, length: e.target.value })} /> s</span>
         <label className="btn small">{busy ? t("Sending…") : `⬆ ${t("Upload my intro sound (sound or video)")}`}<input type="file" accept="audio/*,video/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("intro", f); e.target.value = ""; }} /></label>
         <label className="small">{t("Volume")} <input type="range" min={0} max={1.5} step={0.05} defaultValue={s.introVolume} onMouseUp={(e) => patch({ introVolume: (e.target as HTMLInputElement).value })} onTouchEnd={(e) => patch({ introVolume: (e.target as HTMLInputElement).value })} /> {Math.round(s.introVolume * 100)}%</label>
+      </div>
+
+      <h3 style={{ marginTop: 18 }}>🔚 {t("Ending sound (last second)")}</h3>
+      <div className="snd-intros">
+        {[["none", `🔇 ${t("None")}`], ["tak_echo", `🪵 ${t("Tak + room echo")}`], ["custom", `📁 ${t("My file")}`]].map(([k, label]) => (
+          <button key={k} className={s.outro === k ? "on" : ""} disabled={k === "custom" && !s.outroFile} onClick={() => patch({ outro: k })}>{label}</button>
+        ))}
+      </div>
+      <div className="row" style={{ gap: 12, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
+        {s.outro !== "none" && s.outroUrl && <audio controls src={s.outroUrl} style={{ height: 34 }} />}
+        <label className="btn small">{busy ? t("Sending…") : `⬆ ${t("Upload my ending sound (sound or video)")}`}<input type="file" accept="audio/*,video/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("outro", f); e.target.value = ""; }} /></label>
+        <label className="small">{t("Volume")} <input type="range" min={0} max={1.5} step={0.05} defaultValue={s.outroVolume} onMouseUp={(e) => patch({ outroVolume: (e.target as HTMLInputElement).value })} onTouchEnd={(e) => patch({ outroVolume: (e.target as HTMLInputElement).value })} /> {Math.round((s.outroVolume ?? 0.9) * 100)}%</label>
       </div>
 
       <h3 style={{ marginTop: 18 }}>🎶 {t("Music under the voice")}</h3>
