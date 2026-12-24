@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const view = async (s: SoundSettings) => ({
   ...s,
   introUrl: s.intro === "custom" ? fileUrl(s.introFile) : fileUrl(await builtinSfx(s.intro).catch(() => null)),
-  builtins: Object.fromEntries(await Promise.all(["whoosh", "impact", "pop"].map(async (k) => [k, fileUrl(await builtinSfx(k).catch(() => null))]))),
+  builtins: Object.fromEntries(await Promise.all(["snap", "whoosh", "impact", "pop"].map(async (k) => [k, fileUrl(await builtinSfx(k).catch(() => null))]))),
   tracks: s.tracks.map((t) => ({ ...t, url: fileUrl(t.file) })),
 });
 const save = async (s: SoundSettings) => { await saveIntegrations({ sound: s } as any); return json({ sound: await view(s) }); };
@@ -32,13 +32,13 @@ export const POST = route(async (req: Request) => {
   const file = f.get("file");
   const kind = f.get("kind") === "intro" ? "intro" : "music";
   if (!file || typeof file === "string") return fail("Choose a sound file");
-  if (file.size > 40 * 1024 * 1024) return fail("The file is too big (40 MB max)");
+  if (file.size > 300 * 1024 * 1024) return fail("The file is too big (300 MB max)");
   const tmp = path.join(tmpdir(), `snd_${randomUUID()}${path.extname(file.name || "") || ".bin"}`);
   await writeFile(tmp, Buffer.from(await file.arrayBuffer()));
   const s = (await getIntegrations()).sound;
   try {
     const id = randomUUID().slice(0, 8);
-    const rel = await saveSound(kind, id, tmp);
+    const rel = await saveSound(kind, id, tmp, { start: Number(f.get("start") || 0), length: Number(f.get("length") || 0) });
     if (kind === "intro") return save({ ...s, intro: "custom", introFile: rel });
     const markets = String(f.get("markets") || "").split(",").map((m) => m.trim()).filter((m) => (MARKET_KEYS as string[]).includes(m));
     const name = String(f.get("name") || file.name || "Music").replace(/\.[a-z0-9]+$/i, "").slice(0, 80);
@@ -52,7 +52,7 @@ export const PATCH = route(async (req: Request) => {
   const b = await req.json().catch(() => ({}));
   const s = { ...(await getIntegrations()).sound };
   if (typeof b.on === "boolean") s.on = b.on;
-  if (["none", "whoosh", "impact", "pop", "custom"].includes(b.intro)) s.intro = b.intro;
+  if (["none", "snap", "whoosh", "impact", "pop", "custom"].includes(b.intro)) s.intro = b.intro;
   if (b.introVolume !== undefined) s.introVolume = Math.min(1.5, Math.max(0, Number(b.introVolume) || 0));
   if (b.musicVolume !== undefined) s.musicVolume = Math.min(1, Math.max(0, Number(b.musicVolume) || 0));
   if (b.removeTrack) {

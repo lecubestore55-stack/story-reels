@@ -16,8 +16,10 @@ function ff(args: string[]) {
   });
 }
 
-/** Built-in intro effects, synthesized once: whoosh (air rush), impact (whoosh + deep boom), pop (short bright pop). */
+/** Built-in intro effects, synthesized once: snap, whoosh (air rush), impact (whoosh + deep boom), pop (short bright pop). */
 const BUILTIN: Record<string, string> = {
+  // Snap: two very short bright clicks and a short airy tail, like the "tch" at the start of many food reels.
+  snap: "anoisesrc=d=0.03:c=white:a=1,highpass=f=1800,afade=t=out:st=0.002:d=0.026:curve=exp,volume=1.3[c1];anoisesrc=d=0.03:c=white:a=1:seed=7,highpass=f=2200,afade=t=out:st=0.002:d=0.026:curve=exp,volume=1.0,adelay=20|20[c2];anoisesrc=d=0.5:c=pink:a=0.6:seed=3,bandpass=f=3100:width_type=h:w=900,afade=t=out:st=0.01:d=0.45:curve=exp,volume=0.9,adelay=25|25[tail];sine=f=180:d=0.12,afade=t=out:st=0.005:d=0.11:curve=exp,volume=0.5[thump];[c1][c2][tail][thump]amix=inputs=4:duration=longest:normalize=0,alimiter=limit=0.9",
   whoosh: "anoisesrc=d=0.9:c=pink:a=0.9,highpass=f=250,lowpass=f=6000,afade=t=in:d=0.55:curve=exp,afade=t=out:st=0.55:d=0.35,volume=1.4",
   impact: "anoisesrc=d=0.6:c=pink:a=0.8,highpass=f=300,lowpass=f=5000,afade=t=in:d=0.45:curve=exp,afade=t=out:st=0.45:d=0.15[w];sine=f=52:d=0.9,volume=2.2,afade=t=out:st=0.05:d=0.85,adelay=450|450[b];[w][b]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9",
   pop: "sine=f=1100:d=0.14,afade=t=out:st=0.005:d=0.13:curve=exp,volume=1.2[a];sine=f=550:d=0.14,afade=t=out:st=0.005:d=0.12,volume=0.8[b];[a][b]amix=inputs=2:normalize=0",
@@ -55,10 +57,14 @@ export async function soundFor(s: SoundSettings, remakeId: string, market: strin
 }
 
 /** Saves an uploaded sound as 48 kHz stereo AAC (any mp3/wav/m4a works). Music is cut to 3 minutes. */
-export async function saveSound(kind: "intro" | "music", id: string, input: string) {
+export async function saveSound(kind: "intro" | "music", id: string, input: string, cut?: { start?: number; length?: number }) {
   await ensureDir("audio");
   const rel = `audio/${kind}_${id}.m4a`;
-  await ff(["-i", input, "-vn", ...(kind === "intro" ? ["-t", "4"] : ["-t", "180"]), "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "160k", abs(rel)])
+  // A video works too: its sound is taken. For an intro, cut the part you want (e.g. the first 0.35 s, before the voice starts).
+  const start = Math.max(0, Number(cut?.start) || 0);
+  const len = kind === "intro" ? Math.min(4, Math.max(0.1, Number(cut?.length) || 4)) : 180;
+  const fadeOut = kind === "intro" ? ["-af", `afade=t=out:st=${Math.max(0, len - Math.min(0.08, len / 3)).toFixed(3)}:d=${Math.min(0.08, len / 3).toFixed(3)}`] : [];
+  await ff(["-ss", start.toFixed(3), "-i", input, "-vn", "-t", String(len), ...fadeOut, "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "160k", abs(rel)])
     .catch(() => { throw Object.assign(new Error("This file is not a sound (use MP3, WAV or M4A)"), { status: 400 }); });
   return rel;
 }

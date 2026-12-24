@@ -19,7 +19,7 @@ export interface GenRole {
 export interface SoundTrack { id: string; name: string; file: string; markets: string[] }
 export interface SoundSettings {
   on: boolean;
-  intro: "none" | "whoosh" | "impact" | "pop" | "custom";
+  intro: "none" | "snap" | "whoosh" | "impact" | "pop" | "custom";
   introFile: string;        // custom intro sound (data path), when intro = custom
   introVolume: number;      // 0 - 1.5
   musicVolume: number;      // 0 - 1 (under the voice, lowered more while someone speaks)

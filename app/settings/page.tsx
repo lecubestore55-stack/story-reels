@@ -453,6 +453,7 @@ function SoundPanel() {
   const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [track, setTrack] = useState<{ name: string; markets: string[] }>({ name: "", markets: [] });
+  const [cut, setCut] = useState({ start: "0", length: "0.35" });
   useEffect(() => { api<{ sound: any }>("/api/settings/sound").then((r) => setS(r.sound)).catch(() => {}); }, []);
   const patch = async (b: object) => {
     try { const r = await postJson("/api/settings/sound", b, "PATCH"); setS(r.sound); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
@@ -462,6 +463,7 @@ function SoundPanel() {
     try {
       const fd = new FormData(); fd.set("kind", kind); fd.set("file", f);
       if (kind === "music") { fd.set("name", track.name || f.name); fd.set("markets", track.markets.join(",")); }
+      else { fd.set("start", cut.start); fd.set("length", cut.length); }
       const r = await fetch("/api/settings/sound", { method: "POST", body: fd });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Upload failed");
@@ -480,13 +482,14 @@ function SoundPanel() {
 
       <h3 style={{ marginTop: 16 }}>✨ {t("Intro sound (first second)")}</h3>
       <div className="snd-intros">
-        {[["none", `🔇 ${t("None")}`], ["whoosh", "💨 Whoosh"], ["impact", "💥 Whoosh + boom"], ["pop", "🫧 Pop"], ["custom", `📁 ${t("My file")}`]].map(([k, label]) => (
+        {[["none", `🔇 ${t("None")}`], ["snap", "⚡ Snap"], ["whoosh", "💨 Whoosh"], ["impact", "💥 Whoosh + boom"], ["pop", "🫧 Pop"], ["custom", `📁 ${t("My file")}`]].map(([k, label]) => (
           <button key={k} className={s.intro === k ? "on" : ""} disabled={k === "custom" && !s.introFile} onClick={() => patch({ intro: k })}>{label}</button>
         ))}
       </div>
       <div className="row" style={{ gap: 12, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
         {s.intro !== "none" && s.introUrl && <audio controls src={s.introUrl} style={{ height: 34 }} />}
-        <label className="btn small">{busy ? t("Sending…") : `⬆ ${t("Upload my intro sound")}`}<input type="file" accept="audio/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("intro", f); e.target.value = ""; }} /></label>
+        <span className="small snd-cut">{t("Take from")} <input type="number" min={0} step={0.05} value={cut.start} onChange={(e) => setCut({ ...cut, start: e.target.value })} /> s, {t("length")} <input type="number" min={0.1} max={4} step={0.05} value={cut.length} onChange={(e) => setCut({ ...cut, length: e.target.value })} /> s</span>
+        <label className="btn small">{busy ? t("Sending…") : `⬆ ${t("Upload my intro sound (sound or video)")}`}<input type="file" accept="audio/*,video/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("intro", f); e.target.value = ""; }} /></label>
         <label className="small">{t("Volume")} <input type="range" min={0} max={1.5} step={0.05} defaultValue={s.introVolume} onMouseUp={(e) => patch({ introVolume: (e.target as HTMLInputElement).value })} onTouchEnd={(e) => patch({ introVolume: (e.target as HTMLInputElement).value })} /> {Math.round(s.introVolume * 100)}%</label>
       </div>
 

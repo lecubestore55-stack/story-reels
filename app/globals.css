@@ -773,3 +773,5 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 @media (max-width: 760px) { .snd-track { grid-template-columns: 1fr; } }
 .snd-track audio { width: 100%; }
 .snd-add select[multiple] { width: auto; max-width: 220px; }
+
+.snd-cut input { width: 70px; min-height: 30px; padding: 3px 6px; display: inline-block; }
