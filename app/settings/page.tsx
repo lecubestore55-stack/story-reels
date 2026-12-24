@@ -251,6 +251,7 @@ export default function SettingsPage() {
       </div>
 
       <CountryLinks />
+      <SoundPanel />
       <div className="panel">
         <h2>New pages: admins to add</h2>
         <p className="muted small">Each new page gets one of these profiles as admin (full control), in turn: the profile with the fewest pages goes first, so no profile carries all the pages. Agents see the name on each page of the New pages screen. Max pages = 0 means no limit. Each profile must also have a role in the Meta app (App roles) so it can connect its pages.</p>
@@ -441,6 +442,75 @@ function CountryLinks() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Music under the voice and an intro sound on every final reel (built-in effects or your own files). */
+function SoundPanel() {
+  const t = useT();
+  const [s, setS] = useState<any>(null);
+  const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [track, setTrack] = useState<{ name: string; markets: string[] }>({ name: "", markets: [] });
+  useEffect(() => { api<{ sound: any }>("/api/settings/sound").then((r) => setS(r.sound)).catch(() => {}); }, []);
+  const patch = async (b: object) => {
+    try { const r = await postJson("/api/settings/sound", b, "PATCH"); setS(r.sound); } catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
+  };
+  const upload = async (kind: "intro" | "music", f: File) => {
+    setBusy(true); setMsg(null);
+    try {
+      const fd = new FormData(); fd.set("kind", kind); fd.set("file", f);
+      if (kind === "music") { fd.set("name", track.name || f.name); fd.set("markets", track.markets.join(",")); }
+      const r = await fetch("/api/settings/sound", { method: "POST", body: fd });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Upload failed");
+      setS(d.sound); setTrack({ name: "", markets: [] });
+      setMsg({ cls: "ok", text: kind === "intro" ? t("Intro sound saved.") : t("Music added.") });
+    } catch (e: any) { setMsg({ cls: "bad", text: e.message }); } finally { setBusy(false); }
+  };
+  if (!s) return null;
+  const mk = (m: string) => { const d = (MARKETS as any)[m]; return d ? `${d.flag} ${d.label}` : m; };
+  return (
+    <div className="panel">
+      <h2>🎵 {t("Music and intro sound")}</h2>
+      <p className="muted small">{t("Added to every final reel when you make or redo the voice: an intro effect at the very start, and music under the voice (it gets quieter while someone speaks). Use sounds you are allowed to use: Facebook can mute reels with music from other people.")}</p>
+      {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
+      <label className="hook-opt"><input type="checkbox" checked={s.on} onChange={(e) => patch({ on: e.target.checked })} /> <span>{t("Add music and the intro sound to the reels")}</span></label>
+
+      <h3 style={{ marginTop: 16 }}>✨ {t("Intro sound (first second)")}</h3>
+      <div className="snd-intros">
+        {[["none", `🔇 ${t("None")}`], ["whoosh", "💨 Whoosh"], ["impact", "💥 Whoosh + boom"], ["pop", "🫧 Pop"], ["custom", `📁 ${t("My file")}`]].map(([k, label]) => (
+          <button key={k} className={s.intro === k ? "on" : ""} disabled={k === "custom" && !s.introFile} onClick={() => patch({ intro: k })}>{label}</button>
+        ))}
+      </div>
+      <div className="row" style={{ gap: 12, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
+        {s.intro !== "none" && s.introUrl && <audio controls src={s.introUrl} style={{ height: 34 }} />}
+        <label className="btn small">{busy ? t("Sending…") : `⬆ ${t("Upload my intro sound")}`}<input type="file" accept="audio/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("intro", f); e.target.value = ""; }} /></label>
+        <label className="small">{t("Volume")} <input type="range" min={0} max={1.5} step={0.05} defaultValue={s.introVolume} onMouseUp={(e) => patch({ introVolume: (e.target as HTMLInputElement).value })} onTouchEnd={(e) => patch({ introVolume: (e.target as HTMLInputElement).value })} /> {Math.round(s.introVolume * 100)}%</label>
+      </div>
+
+      <h3 style={{ marginTop: 18 }}>🎶 {t("Music under the voice")}</h3>
+      <label className="small">{t("Volume")} <input type="range" min={0} max={0.6} step={0.02} defaultValue={s.musicVolume} onMouseUp={(e) => patch({ musicVolume: (e.target as HTMLInputElement).value })} onTouchEnd={(e) => patch({ musicVolume: (e.target as HTMLInputElement).value })} /> {Math.round(s.musicVolume * 100)}%</label>
+      {s.tracks.length === 0 && <p className="muted small">{t("No music yet: add one or more tracks. Each reel gets one of them (the same one if you redo it), the tracks of its country first.")}</p>}
+      <div className="snd-tracks">
+        {s.tracks.map((tr: any) => (
+          <div key={tr.id} className="snd-track">
+            <b dir="auto">{tr.name}</b>
+            <audio controls src={tr.url} style={{ height: 34 }} />
+            <span className="small muted">{tr.markets.length ? tr.markets.map(mk).join(", ") : t("All countries")}</span>
+            <button className="link small danger" onClick={() => patch({ removeTrack: tr.id })}>{t("remove")}</button>
+          </div>
+        ))}
+      </div>
+      <div className="snd-add">
+        <input type="text" dir="auto" placeholder={t("Name (e.g. Cozy kitchen)")} value={track.name} onChange={(e) => setTrack({ ...track, name: e.target.value })} />
+        <select multiple value={track.markets} onChange={(e) => setTrack({ ...track, markets: [...e.target.selectedOptions].map((o) => o.value) })} title={t("Countries (none = all)")}>
+          {MARKET_KEYS.map((m) => <option key={m} value={m}>{mk(m)}</option>)}
+        </select>
+        <label className="btn primary">{busy ? t("Sending…") : `⬆ ${t("Add a music file")}`}<input type="file" accept="audio/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("music", f); e.target.value = ""; }} /></label>
+      </div>
+      <p className="muted small">{t("Free music and effects you can use: Pixabay Music and Sound Effects (pixabay.com/music), YouTube Audio Library, or a paid library like Epidemic Sound. Download the MP3 and add it here.")}</p>
     </div>
   );
 }

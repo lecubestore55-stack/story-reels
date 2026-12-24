@@ -129,15 +129,39 @@ export const FINAL_W = 1080, FINAL_H = 1920;
  * Final encode at 1080x1920: upscale (lanczos), pad to 9:16 if needed, burn the captions when an .ass is given.
  * Only this step re-encodes, so the generated video is never compressed twice.
  */
-export async function renderFinal(video: string, output: string, captions?: { assFile: string; ass: string }) {
+export interface FinalSound { intro: string | null; introVolume: number; music: string | null; musicVolume: number }
+
+export async function renderFinal(video: string, output: string, captions?: { assFile: string; ass: string }, sound?: FinalSound | null) {
   const filters = [`scale=${FINAL_W}:${FINAL_H}:force_original_aspect_ratio=decrease:flags=lanczos`, `pad=${FINAL_W}:${FINAL_H}:(ow-iw)/2:(oh-ih)/2:color=black`, "setsar=1"];
   if (captions) {
     await writeFile(captions.assFile, captions.ass, "utf8");
     const esc = captions.assFile.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
     filters.push(`subtitles='${esc}'`);
   }
+  // Music (looped, lowered while the voice speaks) and the intro effect at 0 s, mixed with the reel's own sound.
+  const inputs = ["-i", video];
+  let audioMap: string[] = [];
+  let complex = "";
+  if (sound && (sound.music || sound.intro)) {
+    const parts: string[] = ["[0:a]aresample=48000,asplit=2[main][key]"];
+    const mixIn = ["[main]"];
+    let n = 1;
+    if (sound.music) {
+      inputs.push("-stream_loop", "-1", "-i", sound.music);
+      parts.push(`[${n}:a]aresample=48000,volume=${sound.musicVolume.toFixed(2)}[mus]`, `[mus][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=350[duck]`);
+      mixIn.push("[duck]"); n++;
+    } else parts[0] = "[0:a]aresample=48000[main]";
+    if (sound.intro) {
+      inputs.push("-i", sound.intro);
+      parts.push(`[${n}:a]aresample=48000,volume=${sound.introVolume.toFixed(2)}[fx]`);
+      mixIn.push("[fx]"); n++;
+    }
+    parts.push(`${mixIn.join("")}amix=inputs=${mixIn.length}:duration=first:normalize=0,alimiter=limit=0.95[aout]`);
+    complex = parts.join(";");
+    audioMap = ["-map", "0:v", "-map", "[aout]"];
+  }
   await new Promise<void>((resolve, reject) => {
-    const p = spawn("ffmpeg", ["-y", "-i", video, "-vf", filters.join(","), "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "16M", "-bufsize", "32M", "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", output], { stdio: ["ignore", "ignore", "pipe"] });
+    const p = spawn("ffmpeg", ["-y", ...inputs, ...(complex ? ["-filter_complex", complex] : []), ...audioMap, "-vf", filters.join(","), "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "16M", "-bufsize", "32M", "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", output], { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
     p.stderr.on("data", (d) => (err += d));
     p.on("error", reject);

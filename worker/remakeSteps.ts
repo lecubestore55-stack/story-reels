@@ -21,6 +21,7 @@ import { fetchRecipe } from "../lib/recipeSource";
 import { ALL_VOICES, IMAGE_TIERS, TTS_ENDPOINT, TTS_PRICE_PER_CHAR, config } from "../lib/config";
 import { falError, firstImageUrl, run as falRun } from "../lib/ai/fal";
 import { addVoiceOver, withHookOpener } from "../lib/remake/media";
+import { soundFor } from "../lib/remake/sound";
 import { FINAL_H, FINAL_W, buildAss, renderFinal, wordsFromTts } from "../lib/remake/captions";
 import { wpPublishPost, wpUploadImage } from "../lib/wordpress";
 
@@ -360,7 +361,9 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   const ass = withCaptions
     ? buildAss(words!.words, { width: FINAL_W, height: FINAL_H, delay: 0.2, tempo: fit.tempo, videoSeconds: fit.videoSeconds, rtl: !!(MARKETS[r.market] as any)?.rtl, pos: r.captions_pos || "top" })
     : null;
-  await renderFinal(abs(mixed), abs(finalRel), ass ? { assFile: abs(`remakes/${id}/captions_${n}.ass`), ass } : undefined);
+  // Music and intro sound from Settings (if on).
+  const sound = await soundFor((await getIntegrations()).sound, id, r.market).catch(() => null);
+  await renderFinal(abs(mixed), abs(finalRel), ass ? { assFile: abs(`remakes/${id}/captions_${n}.ass`), ass } : undefined, sound);
   const notes = [
     fit.tooLong ? `the voice (${fit.speechSeconds.toFixed(1)} s) is still longer than the video (${fit.videoSeconds.toFixed(1)} s) after shortening it; make the voice text shorter in the plan and add the voice again` : "",
     r.captions && words && !words.timed ? "captions timed approximately (the voice came without word timings)" : "",

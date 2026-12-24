@@ -761,3 +761,15 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .cl-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) 140px auto auto 1fr; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
 .cl-row input { min-height: 36px; padding: 6px 10px; }
 @media (max-width: 760px) { .cl-row { grid-template-columns: 1fr 1fr; } }
+
+.snd-intros { display: flex; flex-wrap: wrap; gap: 6px; }
+.snd-intros button { border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+.snd-intros button.on { background: var(--accent, #c8f031); color: #111; border-color: transparent; font-weight: 700; }
+.snd-tracks { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.snd-track { display: grid; grid-template-columns: minmax(140px, 1fr) 260px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.snd-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.snd-add input[type=text] { max-width: 240px; }
+.snd-add select[multiple] { height: 70px; min-width: 160px; }
+@media (max-width: 760px) { .snd-track { grid-template-columns: 1fr; } }
+.snd-track audio { width: 100%; }
+.snd-add select[multiple] { width: auto; max-width: 220px; }

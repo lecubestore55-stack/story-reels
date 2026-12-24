@@ -16,6 +16,16 @@ export interface GenRole {
   template: string;
 }
 
+export interface SoundTrack { id: string; name: string; file: string; markets: string[] }
+export interface SoundSettings {
+  on: boolean;
+  intro: "none" | "whoosh" | "impact" | "pop" | "custom";
+  introFile: string;        // custom intro sound (data path), when intro = custom
+  introVolume: number;      // 0 - 1.5
+  musicVolume: number;      // 0 - 1 (under the voice, lowered more while someone speaks)
+  tracks: SoundTrack[];     // one is picked per reel (same country first)
+}
+
 export interface Integrations {
   kieApiKey: string;
   yirApiKey: string;
@@ -47,6 +57,8 @@ export interface Integrations {
   pageAdmins: { name: string; url: string; note: string; maxPages: number }[];
   /** Optional cookies.txt (Netscape format) for reels that need a login to download. Stored encrypted. */
   downloadCookies: string;
+  /** Music under the voice and an intro sound effect on every final reel. */
+  sound: SoundSettings;
   /** Autopilot: uploaded viral videos go through every step and get posted, within these limits. */
   autopilot: { on: boolean; from: number; to: number; tz: string; perDay: number; perPage: number; parallel: number; budgetUsd: number; website: boolean; facebook: boolean;
     healthReels: number; healthViews: number };    // Facebook Login for Business configuration (replaces the list of permissions)
@@ -120,6 +132,7 @@ export const DEFAULTS: Integrations = {
   pageAdmin: { name: "", url: "", note: "" },
   pageAdmins: [],
   downloadCookies: "",
+  sound: { on: false, intro: "whoosh", introFile: "", introVolume: 0.8, musicVolume: 0.18, tracks: [] },
   autopilot: { on: false, from: 8, to: 22, tz: "Africa/Casablanca", perDay: 0, perPage: 2, parallel: 2, budgetUsd: 15, website: true, facebook: true, healthReels: 5, healthViews: 500 },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
@@ -142,6 +155,7 @@ export async function getIntegrations(): Promise<Integrations> {
     // One admin saved the old way becomes the first of the list.
     pageAdmins: Array.isArray(v.pageAdmins) && v.pageAdmins.length ? v.pageAdmins : v.pageAdmin?.name ? [{ ...DEFAULTS.pageAdmin, maxPages: 0, ...v.pageAdmin }] : [],
     autopilot: { ...DEFAULTS.autopilot, ...(v.autopilot || {}) },
+    sound: { ...DEFAULTS.sound, ...(v.sound || {}) },
     wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ mode: "rest", ...w, appPassword: decrypt(w.appPassword), siteKey: decrypt(w.siteKey) })),
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
