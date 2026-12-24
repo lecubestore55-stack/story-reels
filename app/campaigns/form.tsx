@@ -1,10 +1,11 @@
 "use client";
 
 // The settings of a campaign, in 4 boxes: pages & rhythm, look of the reel, posting, budget.
+import { useState } from "react";
 import { useT } from "../i18n";
 
 export interface Cfg {
-  pages: string[]; perPage: number; from: number; to: number; tz: string; parallel: number; startAt: string | null;
+  pages: string[]; times: string[]; perPage: number; from: number; to: number; tz: string; parallel: number; startAt: string | null;
   imageModel: string | null; voice: "elevenlabs" | "in_model"; seconds: number | null; captions: boolean; captionsPos: "top" | "middle" | "bottom";
   music: boolean | null; fx: boolean | null; hook: boolean;
   facebook: boolean; posting: "page" | "auto" | "hand"; website: boolean; linkViews: number | null;
@@ -22,6 +23,10 @@ export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: C
   const up = (x: Partial<Cfg>) => set({ ...cfg, ...x });
   const togglePage = (id: string) => up({ pages: cfg.pages.includes(id) ? cfg.pages.filter((p) => p !== id) : [...cfg.pages, id] });
   const usable = pages.filter((p) => !p.paused);
+  const [newTime, setNewTime] = useState("16:00");
+  const times = cfg.times || [];
+  const addTime = (x: string) => { if (/^\d{2}:\d{2}$/.test(x) && !times.includes(x)) up({ times: [...times, x].sort() }); };
+  const perDay = times.length || cfg.perPage;
   const nPages = cfg.pages.length || usable.length;
   return (
     <div className="camp-form">
@@ -39,15 +44,26 @@ export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: C
             {!pages.length && <span className="muted small">{t("No Facebook page for this country yet.")}</span>}
           </div>
         </div>
+        <div className="field">
+          <label>🕓 {t("Publish times (each page gets one reel at each time)")}</label>
+          <div className="camp-pages" style={{ alignItems: "center" }}>
+            {times.map((x) => <span key={x} className="chip page">{x} <button type="button" className="x" onClick={() => up({ times: times.filter((y) => y !== x) })}>×</button></span>)}
+            <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} style={{ width: 140, padding: "6px 10px" }} />
+            <button type="button" className="btn small" onClick={() => addTime(newTime)}>＋ {t("Add")}</button>
+            {!times.length && <span className="muted small">{t("No time: the reels are spread over the day by each page's rules.")}</span>}
+          </div>
+        </div>
         <div className="grid g4">
-          <div className="field"><label>{t("Reels per page per day")}</label><input type="number" min={1} max={30} value={cfg.perPage} onChange={(e) => up({ perPage: Number(e.target.value) })} /></div>
+          <div className="field"><label>{t("Reels per page per day")}</label>
+            {times.length ? <input type="text" readOnly value={`${times.length} (${t("one per publish time")})`} />
+              : <input type="number" min={1} max={30} value={cfg.perPage} onChange={(e) => up({ perPage: Number(e.target.value) })} />}</div>
           <div className="field"><label>{t("Starts new reels from (hour)")}</label><input type="number" min={0} max={23} value={cfg.from} onChange={(e) => up({ from: Number(e.target.value) })} /></div>
           <div className="field"><label>{t("Until (hour)")}</label><input type="number" min={1} max={24} value={cfg.to} onChange={(e) => up({ to: Number(e.target.value) })} /></div>
           <div className="field"><label>{t("At the same time")}</label><input type="number" min={1} max={5} value={cfg.parallel} onChange={(e) => up({ parallel: Number(e.target.value) })} /></div>
           <div className="field"><label>{t("Start date (empty = now)")}</label><input type="datetime-local" value={localInput(cfg.startAt)} onChange={(e) => up({ startAt: e.target.value ? new Date(e.target.value).toISOString() : null })} /></div>
           <div className="field"><label>{t("Time zone")}</label><input type="text" value={cfg.tz} onChange={(e) => up({ tz: e.target.value })} /></div>
         </div>
-        <p className="muted small" style={{ margin: 0 }}>{t("Up to {n} new reels a day ({p} pages × {r}).", { n: nPages * cfg.perPage, p: nPages, r: cfg.perPage })}</p>
+        <p className="muted small" style={{ margin: 0 }}>{t("Up to {n} new reels a day ({p} pages × {r}).", { n: nPages * perDay, p: nPages, r: perDay })}{times.length ? ` ${t("Reels that don't find a free page at today's times go to the next day.")}` : ""}</p>
       </section>
 
       <section className="camp-box">

@@ -10,6 +10,8 @@ export interface CampaignConfig {
   /** Facebook pages of the campaign (empty = all the owner's active pages of the country). */
   pages: string[];
   perPage: number;          // reels per page per day
+  /** Publish times ("16:00", "20:00"): each page gets one reel at each time. Empty = spread by the page's own rules. */
+  times: string[];
   from: number; to: number; tz: string;   // hours when new reels start
   parallel: number;         // reels made at the same time
   startAt: string | null;   // the campaign starts on this date (ISO), null = now
@@ -35,7 +37,7 @@ export async function defaultConfig(): Promise<CampaignConfig> {
   const s = await getIntegrations();
   const a = s.autopilot;
   return {
-    pages: [], perPage: a.perPage, from: a.from, to: a.to, tz: a.tz, parallel: a.parallel, startAt: null,
+    pages: [], times: [], perPage: a.perPage, from: a.from, to: a.to, tz: a.tz, parallel: a.parallel, startAt: null,
     imageModel: null, voice: "elevenlabs", seconds: null, captions: s.captionsDefault.on, captionsPos: s.captionsDefault.pos,
     music: null, fx: null, hook: true,
     facebook: a.facebook, posting: "page", website: a.website, linkViews: null,
@@ -52,6 +54,7 @@ export function cleanConfig(input: any, base: CampaignConfig): CampaignConfig {
   const pos = ["top", "middle", "bottom"].includes(c.captionsPos) ? c.captionsPos : base.captionsPos;
   return {
     pages: Array.isArray(c.pages) ? [...new Set(c.pages.map(String))].slice(0, 200) as string[] : [],
+    times: Array.isArray(c.times) ? [...new Set(c.times.map((x: any) => String(x).trim()).filter((x: string) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(x)).map((x: string) => x.padStart(5, "0")))].sort().slice(0, 12) as string[] : [],
     perPage: int(c.perPage, 1, 30, base.perPage), from: int(c.from, 0, 23, base.from), to: int(c.to, 1, 24, base.to),
     tz: String(c.tz || base.tz).slice(0, 60), parallel: int(c.parallel, 1, 5, base.parallel),
     startAt: c.startAt && !Number.isNaN(Date.parse(c.startAt)) ? new Date(c.startAt).toISOString() : null,
@@ -132,4 +135,48 @@ export function reelFields(c: CampaignConfig) {
     voice_mode: c.voice, image_model: c.imageModel, target_seconds: c.seconds, captions: c.captions, captions_pos: c.captionsPos,
     sound_music: c.music, sound_fx: c.fx, hook_first: c.hook,
   };
+}
+
+/** Reels per page per day: one per publish time, or the "reels per page" number. */
+export const reelsPerPage = (c: CampaignConfig) => c.times.length || c.perPage;
+
+/** The UTC moment of a local date + "HH:MM" in a time zone. */
+export function zonedTime(day: { y: number; m: number; d: number }, hhmm: string, tz: string) {
+  const [h, mi] = hhmm.split(":").map(Number);
+  const guess = Date.UTC(day.y, day.m - 1, day.d, h, mi);
+  const off = (t: number) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - t;
+  };
+  return new Date(guess - off(guess - off(guess)));
+}
+
+/** Local date (y, m, d) of a moment in a time zone, plus n days. */
+export function localDay(t: Date, tz: string, plus = 0) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(t).map((x) => [x.type, x.value]));
+  const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day + plus));
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+}
+
+/**
+ * The first free publish time of the campaign among its pages: today's times not yet passed, then tomorrow's, and so on.
+ * A page has one reel per time; the reels that don't fit today go to the next day.
+ */
+export async function nextTimeSlot(c: CampaignConfig, pageIds: string[], leadMin = 20) {
+  if (!pageIds.length || !c.times.length) return null;
+  const taken = await q<{ page_id: string; t: Date }>(
+    `SELECT page_id::text, COALESCE(scheduled_at, posted_at) AS t FROM remake_posts
+      WHERE page_id::text = ANY($1::text[]) AND status IN ('scheduled','publishing','processing','published','manual')
+        AND COALESCE(scheduled_at, posted_at) > now() - interval '1 hour'`, [pageIds]);
+  const earliest = Date.now() + leadMin * 60_000;
+  for (let day = 0; day < 60; day++) {
+    for (const hhmm of c.times) {
+      const at = zonedTime(localDay(new Date(), c.tz, day), hhmm, c.tz);
+      if (at.getTime() < earliest) continue;
+      // pages are in order of preference (fewest recent reels first): the first one free at this time takes it.
+      const page = pageIds.find((pid) => !taken.some((x) => x.page_id === pid && Math.abs(new Date(x.t).getTime() - at.getTime()) < 30 * 60_000));
+      if (page) return { pageId: page, at };
+    }
+  }
+  return null;
 }

@@ -140,7 +140,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 
 /* ---------- forms ---------- */
 label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
-input[type=text], input[type=password], input[type=number], input[type=url], input[type=email], input[type=datetime-local], input[type=search], textarea, select {
+input[type=text], input[type=password], input[type=number], input[type=url], input[type=email], input[type=datetime-local], input[type=time], input[type=search], textarea, select {
   width: 100%; background: var(--input); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px;
   padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.5; transition: border-color .15s, box-shadow .15s;
 }
@@ -601,7 +601,7 @@ button:hover, .btn:hover { border-color: var(--text); }
 button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 750; }
 button.primary:hover, .btn.primary:hover { color: var(--on-accent); filter: brightness(1.08); }
 .copy-big { border-radius: 999px; }
-input[type=text], input[type=password], input[type=number], input[type=url], input[type=email], input[type=datetime-local], input[type=search], textarea, select { border-radius: 12px; border-color: var(--line); }
+input[type=text], input[type=password], input[type=number], input[type=url], input[type=email], input[type=datetime-local], input[type=time], input[type=search], textarea, select { border-radius: 12px; border-color: var(--line); }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .panel { border-color: var(--line); box-shadow: var(--shadow); }
 .card { border-radius: 16px; background: var(--panel); }

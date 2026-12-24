@@ -137,13 +137,14 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
 
 /** Schedule an automatic post. Returns the time it will go out. */
 export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string, maxPerDay?: number,
-  opts: { autoPublish?: boolean; byHand?: boolean; linkViews?: number | null } = {}) {
+  opts: { autoPublish?: boolean; byHand?: boolean; linkViews?: number | null; exact?: boolean } = {}) {
   const p = await pageOf(pageId);
   if (p.paused_at) throw new MetaError(`The page "${p.name}" is paused (${p.paused_reason || "low views"}). Choose another page or resume it on the Dashboard.`);
   const r = await getRemake(remakeId);
   if (!r.final_path && !r.video_path) throw new MetaError("Make the video first");
   if (!r.caption) throw new MetaError("The Facebook description is not written yet");
-  const at = await freeSlot(pageId, wanted ? new Date(wanted) : new Date(), undefined, maxPerDay);
+  // exact: a campaign publish time already checked free (no move for the page's gap).
+  const at = opts.exact && wanted ? new Date(wanted) : await freeSlot(pageId, wanted ? new Date(wanted) : new Date(), undefined, maxPerDay);
   await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, posted_by, status, scheduled_at, auto_publish, by_hand, link_views) VALUES ($1,$2,$3,$4,'scheduled',$5,$6,$7,$8)`,
     [remakeId, pageId, p.name, uid, at.toISOString(), !!opts.autoPublish, !!opts.byHand, opts.linkViews ?? null]);
   return at;

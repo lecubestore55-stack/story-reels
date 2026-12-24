@@ -8,7 +8,7 @@ import { getIntegrations, type Integrations } from "@/lib/settings";
 import { pokeSite, usableSites } from "@/lib/wpSites";
 import { getRemake, setRemake, type RemakeRow } from "./store";
 import { PAGE_LOCKED, freeSlot, schedulePost } from "./fbAuto";
-import { campaignStats, defaultConfig, getCampaign, reelFields, type Campaign, type CampaignConfig } from "./campaigns";
+import { campaignStats, defaultConfig, getCampaign, nextTimeSlot, reelFields, reelsPerPage, type Campaign, type CampaignConfig } from "./campaigns";
 
 const MAX_TRIES = 3;
 /** A page the Autopilot can post on: connected, token working, not paused. */
@@ -40,7 +40,10 @@ async function attempt(r: RemakeRow, step: string, start: () => Promise<void>) {
 // A reel goes only on its owner's pages: an agent's own pages, or for the admin's reels the pages no agent owns.
 // A campaign with chosen pages posts only on those pages.
 async function pickPage(r: { market: string; source_hash: string | null; owner_id?: string | null }, exceptPage?: string, only: string[] = []) {
-  return one<{ id: string; name: string }>(
+  return (await eligiblePages(r, exceptPage, only))[0] || null;
+}
+async function eligiblePages(r: { market: string; source_hash: string | null; owner_id?: string | null }, exceptPage?: string, only: string[] = [], limit = 1) {
+  return q<{ id: string; name: string }>(
     `SELECT p.id, p.name FROM fb_pages p
       WHERE p.market = $1 AND ${ACTIVE} AND NOT ${PAGE_LOCKED} AND ($3::uuid IS NULL OR p.id <> $3)
         AND (cardinality($5::text[]) = 0 OR p.id::text = ANY($5::text[]))
@@ -49,7 +52,7 @@ async function pickPage(r: { market: string; source_hash: string | null; owner_i
                          WHERE x.page_id = p.id AND $2::text IS NOT NULL AND o.source_hash = $2)
       ORDER BY (SELECT count(*) FROM remake_posts x WHERE x.page_id = p.id AND COALESCE(x.scheduled_at, x.posted_at) > now() - interval '1 day'),
                (SELECT max(COALESCE(x.scheduled_at, x.posted_at)) FROM remake_posts x WHERE x.page_id = p.id) NULLS FIRST
-      LIMIT 1`, [r.market, r.source_hash, exceptPage || null, r.owner_id || "admin", only]);
+      LIMIT $6`, [r.market, r.source_hash, exceptPage || null, r.owner_id || "admin", only, limit]);
 }
 
 /** WordPress site for this country that the remake's owner may use. */
@@ -125,6 +128,18 @@ async function advance(s: Integrations, id: string) {
       `SELECT x.page_name FROM remake_posts x JOIN remakes o ON o.id = x.remake_id WHERE o.source_hash=$1 AND o.id <> $2 LIMIT 1`, [r.source_hash, id]);
     if (dup) return stop(id, `The same original video is already on the page "${dup.page_name}": not posted again.`);
   }
+  // Publish times: the first free time of the campaign's pages (today, else the next days).
+  if (cfg.times.length) {
+    const pages = await eligiblePages(r, undefined, cfg.pages, 500);
+    const slot = await nextTimeSlot(cfg, pages.map((p) => p.id));
+    if (!slot) return stop(id, `No page of the campaign is free at its publish times (${cfg.times.join(", ")}).`);
+    const name = pages.find((p) => p.id === slot.pageId)!.name;
+    try {
+      await schedulePost(id, slot.pageId, r.owner_id, slot.at.toISOString(), undefined,
+        { autoPublish: cfg.posting === "auto", byHand: cfg.posting === "hand", linkViews: cfg.linkViews, exact: true });
+      return setRemake(id, { autopilot: "done", auto_note: `Scheduled on ${name}: ${slot.at.toISOString()}` });
+    } catch (e: any) { return stop(id, `Facebook: ${e.message}`); }
+  }
   const page = await pickPage(r, undefined, cfg.pages);
   if (!page) return stop(id, cfg.pages.length ? `None of the campaign's pages can take this reel (paused, waiting for the admin, or it already has this video).`
     : `No active Facebook page of yours for this country (${r.market.toUpperCase()}). The admin can give you a page on the Dashboard.`);
@@ -169,8 +184,8 @@ async function startCampaign(c: Campaign): Promise<string | null> {
           AND (CASE WHEN $2 = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $2 END)
           AND (cardinality($3::text[]) = 0 OR p.id::text = ANY($3::text[]))`, [c.market, c.owner_id, a.pages]);
     if (!pages?.n) return "No active Facebook page for this campaign";
-    room = pages.n * a.perPage - st.today;
-    if (room <= 0) return `Today's reels are all started (${pages.n} pages × ${a.perPage}): continues tomorrow`;
+    room = pages.n * reelsPerPage(a) - st.today;
+    if (room <= 0) return `Today's reels are all started (${pages.n} pages × ${reelsPerPage(a)}): continues tomorrow`;
   }
   let free = Math.min(a.parallel - st.running, room);
   if (free <= 0) return null;
