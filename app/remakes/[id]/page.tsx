@@ -458,7 +458,8 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
           <Block title={t("Reference image prompt")} text={p.reference_image_prompt} edit onSave={(v) => patch({ reference_image_prompt: v })} />
           <Block title={t("Video prompt")} text={p.video_prompt} edit onSave={(v) => patch({ video_prompt: v })} />
           <div className="sub">
-            <div className="row between"><h3>{t("Voice script")}</h3><Copy text={p.voice_text} label={t("Copy full text")} /></div>
+            <div className="row between"><h3>{t("Voice script")} {p.voice_check?.ok ? <span className="chip page small" title={p.voice_check.fixed ? t("Claude rewrote it because the first one had errors") : ""}>✓ {t("Checked")}{p.voice_check.fixed ? ` · ${t("fixed")}` : ""}</span> : p.voice_check ? <span className="chip failed small">⚠ {t("Errors")}</span> : null}</h3><Copy text={p.voice_text} label={t("Copy full text")} /></div>
+            {p.voice_check && !p.voice_check.ok && <div className="alert bad small">{(p.voice_check.problems || []).join(" ")}</div>}
             <table className="scenes" dir="auto"><tbody>
               {p.voice_script.map((v: any, i: number) => <tr key={i}><td className="muted nowrap">{v.start}-{v.end}s</td><td className="muted">{v.on_screen}</td><td>{v.text}</td></tr>)}
             </tbody></table>

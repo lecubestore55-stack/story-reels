@@ -51,6 +51,7 @@ async function recipeContext(r: RemakeRow): Promise<string> {
 const looksLikeFileName = (t: string) => t.length > 40 && !/\s/.test(t);
 
 /** Plan text of the voice-over, or "" when Claude left it out. */
+import { voiceProblems } from "@/lib/remake/voiceCheck";
 const voiceTextOf = (plan: any) => String(plan?.voice_text || (plan?.voice_script || []).map((l: any) => l?.text || "").join(" ")).replace(/\s+/g, " ").trim();
 
 /**
@@ -59,11 +60,16 @@ const voiceTextOf = (plan: any) => String(plan?.voice_text || (plan?.voice_scrip
  */
 export async function ensureVoiceScript(id: string, videoSeconds?: number): Promise<string> {
   const r = await getRemake(id);
-  const have = voiceTextOf(r.plan);
-  if (have) return have;
-  const s = await getIntegrations();
   const m = MARKETS[r.market] || MARKETS.pl;
   const secs = Math.round(videoSeconds || r.plan?.target_seconds || r.target_seconds || 15);
+  const have = voiceTextOf(r.plan);
+  // A script is used only if it passes the check (no stage directions, right language, length, CTA at the end).
+  let problems = voiceProblems(r.plan?.voice_script, r.plan?.voice_text, m, secs);
+  if (have && !problems.length) {
+    if (!(r.plan as any)?.voice_check?.ok) await setRemake(id, { plan: { ...r.plan, voice_check: { ok: true, at: new Date().toISOString() } } });
+    return have;
+  }
+  const s = await getIntegrations();
   const words = Math.max(8, Math.round(secs * m.wordsPerSecond));
   const intro = [
     `TARGET LANGUAGE: ${m.language}. Market: ${m.label}.`,
@@ -71,19 +77,22 @@ export async function ensureVoiceScript(id: string, videoSeconds?: number): Prom
     `CTA to end with: "${m.cta}"`,
     `Plan: ${JSON.stringify({ dish: r.plan?.dish, hook: r.plan?.hook, secret: r.plan?.secret, summary: r.plan?.summary, scene_map: r.plan?.scene_map })}`,
   ].join("\n\n");
-  let last = "";
-  for (let i = 0; i < 2; i++) {
-    const { data, usage } = await brainJson(s, { system: VOICE_SCRIPT_SYSTEM, intro: i ? `${intro}\n\nYour last answer had an empty voice_text. Write the full voice-over now.` : intro, groups: [], maxTokens: 1500, parse: (d) => VoiceScriptSchema.parse(d) });
+  const bad = have ? `\n\nThe current voice-over is WRONG and must be rewritten:\n${have}\nProblems:\n- ${problems.join("\n- ")}` : "";
+  for (let i = 0; i < 3; i++) {
+    const retry = i ? `\n\nYour last answer was still wrong:\n- ${problems.join("\n- ")}\nFix every point. Only words to be read aloud, in ${m.language}.` : "";
+    const { data, usage } = await brainJson(s, { system: VOICE_SCRIPT_SYSTEM, intro: intro + bad + retry, groups: [], maxTokens: 1500, parse: (d) => VoiceScriptSchema.parse(d) });
     await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
     const text = voiceTextOf(data);
-    if (text) {
+    problems = voiceProblems(data.voice_script, data.voice_text, m, secs);
+    if (text && !problems.length) {
       const fresh = await getRemake(id);
-      await setRemake(id, { plan: { ...fresh.plan, voice_script: data.voice_script, voice_text: data.voice_text || text } });
+      await setRemake(id, { plan: { ...fresh.plan, voice_script: data.voice_script, voice_text: data.voice_text || text, voice_check: { ok: true, fixed: !!have, at: new Date().toISOString() } } });
       return text;
     }
-    last = "empty voice script";
   }
-  throw new Error(`Claude did not write the voice script twice (${last}). Click Re-plan with Claude, or write the voice text in the plan.`);
+  const fresh = await getRemake(id);
+  await setRemake(id, { plan: { ...fresh.plan, voice_check: { ok: false, problems, at: new Date().toISOString() } } });
+  throw new Error(`The voice script did not pass the check: ${problems.join(" ")} Click Re-plan with Claude, or fix the voice text in the plan.`);
 }
 
 const wordCount = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
@@ -141,8 +150,17 @@ export async function remakeAnalyze(id: string) {
   plan.target_seconds = target;
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
   await setRemake(id, { plan, status: "plan_ready", ...(looksLikeFileName(r.title) ? { title: plan.dish.slice(0, 120) } : {}) });
-  // No voice script in the plan: write it now, so the voice step never stops on it.
-  if (!voiceTextOf(plan)) await ensureVoiceScript(id, target).catch((e) => console.error(`[plan] ${id}: voice script: ${e.message}`));
+  // Check the voice script now, BEFORE any image or video is made: empty, stage directions ("(ASMR only, no voice)"),
+  // wrong language, wrong length or no CTA → Claude rewrites it. Still bad after 3 tries: the plan step fails
+  // (the Autopilot tries the plan again, then stops for a human check) instead of making a reel with a broken voice.
+  if (r.voice_mode === "elevenlabs") await ensureVoiceScript(id, target);
+  else {
+    const problems = voiceProblems(plan.voice_script, plan.voice_text, m, target);
+    if (problems.length) {
+      await setRemake(id, { status: "failed", error: `The voice in the video prompt did not pass the check: ${problems.join(" ")} Click Re-plan with Claude.` });
+      throw new Error(`voice check: ${problems.join(" ")}`);
+    }
+  }
   // The long website article is written in the background, so the plan shows up fast.
   await enqueueRemake("remake_recipe", id);
 }
@@ -312,7 +330,8 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   }
   // The full text, or else the timed lines of the script put together; Claude writes it if the plan has none.
   const videoSecs = await duration(abs(base));
-  let text = voiceTextOf(r.plan) || (await ensureVoiceScript(id, videoSecs));
+  // Checked again here (the text may have been edited by hand): a bad script is rewritten before ElevenLabs.
+  let text = await ensureVoiceScript(id, videoSecs);
   // Too many words for this video (the plan may have been made for a longer one): shorten before ElevenLabs.
   const wps = (MARKETS[r.market] || MARKETS.pl).wordsPerSecond;
   const budget = Math.max(8, Math.round((videoSecs - 0.6) * wps));
