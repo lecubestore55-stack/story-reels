@@ -46,6 +46,9 @@ async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser
     video_url: fileUrl(r.video_path),
     final_url: fileUrl(r.final_path),
     voices: await voiceChoices(r.market),
+    // What Settings offers for music / start-end sounds, for the switches on this page.
+    viewer_admin: viewer?.role === "admin",
+    sound_default: await (async () => { const so = (await getIntegrations()).sound; return { on: so.on, music: so.tracks.length > 0, fx: so.intro !== "none" || (so.outro && so.outro !== "none") }; })(),
     default_voice: (await getIntegrations()).defaultVoice[r.market] || "Jessica",
     wp_sites: (viewer ? usableSites(viewer, (await getIntegrations()).wpSites) : (await getIntegrations()).wpSites)
       .map((w) => ({ id: w.id, name: w.name, url: w.url, status: w.status, forMarket: w.markets.includes(r.market) }))
@@ -88,6 +91,8 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.tags !== undefined) fields.tags = cleanTags(b.tags);
   if (typeof b.captions === "boolean") fields.captions = b.captions;
   if (typeof b.hook_first === "boolean") fields.hook_first = b.hook_first;
+  if (typeof b.sound_music === "boolean") fields.sound_music = b.sound_music;
+  if (typeof b.sound_fx === "boolean") fields.sound_fx = b.sound_fx;
   if (b.captions_pos === "top" || b.captions_pos === "middle" || b.captions_pos === "bottom") fields.captions_pos = b.captions_pos;
   if (typeof b.narrator === "string") fields.narrator = ALL_VOICES.includes(b.narrator) || isVoiceId(b.narrator) ? b.narrator : null;
   if (typeof b.recipe_text === "string") fields.recipe_text = b.recipe_text.trim() || null;

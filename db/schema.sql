@@ -151,6 +151,9 @@ ALTER TABLE remakes ADD COLUMN IF NOT EXISTS wp jsonb;
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS captions_pos text NOT NULL DEFAULT 'top';
 -- Start the final reel on the finished dish (its last seconds), then the whole video.
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS hook_first boolean NOT NULL DEFAULT true;
+-- This reel's music and start/end sound: NULL = as in Settings, true/false = chosen on the remake page.
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS sound_music boolean;
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS sound_fx boolean;
 
 -- ---------------------------------------------------------------- dashboard
 -- Fingerprint of the uploaded original, to spot the same video uploaded twice.

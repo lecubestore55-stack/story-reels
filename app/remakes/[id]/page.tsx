@@ -359,6 +359,11 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
               <select style={{ marginTop: 10 }} value={r.narrator || r.default_voice || "Jessica"} onChange={(e) => patch({ narrator: e.target.value })} title={t("Voice")}>
                 {(r.voices || []).map((v: any) => <option key={v.value} value={v.value}>🎙 {v.label}</option>)}
               </select>
+              {r.sound_default && (r.sound_default.music || r.sound_default.fx) && <div className="sound-opts">
+                {r.sound_default.music && <label className="hook-opt"><input type="checkbox" checked={r.sound_music ?? r.sound_default.on} disabled={busy} onChange={(e) => rerender({ sound_music: e.target.checked })} /><span>🎵 {t("Background music")}</span></label>}
+                {r.sound_default.fx && <label className="hook-opt"><input type="checkbox" checked={r.sound_fx ?? r.sound_default.on} disabled={busy} onChange={(e) => rerender({ sound_fx: e.target.checked })} /><span>✨ {t("Sound effect at the start and the end")}</span></label>}
+              </div>}
+              {r.viewer_admin && r.sound_default && !r.sound_default.music && !r.sound_default.fx && <p className="muted small" style={{ margin: "8px 0 0" }}>🎵 <a href="/settings">{t("Add music or a start sound in Settings")}</a></p>}
               <label className="hook-opt" title={t("The reel opens on the finished dish (its last 2 seconds), then plays the whole video. People decide in the first second.")}>
                 <input type="checkbox" checked={r.hook_first !== false} disabled={busy} onChange={(e) => rerender({ hook_first: e.target.checked })} />
                 <span>🔥 {t("Start with the finished dish (hook)")}</span>

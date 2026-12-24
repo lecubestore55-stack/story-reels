@@ -52,11 +52,13 @@ export function pickTrack(s: SoundSettings, remakeId: string, market: string) {
 }
 
 /** What renderFinal mixes in: the intro effect and/or the music bed, with their volumes. */
-export async function soundFor(s: SoundSettings, remakeId: string, market: string) {
-  if (!s.on) return null;
-  const intro = s.intro === "custom" ? (s.introFile && (await exists(s.introFile)) ? s.introFile : null) : s.intro === "none" ? null : await builtinSfx(s.intro).catch(() => null);
-  const outro = s.outro === "custom" ? (s.outroFile && (await exists(s.outroFile)) ? s.outroFile : null) : !s.outro || s.outro === "none" ? null : await builtinSfx(s.outro).catch(() => null);
-  const track = pickTrack(s, remakeId, market);
+export async function soundFor(s: SoundSettings, remakeId: string, market: string, pick?: { music?: boolean | null; fx?: boolean | null }) {
+  // The reel's own choice wins; otherwise the Settings switch.
+  const wantMusic = pick?.music ?? s.on, wantFx = pick?.fx ?? s.on;
+  if (!wantMusic && !wantFx) return null;
+  const intro = !wantFx ? null : s.intro === "custom" ? (s.introFile && (await exists(s.introFile)) ? s.introFile : null) : s.intro === "none" ? null : await builtinSfx(s.intro).catch(() => null);
+  const outro = !wantFx ? null : s.outro === "custom" ? (s.outroFile && (await exists(s.outroFile)) ? s.outroFile : null) : !s.outro || s.outro === "none" ? null : await builtinSfx(s.outro).catch(() => null);
+  const track = wantMusic ? pickTrack(s, remakeId, market) : null;
   const music = track && (await exists(track.file)) ? track.file : null;
   if (!intro && !music && !outro) return null;
   return { outro: outro ? abs(outro) : null, outroVolume: Math.min(1.5, Math.max(0, s.outroVolume ?? 0.9)), intro: intro ? abs(intro) : null, introVolume: Math.min(1.5, Math.max(0, s.introVolume ?? 0.8)), music: music ? abs(music) : null, musicVolume: Math.min(1, Math.max(0, s.musicVolume ?? 0.18)), track: track?.name || null };

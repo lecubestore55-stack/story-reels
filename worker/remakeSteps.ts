@@ -362,7 +362,7 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
     ? buildAss(words!.words, { width: FINAL_W, height: FINAL_H, delay: 0.2, tempo: fit.tempo, videoSeconds: fit.videoSeconds, rtl: !!(MARKETS[r.market] as any)?.rtl, pos: r.captions_pos || "top" })
     : null;
   // Music and intro sound from Settings (if on).
-  const sound = await soundFor((await getIntegrations()).sound, id, r.market).catch(() => null);
+  const sound = await soundFor((await getIntegrations()).sound, id, r.market, { music: r.sound_music, fx: r.sound_fx }).catch(() => null);
   await renderFinal(abs(mixed), abs(finalRel), ass ? { assFile: abs(`remakes/${id}/captions_${n}.ass`), ass } : undefined, sound);
   const notes = [
     fit.tooLong ? `the voice (${fit.speechSeconds.toFixed(1)} s) is still longer than the video (${fit.videoSeconds.toFixed(1)} s) after shortening it; make the voice text shorter in the plan and add the voice again` : "",
