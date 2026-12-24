@@ -69,7 +69,33 @@ export const WebsiteRecipeSchema = z.object({
 });
 
 export const REMAKE_RECIPE_SYSTEM = `You write the full recipe article for a food website, in the target language, from a remake plan and the original recipe (when given, it is the source of truth: same ingredients and quantities). Simple HTML only (h2, h3, p, ul, ol, li, strong). Include: short appetizing intro, ingredients with quantities (grouped if the recipe has parts), numbered steps, prep/cook/chill/total times, servings, a section that clearly explains THE SECRET (given in the plan), tips, storage, 3-4 FAQ. If quantities are not from a given recipe, say they are suggestions. Plus SEO title, meta description (max 155 characters), URL slug.
-Reply with ONLY one JSON object: {"title": string, "seo_title": string, "meta_description": string, "slug": string, "html": string}`;
+Reply in EXACTLY this format (NOT JSON), nothing before or after:
+TITLE: <title>
+SEO_TITLE: <seo title>
+META: <meta description>
+SLUG: <url-slug>
+===HTML===
+<the whole article HTML, to the end>
+===END===`;
+
+/** Reads the recipe reply (header lines + HTML). A JSON reply still works. Throws if a part is missing or cut. */
+export function parseRecipeReply(text: string) {
+  const t = String(text || "").replace(/^```[a-z]*\n?|```\s*$/gim, "").trim();
+  if (t.startsWith("{")) { try { return WebsiteRecipeSchema.parse(JSON.parse(t)); } catch { /* not JSON: read the format below */ } }
+  const line = (k: string) => (t.match(new RegExp(`^\\s*${k}\\s*:\\s*(.+)$`, "mi"))?.[1] || "").trim();
+  const i = t.indexOf("===HTML===");
+  if (i < 0) throw new Error("the ===HTML=== line is missing");
+  const end = t.indexOf("===END===", i);
+  if (end < 0) throw new Error("the article was cut before ===END=== (too long?)");
+  const html = t.slice(i + 10, end).trim();
+  if (html.length < 300 || !/<(ol|ul)\b/i.test(html)) throw new Error("the article HTML has no ingredient or step list");
+  const title = line("TITLE");
+  return WebsiteRecipeSchema.parse({
+    title, seo_title: line("SEO_TITLE") || title, meta_description: line("META").slice(0, 160),
+    slug: (line("SLUG") || title).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80),
+    html,
+  });
+}
 export const RemakePlanSchema = z.object({
   dish: z.string(),
   original_seconds: num,

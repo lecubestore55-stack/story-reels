@@ -622,6 +622,8 @@ export const DICT: Record<string, [string, string]> = {
   "fixed": ["corrigé", "تصلح"],
   "Errors": ["Erreurs", "أخطاء"],
   "Claude rewrote it because the first one had errors": ["Claude l'a réécrit car le premier avait des erreurs", "Claude عاود كتبو حيت الأول كان فيه أخطاء"],
+  "The website recipe is not written.": ["La recette du site n'est pas écrite.", "وصفة الموقع ما تكتباتش."],
+  "Write the recipe again": ["Réécrire la recette", "عاود كتب الوصفة"],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

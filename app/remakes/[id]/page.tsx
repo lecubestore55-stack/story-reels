@@ -38,7 +38,11 @@ function Block({ title, text, edit, onSave }: { title: string; text: string; edi
 function PublishBox({ r, busy, run, siteId, setSiteId }: { r: any; busy: boolean; run: (step: string, extra?: object) => void; siteId: string; setSiteId: (v: string) => void }) {
   const t = useT();
   const sites: any[] = r.wp_sites || [];
-  if (!r.plan?.website_recipe) return <p className="muted small">{t("The website recipe is being written. It appears here when ready.")}</p>;
+  if (!r.plan?.website_recipe) {
+    const writing = (r.jobs || []).some((j: any) => j.type === "remake_recipe" && ["queued", "running"].includes(j.status));
+    return writing ? <p className="muted small">{t("The website recipe is being written. It appears here when ready.")}</p>
+      : <p className="muted small">{t("The website recipe is not written.")} <button className="primary small" disabled={busy} onClick={() => run("recipe")}>✍️ {t("Write the recipe again")}</button></p>;
+  }
   if (!sites.length) return <p className="muted small">{t("No website yet. Ask the admin to give you a website, or add yours on the My sites page.")} <a href="/sites">🌐 {t("My sites")}</a></p>;
   const same = r.wp && r.wp.siteId === siteId;
   return (

@@ -129,6 +129,8 @@ export async function brainJson<T>(s: Integrations, opts: {
   intro: string;
   groups: { label: string; grids: Grid[] }[];
   parse: (d: unknown) => T;
+  /** Reads the reply text itself instead of JSON (for long HTML, which breaks JSON quoting). */
+  parseText?: (text: string) => T;
   maxTokens?: number;
 }): Promise<{ data: T; usage: BrainUsage }> {
   const content: any[] = [{ type: "text", text: opts.intro }];
@@ -146,13 +148,14 @@ export async function brainJson<T>(s: Integrations, opts: {
     const u = usageOf(s, model, msg);
     total.model = model; total.inputTokens += u.inputTokens; total.outputTokens += u.outputTokens; total.costUsd += u.costUsd;
     try {
-      return { data: opts.parse(extractJson(text)), usage: total };
+      return { data: opts.parseText ? opts.parseText(text) : opts.parse(extractJson(text)), usage: total };
     } catch (e: any) {
       lastErr = e?.message || String(e);
-      extra = `Your previous reply could not be used (${lastErr.slice(0, 500)}). Reply again with ONLY the corrected JSON object.`;
+      extra = opts.parseText ? `Your previous reply could not be used (${lastErr.slice(0, 500)}). Reply again in exactly the format asked, complete to the end.`
+        : `Your previous reply could not be used (${lastErr.slice(0, 500)}). Reply again with ONLY the corrected JSON object.`;
     }
   }
-  throw new Error(`The brain returned invalid JSON twice: ${lastErr.slice(0, 600)}`);
+  throw new Error(`The brain returned ${opts.parseText ? "an unusable reply" : "invalid JSON"} twice: ${lastErr.slice(0, 600)}`);
 }
 
 export async function brainTest(s: Integrations) {

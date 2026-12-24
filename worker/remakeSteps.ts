@@ -11,7 +11,7 @@ import { brainJson } from "../lib/remake/brain";
 import { duration, frameGrids, silences, trimStart } from "../lib/remake/media";
 import {
   MARKETS, REMAKE_CAPTION_SYSTEM, REMAKE_REVIEW_SYSTEM, REMAKE_SYSTEM,
-  RemakeCaptionSchema, RemakePlanSchema, RemakeReviewSchema, REMAKE_RECIPE_SYSTEM, WebsiteRecipeSchema,
+  RemakeCaptionSchema, RemakePlanSchema, RemakeReviewSchema, REMAKE_RECIPE_SYSTEM, WebsiteRecipeSchema, parseRecipeReply,
   VOICE_SCRIPT_SYSTEM, VoiceScriptSchema,
 } from "../lib/remake/skill";
 import { getRemake, setRemake, type RemakeRow } from "../lib/remake/store";
@@ -176,7 +176,7 @@ export async function remakeRecipe(id: string) {
     `Remake plan: ${JSON.stringify({ dish: r.plan.dish, secret: r.plan.secret, summary: r.plan.summary, scene_map: r.plan.scene_map, ingredients_from_plan: r.plan.facebook.ingredients })}`,
     await recipeContext(r),
   ].join("\n\n");
-  const { data, usage } = await brainJson(s, { system: REMAKE_RECIPE_SYSTEM, intro, groups: [], maxTokens: 8000, parse: (d) => WebsiteRecipeSchema.parse(d) });
+  const { data, usage } = await brainJson(s, { system: REMAKE_RECIPE_SYSTEM, intro, groups: [], maxTokens: 12000, parse: (d) => WebsiteRecipeSchema.parse(d), parseText: parseRecipeReply });
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "caption", provider: "brain", model: usage.model, costUsd: usage.costUsd });
   const fresh = await getRemake(id);
   if (fresh.plan) await setRemake(id, { plan: { ...fresh.plan, website_recipe: data } });
