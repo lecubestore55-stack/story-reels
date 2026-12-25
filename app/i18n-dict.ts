@@ -631,6 +631,8 @@ export const DICT: Record<string, [string, string]> = {
   "Stop-scroll hook is in the video (0-3 s)": ["Accroche stop-scroll dans la vidéo (0-3 s)", "هوك وقف السكرول داخل الفيديو (0-3 ث)"],
   "The video was planned to open on the finished dish for 3 seconds, then show the recipe.": ["La vidéo a été prévue pour s'ouvrir sur le plat fini pendant 3 secondes, puis montrer la recette.", "الفيديو تخطط باش يبدا بالطبق واجد 3 ثواني، ومن بعد يبين الوصفة."],
   "Stop-scroll hook: finished dish 0-3 s, then the recipe": ["Accroche stop-scroll : plat fini 0-3 s, puis la recette", "هوك وقف السكرول: الطبق واجد 0-3 ث، ومن بعد الوصفة"],
+  "This reel is already on the page \"{page}\".": ["Ce reel est déjà sur la page « {page} ».", "هاد الريل راه ديجا ف الصفحة \"{page}\"."],
+  "One reel = one page. Never put the same reel on a second page: Facebook sees it as reused content and both pages lose reach.": ["Un reel = une page. Ne mettez jamais le même reel sur une deuxième page : Facebook le voit comme du contenu réutilisé et les deux pages perdent de la portée.", "ريل واحد = صفحة وحدة. عمرك ما تحط نفس الريل ف صفحة تانية: فيسبوك كيشوفو محتوى معاود والجوج صفحات كيخسرو الوصول."],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

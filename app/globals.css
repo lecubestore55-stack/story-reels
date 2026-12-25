@@ -817,3 +817,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .camp-rs { font-weight: 600; }
 .camp-rs.stopped { color: var(--bad, #dc2626); } .camp-rs.done { color: #15803d; } .camp-rs.running { color: #2563eb; }
 .btn.danger { color: var(--bad, #dc2626); }
+
+.one-page-alert { margin-top: 12px; padding: 16px 18px; font-size: 15px; border-width: 2px; }
+.one-page-alert b { display: block; font-size: 17px; margin-bottom: 4px; }

@@ -163,7 +163,12 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
           <button className="link small" onClick={() => del(x.id)}>{x.status === "scheduled" ? t("Cancel") : t("remove")}</button>
         </div>
       ))}
-      {pages.length === 0 ? <p className="muted small">{t("No Facebook page yet. Add your pages on the Dashboard.")} <a href="/fb-pages">📘 {t("Facebook pages")}</a></p>
+      {!r.viewer_admin && posts.length > 0 ? (
+        <div className="alert bad one-page-alert">
+          <b>⛔ {t("This reel is already on the page \"{page}\".", { page: posts[0].page_name })}</b>
+          <div>{t("One reel = one page. Never put the same reel on a second page: Facebook sees it as reused content and both pages lose reach.")}</div>
+        </div>
+      ) : pages.length === 0 ? <p className="muted small">{t("No Facebook page yet. Add your pages on the Dashboard.")} <a href="/fb-pages">📘 {t("Facebook pages")}</a></p>
         : free.length === 0 ? null : (
         <div className="auto-box" style={{ marginTop: posts.length ? 10 : 0 }}>
           <div className="row" style={{ gap: 8 }}>

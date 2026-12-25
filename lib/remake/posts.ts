@@ -77,6 +77,8 @@ export async function addPost(u: CurrentUser, remake: { id: string; market: stri
   if (reelUrl && !/^https?:\/\//i.test(reelUrl)) throw err("The reel link must start with https://");
   const posts = await postsFor(remake.id);
   if (posts.some((x: any) => x.page_id === page.id)) throw err(`Already marked as posted on ${page.name}`, 400);
+  // An agent puts a reel on ONE page only (the same reel on 2 pages hurts both pages). Only the admin can add a second page.
+  if (u.role !== "admin" && posts.length) throw err(`This reel is already on the page "${posts[0].page_name}". One reel = one page: you can't put it on a second page.`, 403);
   if (!b.force) {
     const warnings: { t: string; v: Record<string, string> }[] = [];
     for (const x of posts) warnings.push({ t: "This reel is already on the page \"{page}\" ({by}, {date}).", v: { page: x.page_name, by: x.posted_by, date: new Date(x.posted_at).toISOString().slice(0, 10) } });
