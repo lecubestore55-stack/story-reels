@@ -371,10 +371,10 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
                 {r.sound_default.fx && <label className="hook-opt"><input type="checkbox" checked={r.sound_fx ?? r.sound_default.on} disabled={busy} onChange={(e) => rerender({ sound_fx: e.target.checked })} /><span>✨ {t("Sound effect at the start and the end")}</span></label>}
               </div>}
               {r.viewer_admin && r.sound_default && !r.sound_default.music && !r.sound_default.fx && <p className="muted small" style={{ margin: "8px 0 0" }}>🎵 <a href="/settings">{t("Add music or a start sound in Settings")}</a></p>}
-              <label className="hook-opt" title={t("The reel opens on the finished dish (its last 2 seconds), then plays the whole video. People decide in the first second.")}>
+              {r.plan?.hook_in_video ? <span className="hook-opt" title={t("The video was planned to open on the finished dish for 3 seconds, then show the recipe.")}><span>🎯 {t("Stop-scroll hook is in the video (0-3 s)")}{r.plan.hook ? `: ${r.plan.hook}` : ""}</span></span> : <label className="hook-opt" title={t("The reel opens on the finished dish (its last 2 seconds), then plays the whole video. People decide in the first second.")}>
                 <input type="checkbox" checked={r.hook_first !== false} disabled={busy} onChange={(e) => rerender({ hook_first: e.target.checked })} />
                 <span>🔥 {t("Start with the finished dish (hook)")}</span>
-              </label>
+              </label>}
               <div className="seg" role="group" aria-label={t("Captions")}>
                 <button className={!r.captions ? "on" : ""} disabled={busy} onClick={() => rerender({ captions: false })}>{t("No captions")}</button>
                 {(["top", "middle", "bottom"] as const).map((pos) => (

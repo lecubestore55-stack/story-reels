@@ -90,7 +90,7 @@ export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: C
             <select value={triVal(cfg.music)} onChange={(e) => up({ music: triOf(e.target.value) })}><option value="">{t("Settings default")}</option><option value="on">{t("On")}</option><option value="off">{t("Off")}</option></select></div>
           <div className="field"><label>🔊 {t("Start and end sounds")}</label>
             <select value={triVal(cfg.fx)} onChange={(e) => up({ fx: triOf(e.target.value) })}><option value="">{t("Settings default")}</option><option value="on">{t("On")}</option><option value="off">{t("Off")}</option></select></div>
-          <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={cfg.hook} onChange={(e) => up({ hook: e.target.checked })} /> {t("Hook opener (finished dish first)")}</label></div>
+          <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={cfg.hook} onChange={(e) => up({ hook: e.target.checked })} /> {t("Stop-scroll hook: finished dish 0-3 s, then the recipe")}</label></div>
         </div>
       </section>
 

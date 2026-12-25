@@ -48,7 +48,7 @@ Reply with ONLY one JSON object, no markdown, exactly this shape:
  "facebook": {"title": string, "body": string, "ingredients": [string], "cta": string, "hashtags": [string], "comment_tease": string}
 }`;
 
-export const REMAKE_REVIEW_SYSTEM = `You check an AI-generated food video against its plan. You receive the plan (scene map + video prompt) and frames of the GENERATED video in time order, plus frames of its first half second. Check: every beat present and in order; state chain correct (nothing whole after crushing, melted when it should be, coverage complete, no magic appearances or skipped steps); dish, container, hands and background identical through the whole clip; background jump in the first frames; no text or watermark; finished food shown at the end. Be concrete and short. Then write a corrected full video prompt that fixes the problems (stronger state/coverage/texture wording, simpler beats where something failed, expanded Avoid line). Keep the same Audio line style as the plan.
+export const REMAKE_REVIEW_SYSTEM = `You check an AI-generated food video against its plan. You receive the plan (scene map + video prompt) and frames of the GENERATED video in time order, plus frames of its first half second. Check: every beat present and in order; state chain correct (nothing whole after crushing, melted when it should be, coverage complete, no magic appearances or skipped steps); dish, container, hands and background identical through the whole clip; background jump in the first frames; no text or watermark; finished food shown at the end. If the plan opens with a stop-scroll hook (finished dish 0-3s, then "Cut, back to the beginning"), that one planned hard cut at about 3s is correct, not an error: check instead that the hook really moves (a cut, pull, pour, crack or drip, never a still plate) and that the last seconds show the same finished dish as the start. Be concrete and short. Then write a corrected full video prompt that fixes the problems (stronger state/coverage/texture wording, simpler beats where something failed, expanded Avoid line). Keep the same Audio line style as the plan.
 
 Reply with ONLY one JSON object:
 {
@@ -96,6 +96,20 @@ export function parseRecipeReply(text: string) {
     html,
   });
 }
+/**
+ * Stop-scroll hook (on by default): the video OPENS on the finished dish from the reference image with one strong action
+ * for 3 seconds, then cuts to the start of the recipe, and ends on the finished dish again. Added to the plan request.
+ */
+export const STOP_SCROLL_HOOK = `STOP-SCROLL HOOK (most important, it overrides the rules above where they differ). People decide in the first second; a reel that opens on raw ingredients gets no views.
+- The REFERENCE IMAGE is the FINISHED DISH at its most appetizing: macro close-up hero shot, the dish filling most of the frame, rich color, glossy/crispy/gooey textures, natural window light, the same counter/background the recipe will be made on. It shows the exact state at second 0 of the hook action (e.g. knife resting on top, spoon above the glaze, fork in the first piece). Still no text, no logo, no watermark, no collage.
+- The video prompt starts with: "Vertical 9:16, <N> seconds. Keep the exact background, counter, lighting and camera framing from the reference image. The first 3 seconds are a hook on the finished dish, then ONE hard cut to the start of the recipe on the same counter. Authentic smartphone video, natural daylight, realistic hands only."
+- 0-3s HOOK: ONE dramatic, satisfying action on the finished dish of the reference image, in slow motion, macro close-up, slow camera push-in, with a strong ASMR sound. Pick the best one for this dish: knife slicing through to reveal the inside (layers, gooey or molten center), cheese or chocolate pull stretching high, thick glaze or sauce poured and dripping down the sides, spoon cracking a crust or caramel top, fork lifting a piece with a long drip, a crunchy bite. Never a static shot, never a slow pan over a still plate.
+- 3s: "Cut, back to the beginning:" then the recipe steps from the raw ingredients (state chain rules above), compressed to fit.
+- The LAST 2-3 seconds: the finished dish again, looking exactly like the reference image (same dish, container, garnish), held on its most appetizing moment. This closes the loop.
+- In "hook", say in a few words which hook action you chose. In scene_map, the first beat is the hook (0-3s).
+- Voice script 0-3s: a stop-scroll line over the hook, short and punchy in the target language (surprise, curiosity, or a bold promise: "Only 3 ingredients and THIS is the result", "Stop scrolling: you need this for Christmas", "I'll never make it any other way"). Never start with "Today I'm making" or the dish name alone. Then narrate the steps from 3s, and end with the secret tease + CTA as usual.
+- Avoid line: add static first frame, slow start, no movement at the start, still image.`;
+
 export const RemakePlanSchema = z.object({
   dish: z.string(),
   original_seconds: num,

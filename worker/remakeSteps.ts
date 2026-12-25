@@ -10,7 +10,7 @@ import { submitGen, waitGen, type ProviderTask } from "../lib/ai/gen";
 import { brainJson } from "../lib/remake/brain";
 import { duration, frameGrids, silences, trimStart } from "../lib/remake/media";
 import {
-  MARKETS, REMAKE_CAPTION_SYSTEM, REMAKE_REVIEW_SYSTEM, REMAKE_SYSTEM,
+  MARKETS, REMAKE_CAPTION_SYSTEM, REMAKE_REVIEW_SYSTEM, REMAKE_SYSTEM, STOP_SCROLL_HOOK,
   RemakeCaptionSchema, RemakePlanSchema, RemakeReviewSchema, REMAKE_RECIPE_SYSTEM, WebsiteRecipeSchema, parseRecipeReply,
   VOICE_SCRIPT_SYSTEM, VoiceScriptSchema,
 } from "../lib/remake/skill";
@@ -142,6 +142,7 @@ export async function remakeAnalyze(id: string) {
   const m = MARKETS[r.market] || MARKETS.pl;
   const target = Math.min(30, Math.max(3, r.target_seconds || Math.round(dur)));
   const words = Math.round(target * m.wordsPerSecond);
+  const hookInVideo = r.hook_first !== false;
   const grids = await frameGrids(src, dur > 20 ? 24 : 16, tmp(id, "src"));
   const intro = [
     `Original video duration: ${dur.toFixed(1)} s. Audio: ${await silences(src)}.`,
@@ -151,10 +152,13 @@ export async function remakeAnalyze(id: string) {
     `Secret CTA to end the voice with (or close to it): "${m.cta}"`,
     r.notes ? `Notes from the user: ${r.notes}` : "",
     await recipeContext(r),
+    // Stop-scroll hook in the video itself (finished dish 0-3 s, then the recipe, then the dish again).
+    hookInVideo ? STOP_SCROLL_HOOK : "",
     "Frames of the ORIGINAL video follow, as grids.",
   ].filter(Boolean).join("\n\n");
   const { data: plan, usage } = await brainJson(s, { system: REMAKE_SYSTEM, intro, groups: [{ label: "ORIGINAL video", grids }], parse: (d) => RemakePlanSchema.parse(d) });
   plan.target_seconds = target;
+  (plan as any).hook_in_video = hookInVideo;
   await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
   await setRemake(id, { plan, status: "plan_ready", ...(looksLikeFileName(r.title) ? { title: plan.dish.slice(0, 120) } : {}) });
   // Check the voice script now, BEFORE any image or video is made: empty, stage directions ("(ASMR only, no voice)"),
@@ -333,7 +337,8 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   if (!r.video_path) throw new Error("Generate the video first");
   // Hook opener (on by default): the finished dish first, then the whole video. The voice is read over this.
   let base = r.video_path;
-  if (r.hook_first !== false) {
+  // A plan with the stop-scroll hook already opens on the finished dish: no borrowed ending in front.
+  if (r.hook_first !== false && !(r.plan as any).hook_in_video) {
     const hooked = `remakes/${id}/hooked_${path.basename(r.video_path, ".mp4")}.mp4`;
     const have = await stat(abs(hooked)).then((x) => x.size > 0, () => false);
     if (have || (await withHookOpener(abs(r.video_path), abs(hooked)).catch(() => false))) base = hooked;
