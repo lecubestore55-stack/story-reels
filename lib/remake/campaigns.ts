@@ -99,12 +99,14 @@ export async function defaultCampaign(owner: string, market: string) {
 }
 
 /** Pages the owner may use in a campaign of this country. */
+/** The admin also sees the agents' pages (agent = their username) and can choose them in his campaigns. */
 export async function ownerPages(owner: string, market?: string) {
-  return q<{ id: string; name: string; market: string; paused: boolean }>(
-    `SELECT p.id, p.name, p.market, (p.paused_at IS NOT NULL) AS paused FROM fb_pages p
+  return q<{ id: string; name: string; market: string; paused: boolean; agent: string | null }>(
+    `SELECT p.id, p.name, p.market, (p.paused_at IS NOT NULL) AS paused, us.username AS agent
+       FROM fb_pages p LEFT JOIN users us ON us.id::text = p.created_by
       WHERE ($2::text IS NULL OR p.market = $2)
-        AND (CASE WHEN $1 = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $1 END)
-      ORDER BY p.name`, [owner, market || null]);
+        AND ($1 = 'admin' OR p.created_by = $1)
+      ORDER BY (us.username IS NOT NULL), us.username, p.name`, [owner, market || null]);
 }
 
 /** Numbers of each campaign: reels by state, posted, views, cost today and in total. */

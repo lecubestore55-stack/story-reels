@@ -8,7 +8,7 @@ import { adminInvites } from "./pageKit";
 import { captionComment, captionDescription } from "./comment";
 import { AGENT_PAGE, INVITE_STATE, PAGE_CONNECTED, PAGE_LOCKED, POST_AUTO, linkMessage, viewsProfile } from "./fbAuto";
 
-const mine = `($1 = 'admin' OR r.owner_id = $2)`;
+const mine = `($1 = 'admin' OR r.owner_id = $2 OR EXISTS (SELECT 1 FROM fb_pages pg WHERE pg.id = x.page_id AND pg.created_by = $2))`;
 
 export async function toPostList(u: CurrentUser) {
   const due = await q<any>(

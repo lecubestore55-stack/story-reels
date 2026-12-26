@@ -47,7 +47,8 @@ async function eligiblePages(r: { market: string; source_hash: string | null; ow
     `SELECT p.id, p.name FROM fb_pages p
       WHERE p.market = $1 AND ${ACTIVE} AND NOT ${PAGE_LOCKED} AND ($3::uuid IS NULL OR p.id <> $3)
         AND (cardinality($5::text[]) = 0 OR p.id::text = ANY($5::text[]))
-        AND (CASE WHEN COALESCE($4, 'admin') = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $4 END)
+        -- admin: his own pages, or exactly the pages chosen in his campaign (agents' pages included)
+        AND (CASE WHEN COALESCE($4, 'admin') = 'admin' THEN cardinality($5::text[]) > 0 OR NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $4 END)
         AND NOT EXISTS (SELECT 1 FROM remake_posts x JOIN remakes o ON o.id = x.remake_id
                          WHERE x.page_id = p.id AND $2::text IS NOT NULL AND o.source_hash = $2)
       ORDER BY (SELECT count(*) FROM remake_posts x WHERE x.page_id = p.id AND COALESCE(x.scheduled_at, x.posted_at) > now() - interval '1 day'),
@@ -181,7 +182,7 @@ async function startCampaign(c: Campaign): Promise<string | null> {
   if (a.facebook) {
     const pages = await one<{ n: number }>(
       `SELECT count(*)::int AS n FROM fb_pages p WHERE p.market = $1 AND ${ACTIVE} AND NOT ${PAGE_LOCKED}
-          AND (CASE WHEN $2 = 'admin' THEN NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $2 END)
+          AND (CASE WHEN $2 = 'admin' THEN cardinality($3::text[]) > 0 OR NOT EXISTS (SELECT 1 FROM users us WHERE us.id::text = p.created_by) ELSE p.created_by = $2 END)
           AND (cardinality($3::text[]) = 0 OR p.id::text = ANY($3::text[]))`, [c.market, c.owner_id, a.pages]);
     if (!pages?.n) return "No active Facebook page for this campaign";
     room = pages.n * reelsPerPage(a) - st.today;

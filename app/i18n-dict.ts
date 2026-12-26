@@ -633,6 +633,8 @@ export const DICT: Record<string, [string, string]> = {
   "Stop-scroll hook: finished dish 0-3 s, then the recipe": ["Accroche stop-scroll : plat fini 0-3 s, puis la recette", "هوك وقف السكرول: الطبق واجد 0-3 ث، ومن بعد الوصفة"],
   "This reel is already on the page \"{page}\".": ["Ce reel est déjà sur la page « {page} ».", "هاد الريل راه ديجا ف الصفحة \"{page}\"."],
   "One reel = one page. Never put the same reel on a second page: Facebook sees it as reused content and both pages lose reach.": ["Un reel = une page. Ne mettez jamais le même reel sur une deuxième page : Facebook le voit comme du contenu réutilisé et les deux pages perdent de la portée.", "ريل واحد = صفحة وحدة. عمرك ما تحط نفس الريل ف صفحة تانية: فيسبوك كيشوفو محتوى معاود والجوج صفحات كيخسرو الوصول."],
+  "Agents' pages (admin): choose them to add them to this campaign": ["Pages des agents (admin) : choisissez-les pour les ajouter à cette campagne", "صفحات الإيجنتس (الأدمين): ختارهم باش تزيدهم لهاد الحملة"],
+  "{n} agents' pages: their reels go in the agent's To post when the page posts by hand.": ["{n} pages d'agents : leurs reels vont dans « À publier » de l'agent quand la page publie à la main.", "{n} صفحات ديال الإيجنتس: الريلز ديالهم كيمشيو ل «للنشر» عند الإيجنت ملي الصفحة كتنشر باليد."],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

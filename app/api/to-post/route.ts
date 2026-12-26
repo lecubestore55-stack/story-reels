@@ -14,7 +14,7 @@ export const POST = route(async (req: Request) => {
   const u = await currentUser(req);
   const b = await req.json();
   const own = await one<{ id: string }>(
-    `SELECT x.id FROM remake_posts x JOIN remakes r ON r.id = x.remake_id WHERE x.id::text = $1 AND ($2 = 'admin' OR r.owner_id = $3)`,
+    `SELECT x.id FROM remake_posts x JOIN remakes r ON r.id = x.remake_id WHERE x.id::text = $1 AND ($2 = 'admin' OR r.owner_id = $3 OR EXISTS (SELECT 1 FROM fb_pages pg WHERE pg.id = x.page_id AND pg.created_by = $3))`,
     [String(b.postId || ""), u.role, u.uid]);
   if (!own) throw Object.assign(new Error("Not found"), { status: 404 });
   if (b.action === "posted") await markPostedByHand(own.id, b.reelUrl);

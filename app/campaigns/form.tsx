@@ -11,7 +11,7 @@ export interface Cfg {
   facebook: boolean; posting: "page" | "auto" | "hand"; website: boolean; linkViews: number | null;
   budgetDay: number; budgetTotal: number;
 }
-export interface PageOpt { id: string; name: string; market: string; paused: boolean }
+export interface PageOpt { id: string; name: string; market: string; paused: boolean; agent?: string | null }
 export interface ModelOpt { id: string; label: string; note: string }
 
 const triVal = (v: boolean | null) => (v === null ? "" : v ? "on" : "off");
@@ -22,12 +22,15 @@ export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: C
   const t = useT();
   const up = (x: Partial<Cfg>) => set({ ...cfg, ...x });
   const togglePage = (id: string) => up({ pages: cfg.pages.includes(id) ? cfg.pages.filter((p) => p !== id) : [...cfg.pages, id] });
-  const usable = pages.filter((p) => !p.paused);
+  const mine = pages.filter((p) => !p.agent);
+  const agents = pages.filter((p) => p.agent);
+  const usable = mine.filter((p) => !p.paused);
   const [newTime, setNewTime] = useState("16:00");
   const times = cfg.times || [];
   const addTime = (x: string) => { if (/^\d{2}:\d{2}$/.test(x) && !times.includes(x)) up({ times: [...times, x].sort() }); };
   const perDay = times.length || cfg.perPage;
   const nPages = cfg.pages.length || usable.length;
+  const picked = cfg.pages.filter((id) => agents.some((p) => p.id === id)).length;
   return (
     <div className="camp-form">
       <section className="camp-box">
@@ -36,13 +39,23 @@ export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: C
           <label>{t("Facebook pages of the campaign")}</label>
           <div className="camp-pages">
             <button type="button" className={`chip${cfg.pages.length === 0 ? " page" : ""}`} onClick={() => up({ pages: [] })}>✓ {t("All my pages of the country")} ({usable.length})</button>
-            {pages.map((p) => (
+            {mine.map((p) => (
               <button type="button" key={p.id} className={`chip${cfg.pages.includes(p.id) ? " page" : ""}`} onClick={() => togglePage(p.id)} title={p.paused ? t("Paused") : ""}>
                 {cfg.pages.includes(p.id) ? "✓ " : ""}{p.name}{p.paused ? " ⛔" : ""}
               </button>
             ))}
             {!pages.length && <span className="muted small">{t("No Facebook page for this country yet.")}</span>}
           </div>
+          {agents.length > 0 && <>
+            <label style={{ marginTop: 10 }}>👥 {t("Agents' pages (admin): choose them to add them to this campaign")}</label>
+            <div className="camp-pages">
+              {agents.map((p) => (
+                <button type="button" key={p.id} className={`chip${cfg.pages.includes(p.id) ? " page" : ""}`} onClick={() => togglePage(p.id)} title={p.paused ? t("Paused") : ""}>
+                  {cfg.pages.includes(p.id) ? "✓ " : ""}{p.name} <span className="muted">@{p.agent}</span>{p.paused ? " ⛔" : ""}
+                </button>
+              ))}
+            </div>
+          </>}
         </div>
         <div className="field">
           <label>🕓 {t("Publish times (each page gets one reel at each time)")}</label>
@@ -63,7 +76,7 @@ export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: C
           <div className="field"><label>{t("Start date (empty = now)")}</label><input type="datetime-local" value={localInput(cfg.startAt)} onChange={(e) => up({ startAt: e.target.value ? new Date(e.target.value).toISOString() : null })} /></div>
           <div className="field"><label>{t("Time zone")}</label><input type="text" value={cfg.tz} onChange={(e) => up({ tz: e.target.value })} /></div>
         </div>
-        <p className="muted small" style={{ margin: 0 }}>{t("Up to {n} new reels a day ({p} pages × {r}).", { n: nPages * perDay, p: nPages, r: perDay })}{times.length ? ` ${t("Reels that don't find a free page at today's times go to the next day.")}` : ""}</p>
+        <p className="muted small" style={{ margin: 0 }}>{t("Up to {n} new reels a day ({p} pages × {r}).", { n: nPages * perDay, p: nPages, r: perDay })}{times.length ? ` ${t("Reels that don't find a free page at today's times go to the next day.")}` : ""}{picked ? ` ${t("{n} agents' pages: their reels go in the agent's To post when the page posts by hand.", { n: picked })}` : ""}</p>
       </section>
 
       <section className="camp-box">
