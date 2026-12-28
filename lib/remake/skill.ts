@@ -19,7 +19,7 @@ Rules for the video prompt (English):
 
 Reference image prompt (English): the FIRST frame of the new video. Vertical 9:16 realistic smartphone photo, the same kind of setting, dish, container and framing as the original's first frame but not a copy, describing the exact state at second 0 (e.g. whole, uncut). Same setting the video prompt implies. Ends with: No text, no logo, no watermark, no collage.
 
-Voice script (target language): one script for the whole video, timed to the beats. Hook in 0-3s matching the hook shot (follow the original's idea in new words if subtitles show it), short narration of each step when it appears, and in the final 3-4 seconds a secret tease + the secret CTA. The CTA always comes at the END. Respect the word budget given.
+Voice script (target language): one script for the whole video, timed to the beats. Hook in 0-3s matching the hook shot (follow the original's idea in new words if subtitles show it), short narration of each step when it appears, and in the final 3-4 seconds a short line that makes people want the recipe (over the finished dish) + the CTA given (the full recipe is in the first comment). The CTA always comes at the END. Respect the word budget given.
 
 The secret: pick ONE real, genuine tip (technique, ingredient, ratio, temperature, timing) that truly makes this recipe succeed and that the website recipe will explain. Never reveal it in the video, script or caption; only tease it. Rotate tease wording ("one small step makes all the difference", "the trick is NOT what you think", "without one step it always cracks"...).
 
@@ -107,7 +107,7 @@ export const STOP_SCROLL_HOOK = `STOP-SCROLL HOOK (most important, it overrides 
 - 3s: "Cut, back to the beginning:" then the recipe steps from the raw ingredients (state chain rules above), compressed to fit.
 - The LAST 2-3 seconds: the finished dish again, looking exactly like the reference image (same dish, container, garnish), held on its most appetizing moment. This closes the loop.
 - In "hook", say in a few words which hook action you chose. In scene_map, the first beat is the hook (0-3s).
-- Voice script 0-3s: a stop-scroll line over the hook, short and punchy in the target language (surprise, curiosity, or a bold promise: "Only 3 ingredients and THIS is the result", "Stop scrolling: you need this for Christmas", "I'll never make it any other way"). Never start with "Today I'm making" or the dish name alone. Then narrate the steps from 3s, and end with the secret tease + CTA as usual.
+- Voice script 0-3s: a stop-scroll line over the hook, short and punchy in the target language (surprise, curiosity, or a bold promise: "Only 3 ingredients and THIS is the result", "Stop scrolling: you need this for Christmas", "I'll never make it any other way"). Never start with "Today I'm making" or the dish name alone. Then narrate the steps from 3s, and end with the CTA (full recipe in the first comment) as usual.
 - Avoid line: add static first frame, slow start, no movement at the start, still image.`;
 
 export const RemakePlanSchema = z.object({
@@ -150,10 +150,10 @@ export type RemakeReview = z.infer<typeof RemakeReviewSchema>;
 export const REMAKE_CAPTION_SYSTEM = `You write the Facebook Reel text for a food page. Target language and market are given. You receive the remake plan (dish, secret, scene map, voice) and the original recipe when available.
 
 Write:
-- description: a SHORT reel description, 2 or 3 short sentences, NO emoji, simple words: what it is and why it's irresistible, tease the secret WITHOUT revealing it, end with one question that invites comments.
+- description: a SHORT reel description, 2 or 3 short sentences, NO emoji, simple words: what it is and why it's irresistible, end with one question that invites comments.
 - cta: one line pointing to the ingredients in the first comment, e.g. "All the ingredients are in the first comment!" / Polish "Wszystkie składniki w pierwszym komentarzu!" (target language with its normal accents). The first comment has only the ingredients; the recipe link is added later, so never promise a link or the full recipe in the description.
 - hashtags: 5 to 7 hashtags for the target country, no emoji.
-- comment_tease: one short curiosity question about the secret for the first comment (target language).
+- comment_tease: one short line that leads to the full recipe, for the link comment (target language), e.g. "Want to make it tonight?" / "Save it for the weekend!".
 - ingredients_title: "Ingredients" in the target language.
 - ingredient_groups: the full ingredient list with quantities, grouped like the recipe (e.g. "For the crust", "For the filling"; one group with an empty title if there are no parts). Use the ORIGINAL recipe's exact quantities when given. When no recipe is given, use realistic suggested quantities and set quantities_from_source to false.
 - quantities_from_source: true only if the quantities come from the given recipe.
@@ -178,7 +178,7 @@ Write in the TARGET LANGUAGE given, as a native speaker would: warm, simple, spo
 - Respect the word budget (about 2.5 words per second of video). Never longer.
 - Start with a hook in the first 2 seconds that matches the first shot.
 - Then name each step when it appears on screen, following the scene map times.
-- End with a curiosity tease about the secret (never reveal it) and the CTA given, landing on the final shot.
+- End with a short line that makes people want the recipe and the CTA given (the full recipe is in the first comment), landing on the final shot.
 - No emojis, no hashtags, no stage directions, no quotes around lines.
 Return JSON only: {"voice_script": [{"start": number, "end": number, "on_screen": string, "text": string}], "voice_text": string}
 voice_text is all the lines joined, exactly what ElevenLabs reads. Times are seconds on the new video.`;
