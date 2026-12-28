@@ -23,7 +23,7 @@ export const listPages = async (u?: CurrentUser) => {
   const tz = (await getIntegrations()).autopilot?.tz || "Africa/Casablanca";
   return q(`SELECT p.id, p.name, p.market, p.url, p.created_by, p.created_at, p.fb_page_id, (p.token IS NOT NULL) AS connected, p.connected_at, p.connected_by, p.admin_profile, p.post_mode, ${PAGE_AUTO} AS auto_on, ${PAGE_LOCKED} AS locked, ${INVITE_STATE} AS invite_state, p.token_error, p.paused_at, p.paused_reason,
             (SELECT round(avg(plays))::int FROM (SELECT x.plays FROM remake_posts x WHERE x.page_id = p.id AND x.plays IS NOT NULL ORDER BY x.posted_at DESC LIMIT 5) t) AS avg_views,
-            p.auto_link, p.threshold, p.max_per_day, p.gap_minutes, p.track_days,
+            p.auto_link, p.threshold, p.link_after_min, p.max_per_day, p.gap_minutes, p.track_days,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.status = 'scheduled') AS scheduled,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id) AS posts,
             (SELECT count(*)::int FROM remake_posts x WHERE x.page_id = p.id AND x.link_posted_at IS NOT NULL) AS viral,
@@ -130,6 +130,7 @@ export async function updatePage(id: string, b: any) {
     max_per_day: n(b.max_per_day, 1, 30),
     gap_minutes: n(b.gap_minutes, 10, 1440),
     track_days: n(b.track_days, 1, 14),
+    link_after_min: b.link_after_min === "" || b.link_after_min === null ? null : n(b.link_after_min, 1, 1440),
     token: b.disconnect ? null : undefined,
     paused_at: b.pause === true ? new Date().toISOString() : undefined,
     paused_reason: b.pause === true ? "paused by hand" : undefined,
@@ -147,7 +148,7 @@ export async function updatePage(id: string, b: any) {
   if (fields.created_by && fields.created_by !== "admin" && !(await one(`SELECT 1 FROM users WHERE id::text = $1`, [fields.created_by]))) throw err("Unknown agent");
   // Resume: views are counted again only from now on.
   if (b.pause === false) await q(`UPDATE fb_pages SET paused_at=NULL, paused_reason=NULL, resumed_at=now() WHERE id::text=$1`, [id]);
-  const keys = Object.keys(fields).filter((k) => fields[k] !== undefined || (k === "token" && b.disconnect));
+  const keys = Object.keys(fields).filter((k) => fields[k] !== undefined || (k === "token" && b.disconnect) || (k === "link_after_min" && (b.link_after_min === "" || b.link_after_min === null)));
   if (!keys.length) return;
   await q(`UPDATE fb_pages SET ${keys.map((k, i) => `${k}=$${i + 2}`).join(", ")} WHERE id::text=$1`, [id, ...keys.map((k) => fields[k] ?? null)]);
 }

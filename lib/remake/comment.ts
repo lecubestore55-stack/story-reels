@@ -44,15 +44,32 @@ export function captionDescription(c: { description: string; cta: string; hashta
 
 type CaptionParts = { comment_tease: string; ingredients_title: string; ingredient_groups: { title: string; items: string[] }[] };
 
+/** Fills a comment template: {placeholders}, then **text** in bold letters. */
+export function renderTemplate(tpl: string, market: string, vars: Record<string, string>) {
+  const L = marketDef(market);
+  const filled = tpl.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  return filled.replace(/\*\*([^*\n]+)\*\*/g, (_, x) => boldLine(x, L.code)).trim();
+}
+const ingredientsText = (c: CaptionParts) => c.ingredient_groups.map((g) => [g.title ? `${g.title}:` : "", ...g.items.map((i) => `- ${i}`)].filter(Boolean).join("\n")).join("\n\n");
+const varsOf = (market: string, c: CaptionParts & { dish?: string }, articleUrl?: string) => {
+  const L = marketDef(market);
+  return {
+    tease: c.comment_tease, full: L.full, like: L.like, ingredients_title: c.ingredients_title, ingredients: ingredientsText(c), dish: (c as any).dish || "",
+    link: articleUrl ? `https://m.facebook.com/l.php?u=${articleUrl}` : "https://m.facebook.com/l.php?u=<ARTICLE-URL>",
+  };
+};
+
 /** First comment, posted right away: only the ingredients (plain text so accents and fractions stay readable). */
-export function captionComment(market: string, c: CaptionParts): string {
+export function captionComment(market: string, c: CaptionParts, tpl?: string | null): string {
+  if (tpl) return renderTemplate(tpl, market, varsOf(market, c));
   const L = marketDef(market);
   const groups = c.ingredient_groups.map((g) => [g.title ? `${g.title}:` : "", ...g.items.map((i) => `- ${i}`)].filter(Boolean).join("\n")).join("\n\n");
   return `${boldLine(c.ingredients_title, L.code)} :\n${groups}`;
 }
 
 /** Link comment, posted later once the reel takes off (5K-10K views): bold tease, full recipe line, link, like line. */
-export function captionLinkComment(market: string, c: CaptionParts, articleUrl?: string): string {
+export function captionLinkComment(market: string, c: CaptionParts, articleUrl?: string, tpl?: string | null): string {
+  if (tpl) return renderTemplate(tpl, market, varsOf(market, c, articleUrl));
   const L = marketDef(market);
   const link = articleUrl ? `https://m.facebook.com/l.php?u=${articleUrl}` : "https://m.facebook.com/l.php?u=<ARTICLE-URL>";
   return `${boldLine(c.comment_tease, L.code)} 🤫\n\n${boldLine(L.full, L.code)} : ⬇️\n\n${link}\n\n🚨${boldLine(L.like, L.code)}`;

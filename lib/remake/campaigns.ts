@@ -28,6 +28,8 @@ export interface CampaignConfig {
   website: boolean;            // publish the recipe on WordPress
   site: string | null;         // WordPress site id (null = the first site of the country)
   linkViews: number | null;    // add the recipe link after X views (null = the page's goal)
+  linkAfterMin: number | null; // or X minutes after posting (null = by views)
+  commentTpl: string | null; linkTpl: string | null;   // comment templates (null = the default)
   // Budget (estimated costs, USD, 0 = no limit)
   budgetDay: number; budgetTotal: number;
 }
@@ -41,7 +43,7 @@ export async function defaultConfig(): Promise<CampaignConfig> {
     pages: [], times: [], perPage: a.perPage, from: a.from, to: a.to, tz: a.tz, parallel: a.parallel, startAt: null,
     imageModel: null, voice: "elevenlabs", seconds: null, captions: s.captionsDefault.on, captionsPos: s.captionsDefault.pos,
     music: null, fx: null, hook: true,
-    facebook: a.facebook, posting: "page", website: a.website, site: null, linkViews: null,
+    facebook: a.facebook, posting: "page", website: a.website, site: null, linkViews: null, linkAfterMin: null, commentTpl: null, linkTpl: null,
     budgetDay: a.budgetUsd, budgetTotal: 0,
   };
 }
@@ -66,6 +68,8 @@ export function cleanConfig(input: any, base: CampaignConfig): CampaignConfig {
     music: tri(c.music), fx: tri(c.fx), hook: c.hook !== false,
     facebook: c.facebook !== false, posting: ["page", "auto", "hand"].includes(c.posting) ? c.posting : "page",
     website: c.website !== false, site: c.site ? String(c.site).slice(0, 80) : null, linkViews: c.linkViews ? int(c.linkViews, 100, 100_000_000, 10000) : null,
+    linkAfterMin: c.linkAfterMin ? int(c.linkAfterMin, 1, 1440, 5) : null,
+    commentTpl: c.commentTpl ? String(c.commentTpl).slice(0, 40) : null, linkTpl: c.linkTpl ? String(c.linkTpl).slice(0, 40) : null,
     budgetDay: Math.max(0, Number(c.budgetDay) || 0), budgetTotal: Math.max(0, Number(c.budgetTotal) || 0),
   };
 }

@@ -6,6 +6,7 @@ import { getRemake } from "./store";
 import { ensureCover } from "./cover";
 import { adminInvites } from "./pageKit";
 import { captionComment, captionDescription } from "./comment";
+import { templateText } from "./commentTemplates";
 import { AGENT_PAGE, INVITE_STATE, PAGE_CONNECTED, PAGE_LOCKED, POST_AUTO, linkMessage, viewsProfile } from "./fbAuto";
 
 const mine = `($1 = 'admin' OR r.owner_id = $2 OR EXISTS (SELECT 1 FROM fb_pages pg WHERE pg.id = x.page_id AND pg.created_by = $2))`;
@@ -22,7 +23,7 @@ export async function toPostList(u: CurrentUser) {
     `SELECT count(*)::int AS n FROM remake_posts x JOIN remakes r ON r.id = x.remake_id JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.status IN ('scheduled','publishing','processing') AND ${POST_AUTO}`, [u.role, u.uid]);
   const links = await q<any>(
-    `SELECT x.id, x.remake_id, x.page_name, x.reel_url, x.plays, p.url AS page_url, p.market, r.title
+    `SELECT x.id, x.remake_id, x.link_tpl, x.page_name, x.reel_url, x.plays, p.url AS page_url, p.market, r.title
        FROM remake_posts x JOIN remakes r ON r.id = x.remake_id LEFT JOIN fb_pages p ON p.id = x.page_id
       WHERE ${mine} AND x.link_state = 'pending' AND x.link_posted_at IS NULL
       ORDER BY x.plays DESC NULLS LAST LIMIT 100`, [u.role, u.uid]);
@@ -52,11 +53,11 @@ export async function toPostList(u: CurrentUser) {
         thumb: fileUrl(r?.reference_path),
         cover_url: r ? fileUrl(await ensureCover(r).catch(() => null)) : null,
         description: r?.caption ? captionDescription(r.caption) : "",
-        comment: r?.caption ? captionComment(r.market, r.caption) : "",
+        comment: r?.caption ? captionComment(r.market, { ...r.caption, dish: r.plan?.dish } as any, await templateText("ingredients", r.market, x.comment_tpl)) : "",
       };
     })),
     posted,
-    links: await Promise.all(links.map(async (x) => ({ ...x, message: await linkMessage(x.remake_id).catch(() => null) }))),
+    links: await Promise.all(links.map(async (x) => ({ ...x, message: await linkMessage(x.remake_id, x.link_tpl).catch(() => null) }))),
   };
 }
 

@@ -10,6 +10,7 @@ import { MetaError, comment, editComment, graph, longLived, managedPages, publis
 import { getRemake } from "./store";
 import { ensureCover } from "./cover";
 import { captionComment, captionDescription, captionLinkComment } from "./comment";
+import { templateText } from "./commentTemplates";
 import { getIntegrations } from "@/lib/settings";
 
 const HOUR = 3600_000;
@@ -137,7 +138,7 @@ export async function freeSlot(pageId: string, wanted: Date, excludePostId?: str
 
 /** Schedule an automatic post. Returns the time it will go out. */
 export async function schedulePost(remakeId: string, pageId: string, uid: string, wanted?: string, maxPerDay?: number,
-  opts: { autoPublish?: boolean; byHand?: boolean; linkViews?: number | null; exact?: boolean } = {}) {
+  opts: { autoPublish?: boolean; byHand?: boolean; linkViews?: number | null; exact?: boolean; linkAfterMin?: number | null; commentTpl?: string | null; linkTpl?: string | null } = {}) {
   const p = await pageOf(pageId);
   if (p.paused_at) throw new MetaError(`The page "${p.name}" is paused (${p.paused_reason || "low views"}). Choose another page or resume it on the Dashboard.`);
   const r = await getRemake(remakeId);
@@ -145,18 +146,19 @@ export async function schedulePost(remakeId: string, pageId: string, uid: string
   if (!r.caption) throw new MetaError("The Facebook description is not written yet");
   // exact: a campaign publish time already checked free (no move for the page's gap).
   const at = opts.exact && wanted ? new Date(wanted) : await freeSlot(pageId, wanted ? new Date(wanted) : new Date(), undefined, maxPerDay);
-  await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, posted_by, status, scheduled_at, auto_publish, by_hand, link_views) VALUES ($1,$2,$3,$4,'scheduled',$5,$6,$7,$8)`,
-    [remakeId, pageId, p.name, uid, at.toISOString(), !!opts.autoPublish, !!opts.byHand, opts.linkViews ?? null]);
+  await q(`INSERT INTO remake_posts(remake_id, page_id, page_name, posted_by, status, scheduled_at, auto_publish, by_hand, link_views, link_after_min, comment_tpl, link_tpl)
+            VALUES ($1,$2,$3,$4,'scheduled',$5,$6,$7,$8,$9,$10,$11)`,
+    [remakeId, pageId, p.name, uid, at.toISOString(), !!opts.autoPublish, !!opts.byHand, opts.linkViews ?? null, opts.linkAfterMin ?? null, opts.commentTpl || null, opts.linkTpl || null]);
   return at;
 }
 
 /** The link comment (tease + link + like line) above the ingredients. */
-export async function linkMessage(remakeId: string) {
+export async function linkMessage(remakeId: string, tplId?: string | null) {
   const r = await getRemake(remakeId);
   const url = (r.plan as any)?.article_url;
   if (!url || !r.caption) return null;
   // Only the secret and the link: it replaces the ingredients comment (the full recipe is on the website).
-  return captionLinkComment(r.market, r.caption, url);
+  return captionLinkComment(r.market, { ...r.caption, dish: r.plan?.dish } as any, url, await templateText("link", r.market, tplId));
 }
 
 /** Add the recipe link now: edit the platform's comment, or post a new comment when there is none (manual posts). */
@@ -165,7 +167,7 @@ export async function addLinkNow(postId: string) {
   if (!x) throw new MetaError("Not found", undefined, 404);
   const p = x.page_id ? await pageOf(x.page_id) : null;
   if (!p?.token) throw new MetaError("This page is not connected to Facebook: add the link comment by hand, then tick the box.");
-  const msg = await linkMessage(x.remake_id);
+  const msg = await linkMessage(x.remake_id, x.link_tpl);
   if (!msg) {
     await q(`UPDATE remake_posts SET link_state='no_link' WHERE id=$1`, [x.id]);
     throw new MetaError("No website link yet: publish the recipe on the website first.");
@@ -296,7 +298,7 @@ async function finishProcessing() {
       const cover = await ensureCover(r).catch(() => null);
       const coverErr = cover ? await setReelThumbnail(x.fb_video_id, token, abs(cover)).then(() => null, (e: any) => `The cover could not be set (${String(e.message).slice(0, 160)}): change it on Facebook`) : null;
       let commentId: string | null = null;
-      if (r.caption) commentId = await comment(x.fb_video_id, token, captionComment(r.market, r.caption)).catch((e) => { console.error(`[fb] comment failed: ${e.message}`); return null; });
+      if (r.caption) commentId = await comment(x.fb_video_id, token, captionComment(r.market, { ...r.caption, dish: r.plan?.dish } as any, await templateText("ingredients", r.market, x.comment_tpl))).catch((e) => { console.error(`[fb] comment failed: ${e.message}`); return null; });
       await q(`UPDATE remake_posts SET status='published', posted_at=now(), fb_comment_id=$2, reel_url=COALESCE(reel_url, $3), error=$4 WHERE id=$1`,
         [x.id, commentId, `https://www.facebook.com/reel/${x.fb_video_id}`,
           [!commentId && "Posted, but the ingredients comment failed: add it by hand", coverErr, x.error].filter(Boolean).join(" · ") || null]);
@@ -318,13 +320,14 @@ async function trackViews() {
            AND (x2.plays_checked_at IS NULL OR x2.plays_checked_at < now() - interval '55 minutes')
          ORDER BY x2.plays_checked_at NULLS FIRST LIMIT 25 FOR UPDATE OF x2 SKIP LOCKED)
         AND p.id = x.page_id
-      RETURNING x.*, p.token, COALESCE(x.link_views, p.threshold, 10000) AS threshold, p.auto_link, ${POST_AUTO} AS page_auto`,
+      RETURNING x.*, p.token, COALESCE(x.link_views, p.threshold, 10000) AS threshold, COALESCE(x.link_after_min, p.link_after_min) AS after_min, p.auto_link, ${POST_AUTO} AS page_auto`,
   );
   for (const x of rows) {
     try {
       const plays = await reelPlays(x.fb_video_id, decrypt(x.token));
       if (plays === null) continue;
       await q(`UPDATE remake_posts SET plays=$2 WHERE id=$1`, [x.id, plays]);
+      if (x.after_min != null) continue; // link by time (linkByTime), not by views
       if (plays < x.threshold || x.link_posted_at) continue;
       if (x.link_state === "pending" && !(x.auto_link && x.page_auto)) continue; // waits for an OK by hand
       if (x.auto_link && x.page_auto) {
@@ -340,8 +343,30 @@ async function trackViews() {
   }
 }
 
+/** Link by time: X minutes after the reel is posted, the link comment goes up (or waits for the agent on a page posted by hand). */
+async function linkByTime() {
+  const rows = await q<any>(
+    `SELECT x.id, x.page_name, x.fb_video_id, p.auto_link, (p.token IS NOT NULL AND p.token_error IS NULL) AS connected, ${POST_AUTO} AS page_auto
+       FROM remake_posts x JOIN fb_pages p ON p.id = x.page_id
+      WHERE x.status IN ('published','manual') AND x.link_posted_at IS NULL AND x.link_state IS DISTINCT FROM 'pending' AND x.link_state IS DISTINCT FROM 'no_link'
+        AND COALESCE(x.link_after_min, p.link_after_min) IS NOT NULL
+        AND x.posted_at <= now() - make_interval(mins => COALESCE(x.link_after_min, p.link_after_min))
+        AND x.posted_at > now() - interval '3 days'
+      ORDER BY x.posted_at LIMIT 25`);
+  for (const x of rows) {
+    // Posted by the Meta app on a connected page set to add the link automatically: the platform adds it itself.
+    if (x.connected && x.page_auto && x.auto_link && x.fb_video_id) {
+      await addLinkNow(x.id).then(() => console.log(`[fb] link added on ${x.page_name} (by time)`))
+        .catch(async (e) => { await q(`UPDATE remake_posts SET link_state='pending', error=$2 WHERE id=$1`, [x.id, String(e.message).slice(0, 300)]); });
+    } else {
+      // Posted by hand: it shows in the agent's To post → add the link.
+      await q(`UPDATE remake_posts SET link_state='pending' WHERE id=$1`, [x.id]);
+    }
+  }
+}
+
 export async function fbTick() {
-  for (const step of [() => syncProfiles(), publishDue, finishProcessing, trackViews]) {
+  for (const step of [() => syncProfiles(), publishDue, finishProcessing, linkByTime, trackViews]) {
     await step().catch((e) => console.error(`[fb] ${step.name}: ${e.message}`));
   }
 }

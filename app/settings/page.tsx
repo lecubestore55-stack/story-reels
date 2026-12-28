@@ -252,6 +252,7 @@ export default function SettingsPage() {
 
       <CountryLinks />
       <CountryTags />
+      <CommentTemplates />
       <SoundPanel />
       <div className="panel">
         <div className="panel-head"><h2>New pages: admins to add</h2><button type="button" className="primary small" onClick={save}>💾 Save</button></div>
@@ -482,6 +483,59 @@ function CountryTags() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Comment templates: the ingredients comment and the recipe-link comment, with {placeholders}. */
+function CommentTemplates() {
+  const t = useT();
+  type Tpl = { id?: string; name: string; kind: "ingredients" | "link"; market: string; text: string; isDefault: boolean };
+  const [list, setList] = useState<Tpl[]>([]);
+  const [ph, setPh] = useState<Record<string, string[]>>({});
+  const [builtin, setBuiltin] = useState<Record<string, string>>({});
+  const [edit, setEdit] = useState<Tpl | null>(null);
+  const [msg, setMsg] = useState<{ cls: string; text: string } | null>(null);
+  const take = (r: any) => { setList(r.templates); if (r.placeholders) setPh(r.placeholders); if (r.builtin) setBuiltin(r.builtin); };
+  useEffect(() => { api("/api/settings/comments").then(take).catch(() => {}); }, []);
+  const save = async () => {
+    try { take(await postJson("/api/settings/comments", { template: edit })); setEdit(null); setMsg({ cls: "ok", text: t("Saved") }); }
+    catch (e: any) { setMsg({ cls: "bad", text: e.message }); }
+  };
+  const del = async (id: string) => { if (!confirm(t("Delete this template?"))) return; take(await api(`/api/settings/comments?id=${id}`, { method: "DELETE" })); };
+  const fileIn = (f: File | undefined) => f && f.text().then((txt) => setEdit((e) => ({ ...(e || { name: f.name.replace(/\.[^.]+$/, ""), kind: "link", market: "all", isDefault: false }), text: txt } as Tpl)));
+  return (
+    <div className="panel">
+      <div className="panel-head"><h2>💬 {t("Comment templates")}</h2>
+        <button className="primary small" onClick={() => setEdit({ name: "", kind: "link", market: "all", text: builtin.link || "", isDefault: false })}>＋ {t("New template")}</button></div>
+      <p className="muted small">{t("Write (or upload a .txt) the first comment (ingredients) and the recipe-link comment your way. **text** = bold letters. A default template is used when a campaign chooses none.")}</p>
+      {msg && <div className={`alert ${msg.cls}`}>{msg.text}</div>}
+      {!list.length && !edit && <p className="muted small">{t("No template yet: the built-in comments are used.")}</p>}
+      {list.map((x) => (
+        <div key={x.id} className="row between small" style={{ padding: "6px 0", borderBottom: "1px solid var(--line)", gap: 8 }}>
+          <span><b>{x.name}</b> <span className="muted">{x.kind === "link" ? `🔗 ${t("Link comment")}` : `🧾 ${t("Ingredients comment")}`} · {x.market === "all" ? t("All countries") : (MARKETS as any)[x.market]?.label || x.market}</span>{x.isDefault && <span className="chip page small" style={{ marginInlineStart: 6 }}>{t("Default")}</span>}</span>
+          <span className="row" style={{ gap: 8 }}><button className="link" onClick={() => setEdit(x)}>{t("Edit")}</button><button className="link" onClick={() => del(x.id!)}>{t("Delete")}</button></span>
+        </div>
+      ))}
+      {edit && (
+        <div className="camp-box" style={{ marginTop: 12 }}>
+          <div className="grid g4">
+            <div className="field"><label>{t("Name")}</label><input type="text" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></div>
+            <div className="field"><label>{t("Comment")}</label>
+              <select value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as Tpl["kind"] })}><option value="link">🔗 {t("Link comment")}</option><option value="ingredients">🧾 {t("Ingredients comment")}</option></select></div>
+            <div className="field"><label>{t("Country")}</label>
+              <select value={edit.market} onChange={(e) => setEdit({ ...edit, market: e.target.value })}><option value="all">{t("All countries")}</option>{MARKET_KEYS.map((m) => <option key={m} value={m}>{MARKETS[m].flag} {MARKETS[m].label}</option>)}</select></div>
+            <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={edit.isDefault} onChange={(e) => setEdit({ ...edit, isDefault: e.target.checked })} /> {t("Default")}</label></div>
+          </div>
+          <div className="field"><label>{t("Text")} · <span className="muted">{(ph[edit.kind] || []).join("  ")}</span></label>
+            <textarea rows={7} dir="auto" value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} /></div>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <button className="primary" onClick={save}>💾 {t("Save")}</button>
+            <label className="btn small" style={{ cursor: "pointer" }}>📄 {t("Upload a .txt")}<input type="file" accept=".txt,text/plain" hidden onChange={(e) => fileIn(e.target.files?.[0])} /></label>
+            <button className="btn small" onClick={() => setEdit(null)}>{t("Cancel")}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

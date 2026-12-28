@@ -5,6 +5,7 @@ import { rm } from "node:fs/promises";
 import { abs } from "@/lib/storage";
 import { getRemake, setRemake } from "@/lib/remake/store";
 import { captionComment, captionLinkComment, captionDescription, description, firstComment } from "@/lib/remake/comment";
+import { templateText } from "@/lib/remake/commentTemplates";
 import { canSee, currentUser } from "@/lib/currentUser";
 import { ALL_VOICES } from "@/lib/config";
 import { isMarket } from "@/lib/remake/markets";
@@ -62,8 +63,8 @@ async function view(id: string, viewer?: import("@/lib/currentUser").CurrentUser
     // Written after the video is generated: short description + first comment with ingredients.
     reel_description: r.caption ? captionDescription(r.caption) : null,
     reel_description_edited: !!(r.caption as any)?.custom_description,
-    reel_comment: r.caption ? captionComment(r.market, r.caption) : null,
-    reel_link_comment: r.caption ? captionLinkComment(r.market, r.caption, articleUrl) : null,
+    reel_comment: r.caption ? captionComment(r.market, { ...r.caption, dish: r.plan?.dish } as any, await templateText("ingredients", r.market)) : null,
+    reel_link_comment: r.caption ? captionLinkComment(r.market, { ...r.caption, dish: r.plan?.dish } as any, articleUrl, await templateText("link", r.market)) : null,
   };
 }
 

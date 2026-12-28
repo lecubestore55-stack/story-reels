@@ -347,3 +347,10 @@ BEGIN
 END $$;
 
 ALTER TABLE country_settings ADD COLUMN IF NOT EXISTS hashtags text[];   -- big food hashtags of the country (NULL = built-in list)
+
+-- Recipe link by time: the link comment goes up X minutes after the reel is posted (NULL = when it reaches its views goal).
+ALTER TABLE fb_pages ADD COLUMN IF NOT EXISTS link_after_min integer;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_after_min integer;
+-- Comment templates chosen for this post (ids from Settings → Comment templates; NULL = the default one).
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS comment_tpl text;
+ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_tpl text;

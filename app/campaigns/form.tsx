@@ -8,18 +8,19 @@ export interface Cfg {
   pages: string[]; times: string[]; perPage: number; from: number; to: number; tz: string; parallel: number; startAt: string | null;
   imageModel: string | null; voice: "elevenlabs" | "in_model"; seconds: number | null; captions: boolean; captionsPos: "top" | "middle" | "bottom";
   music: boolean | null; fx: boolean | null; hook: boolean;
-  facebook: boolean; posting: "page" | "auto" | "hand"; website: boolean; site?: string | null; linkViews: number | null;
+  facebook: boolean; posting: "page" | "auto" | "hand"; website: boolean; site?: string | null; linkViews: number | null; linkAfterMin?: number | null; commentTpl?: string | null; linkTpl?: string | null;
   budgetDay: number; budgetTotal: number;
 }
 export interface PageOpt { id: string; name: string; market: string; paused: boolean; agent?: string | null }
 export interface ModelOpt { id: string; label: string; note: string }
 export interface SiteOpt { id: string; name: string; url: string; markets: string[] }
+export interface TplOpt { id: string; name: string; kind: "ingredients" | "link"; market: string }
 
 const triVal = (v: boolean | null) => (v === null ? "" : v ? "on" : "off");
 const triOf = (s: string) => (s === "on" ? true : s === "off" ? false : null);
 const localInput = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
 
-export function CampaignForm({ cfg, set, pages, models, sites = [], market }: { cfg: Cfg; set: (c: Cfg) => void; pages: PageOpt[]; models: ModelOpt[]; sites?: SiteOpt[]; market?: string }) {
+export function CampaignForm({ cfg, set, pages, models, sites = [], market, templates = [] }: { cfg: Cfg; set: (c: Cfg) => void; pages: PageOpt[]; models: ModelOpt[]; sites?: SiteOpt[]; market?: string; templates?: TplOpt[] }) {
   const t = useT();
   const up = (x: Partial<Cfg>) => set({ ...cfg, ...x });
   const togglePage = (id: string) => up({ pages: cfg.pages.includes(id) ? cfg.pages.filter((p) => p !== id) : [...cfg.pages, id] });
@@ -118,7 +119,23 @@ export function CampaignForm({ cfg, set, pages, models, sites = [], market }: { 
               <option value="hand">✋ {t("By hand (To post)")}</option>
               <option value="off">{t("Don't schedule on Facebook")}</option>
             </select></div>
-          <div className="field"><label>{t("Recipe link after (views)")}</label><input type="number" min={0} step={1000} placeholder={t("Page goal")} value={cfg.linkViews ?? ""} onChange={(e) => up({ linkViews: e.target.value ? Number(e.target.value) : null })} /></div>
+          <div className="field"><label>🔗 {t("Recipe link comment")}</label>
+            <select value={cfg.linkAfterMin ? "time" : "views"} onChange={(e) => up(e.target.value === "time" ? { linkAfterMin: cfg.linkAfterMin || 5 } : { linkAfterMin: null })}>
+              <option value="views">{t("When the reel reaches its views")}</option><option value="time">{t("X minutes after posting")}</option>
+            </select></div>
+          {cfg.linkAfterMin
+            ? <div className="field"><label>{t("Minutes after posting")}</label><input type="number" min={1} max={1440} value={cfg.linkAfterMin} onChange={(e) => up({ linkAfterMin: Math.max(1, Number(e.target.value) || 5) })} /></div>
+            : <div className="field"><label>{t("Recipe link after (views)")}</label><input type="number" min={0} step={1000} placeholder={t("Page goal")} value={cfg.linkViews ?? ""} onChange={(e) => up({ linkViews: e.target.value ? Number(e.target.value) : null })} /></div>}
+          {(["ingredients", "link"] as const).map((k) => {
+            const opts = templates.filter((x) => x.kind === k && (x.market === "all" || !market || x.market === market));
+            const key = k === "link" ? "linkTpl" : "commentTpl";
+            return (
+              <div className="field" key={k}><label>{k === "link" ? `💬 ${t("Link comment template")}` : `🧾 ${t("Ingredients comment template")}`}</label>
+                <select value={(cfg as any)[key] || ""} onChange={(e) => up({ [key]: e.target.value || null } as any)}>
+                  <option value="">{t("Default")}</option>{opts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select></div>
+            );
+          })}
           <div className="field"><label>🌐 {t("Recipe website (WordPress)")}</label>
             <select value={cfg.website ? cfg.site || "" : "off"} onChange={(e) => up(e.target.value === "off" ? { website: false } : { website: true, site: e.target.value || null })}>
               <option value="">{t("The site of the country")}{(() => { const d = sites.find((w) => market && w.markets.includes(market)); return d ? ` (${d.name})` : ""; })()}</option>

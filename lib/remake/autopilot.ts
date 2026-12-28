@@ -139,7 +139,7 @@ async function advance(s: Integrations, id: string) {
     const name = pages.find((p) => p.id === slot.pageId)!.name;
     try {
       await schedulePost(id, slot.pageId, r.owner_id, slot.at.toISOString(), undefined,
-        { autoPublish: cfg.posting === "auto", byHand: cfg.posting === "hand", linkViews: cfg.linkViews, exact: true });
+        { autoPublish: cfg.posting === "auto", byHand: cfg.posting === "hand", linkViews: cfg.linkViews, exact: true, linkAfterMin: cfg.linkAfterMin, commentTpl: cfg.commentTpl, linkTpl: cfg.linkTpl });
       return setRemake(id, { autopilot: "done", auto_note: `Scheduled on ${name}: ${slot.at.toISOString()}` });
     } catch (e: any) { return stop(id, `Facebook: ${e.message}`); }
   }
@@ -148,7 +148,7 @@ async function advance(s: Integrations, id: string) {
     : `No active Facebook page of yours for this country (${r.market.toUpperCase()}). The admin can give you a page on the Dashboard.`);
   try {
     const at = await schedulePost(id, page.id, r.owner_id, undefined, cfg.perPage,
-      { autoPublish: cfg.posting === "auto", byHand: cfg.posting === "hand", linkViews: cfg.linkViews });
+      { autoPublish: cfg.posting === "auto", byHand: cfg.posting === "hand", linkViews: cfg.linkViews, linkAfterMin: cfg.linkAfterMin, commentTpl: cfg.commentTpl, linkTpl: cfg.linkTpl });
     await setRemake(id, { autopilot: "done", auto_note: `Scheduled on ${page.name}: ${at.toISOString()}` });
   } catch (e: any) {
     await stop(id, `Facebook: ${e.message}`);
