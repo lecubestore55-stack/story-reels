@@ -45,6 +45,9 @@ export interface Integrations {
   voices: { name: string; id: string; market: string }[];
   /** Voice used when a remake has none chosen: a saved voice ID or a preset name. */
   defaultVoice: Record<string, string>;
+  /** Who makes the ElevenLabs voice of the remakes: kie.ai (cheaper) or fal.ai. The other one is the backup. */
+  ttsProvider: "kie" | "fal";
+  kieTtsModel: string;
   /** WordPress recipe sites the remakes can publish to (Application Passwords, stored encrypted). */
   wpSites: WpSite[];
   /** Meta app used to post reels on the Facebook pages, read their views and edit the comment. */
@@ -138,6 +141,8 @@ export const DEFAULTS: Integrations = {
   sound: { on: false, intro: "tak", introFile: "", introVolume: 0.9, outro: "tak_echo", outroFile: "", outroVolume: 0.9, musicVolume: 0.18, tracks: [] },
   autopilot: { on: false, from: 8, to: 22, tz: "Africa/Casablanca", perDay: 0, perPage: 2, parallel: 2, budgetUsd: 15, website: true, facebook: true, healthReels: 5, healthViews: 500 },
   defaultVoice: { pl: "Jessica", us: "Jessica" },
+  ttsProvider: "kie",
+  kieTtsModel: "elevenlabs/text-to-speech-v4",
   prices: { brainInputPerM: 1.6, brainOutputPerM: 8, imageUsd: 0.025, videoPerSecondUsd: 0.05 },
 };
 
@@ -161,6 +166,8 @@ export async function getIntegrations(): Promise<Integrations> {
     sound: { ...DEFAULTS.sound, ...(v.sound || {}) },
     wpSites: (Array.isArray(v.wpSites) ? v.wpSites : []).map((w: any) => ({ mode: "rest", ...w, appPassword: decrypt(w.appPassword), siteKey: decrypt(w.siteKey) })),
     defaultVoice: { ...DEFAULTS.defaultVoice, ...(v.defaultVoice || {}) },
+    ttsProvider: v.ttsProvider === "fal" ? "fal" : "kie",
+    kieTtsModel: typeof v.kieTtsModel === "string" && v.kieTtsModel.trim() ? v.kieTtsModel.trim() : DEFAULTS.kieTtsModel,
     kieApiKey: decrypt(v.kieApiKey) || process.env.KIE_API_KEY || "",
     yirApiKey: decrypt(v.yirApiKey) || process.env.YIR_API_KEY || "",
     metaAppSecret: decrypt(v.metaAppSecret) || process.env.META_APP_SECRET || "",

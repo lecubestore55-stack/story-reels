@@ -52,6 +52,9 @@ const looksLikeFileName = (t: string) => t.length > 40 && !/\s/.test(t);
 
 /** Plan text of the voice-over, or "" when Claude left it out. */
 import { voiceProblems } from "@/lib/remake/voiceCheck";
+import { kieSpeech } from "@/lib/ai/kie";
+/** kie.ai ElevenLabs list price, about $0.028 per 1000 characters (kie.ai/pricing). */
+const KIE_TTS_PRICE_PER_CHAR = 0.000028;
 import { mergeTags } from "@/lib/remake/markets";
 import { one } from "@/lib/db";
 /** The country's big food hashtags: Settings, else the built-in list. */
@@ -367,15 +370,33 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
     ];
     let out: any;
     let last = "";
-    for (const e of engines) {
-      try { out = await falRun(e.endpoint, e.input); break; } catch (err) { last = falError(err); }
+    let via = "fal";
+    // kie.ai first (cheaper), fal.ai as the backup — or the other way round, as chosen in Settings.
+    const viaKie = async () => {
+      const url = await kieSpeech(s.kieApiKey, s.kieTtsModel, { text, voice, stability: 0.5, similarity_boost: 0.75, language_code: code });
+      return { audio: { url } };
+    };
+    const viaFal = async () => {
+      for (const e of engines) {
+        try { return await falRun(e.endpoint, e.input); } catch (err) { last = falError(err); }
+      }
+      return null;
+    };
+    const order = s.ttsProvider === "fal" || !s.kieApiKey ? ["fal", "kie"] : ["kie", "fal"];
+    for (const p of order) {
+      if (p === "kie" && !s.kieApiKey) continue;
+      if (p === "fal" && !config.falKey) continue;
+      try { out = p === "kie" ? await viaKie() : await viaFal(); } catch (err: any) { last = `${p}: ${err?.message || err}`; out = null; }
+      if (out?.audio?.url || out?.audio_url) { via = p; break; }
+      console.warn(`[voice] ${id}: ${p} failed (${last.slice(0, 120)}), trying the other one`);
     }
     if (!out && isVoiceId(voice)) last = `voice ID ${voice} was refused (check it in ElevenLabs, or pick another voice). ${last}`;
     const audioUrl = out?.audio?.url || out?.audio_url;
-    if (!audioUrl) throw new Error(`ElevenLabs (fal) failed: ${last.slice(0, 400) || "no audio returned"}`);
+    if (!audioUrl) throw new Error(`ElevenLabs failed (kie.ai and fal.ai): ${last.slice(0, 400) || "no audio returned"}`);
     voiceRel = await downloadTo(audioUrl, `remakes/${id}/voice_${n}${attempt ? "b" : ""}.mp3`);
+    // kie returns only the audio (no word timings): the captions are then timed from the audio length.
     words = wordsFromTts(out, text, await duration(abs(voiceRel)));
-    await logUsage({ userId: r.owner_id, remakeId: id, kind: "voice", provider: "fal", model: "elevenlabs", units: text.length, costUsd: text.length * TTS_PRICE_PER_CHAR });
+    await logUsage({ userId: r.owner_id, remakeId: id, kind: "voice", provider: via, model: via === "kie" ? s.kieTtsModel : "elevenlabs", units: text.length, costUsd: text.length * (via === "kie" ? KIE_TTS_PRICE_PER_CHAR : TTS_PRICE_PER_CHAR) });
     await setRemake(id, { voice_path: voiceRel, voice_words: words });
     // Still longer than the video even sped up 1.15x: shorten to fit what was measured and read it again (once).
     const spoken = await duration(abs(voiceRel));

@@ -17,6 +17,7 @@ interface S {
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   voices: { name: string; id: string; market: string }[];
   defaultVoice: Record<string, string>;
+  ttsProvider?: "kie" | "fal"; kieTtsModel?: string;
   wpSites: { id: string; name: string; url: string; username: string; appPassword: string; hasPassword?: boolean; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: "plugin" | "rest"; siteKey?: string }[];
   captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
@@ -140,6 +141,16 @@ function VoicesBox({ s, setS }: { s: S; setS: (s: S) => void }) {
           </div>
         ))}
       </div>
+      <div className="grid g3" style={{ marginTop: 12 }}>
+        <div className="field"><label>Who makes the voice (ElevenLabs)</label>
+          <select value={s.ttsProvider || "kie"} onChange={(e) => setS({ ...s, ttsProvider: e.target.value as "kie" | "fal" })}>
+            <option value="kie">kie.ai (cheaper) · fal.ai as backup</option>
+            <option value="fal">fal.ai · kie.ai as backup</option>
+          </select></div>
+        <div className="field"><label>kie.ai voice model</label>
+          <input type="text" value={s.kieTtsModel || "elevenlabs/text-to-speech-v4"} onChange={(e) => setS({ ...s, kieTtsModel: e.target.value })} placeholder="elevenlabs/text-to-speech-v4" /></div>
+      </div>
+      <p className="muted small">kie.ai models: elevenlabs/text-to-speech-v4, elevenlabs/text-to-speech-v4-turbo, elevenlabs/text-to-speech-turbo-2-5, elevenlabs/text-to-speech-multilingual-v2. kie gives no word timings: the captions are then timed from the voice length.</p>
       <p className="muted small">Click "Save settings" at the bottom after adding or removing voices.</p>
     </div>
   );

@@ -71,3 +71,16 @@ export async function kieTest(key: string) {
   const r = await call(key, "GET", "/api/v1/chat/credit");
   return { ok: true, credits: r?.data ?? null };
 }
+
+/** ElevenLabs voice on kie.ai (async task): returns the audio URL. Waits up to `maxMs`. */
+export async function kieSpeech(key: string, model: string, input: Record<string, unknown>, maxMs = 240_000): Promise<string> {
+  const id = await kieSubmit(key, model, input);
+  const until = Date.now() + maxMs;
+  for (let wait = 2000; Date.now() < until; wait = Math.min(wait + 1000, 6000)) {
+    await new Promise((r) => setTimeout(r, wait));
+    const st = await kieStatus(key, id);
+    if (st.state === "succeeded" && st.url) return st.url;
+    if (st.state === "failed") throw new Error(st.error || "kie.ai voice failed");
+  }
+  throw new Error("kie.ai voice took too long");
+}
