@@ -68,9 +68,16 @@ const voiceTextOf = (plan: any) => String(plan?.voice_text || (plan?.voice_scrip
  * Claude sometimes returns a plan without a voice script: write it on its own (small call), from the
  * scene map, hook and secret, sized to the video. Saves it in the plan and returns the text.
  */
+/** The market with its words per second at the voice speed of Settings (a faster voice has room for more words). */
+async function paced(market: string) {
+  const m = (MARKETS as any)[market] || MARKETS.pl;
+  const speed = (await getIntegrations()).voiceSpeed || 1;
+  return { ...m, wordsPerSecond: m.wordsPerSecond * speed };
+}
+
 export async function ensureVoiceScript(id: string, videoSeconds?: number): Promise<string> {
   const r = await getRemake(id);
-  const m = MARKETS[r.market] || MARKETS.pl;
+  const m = await paced(r.market);
   const secs = Math.round(videoSeconds || r.plan?.target_seconds || r.target_seconds || 15);
   const have = voiceTextOf(r.plan);
   // A script is used only if it passes the check (no stage directions, right language, length, CTA at the end).
@@ -142,7 +149,7 @@ export async function remakeAnalyze(id: string) {
   await setRemake(id, { status: "analyzing", error: null });
   const src = abs(r.source_path);
   const dur = await duration(src);
-  const m = MARKETS[r.market] || MARKETS.pl;
+  const m = await paced(r.market);
   const target = Math.min(30, Math.max(3, r.target_seconds || Math.round(dur)));
   const words = Math.round(target * m.wordsPerSecond);
   const hookInVideo = r.hook_first !== false;
@@ -351,7 +358,8 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   // Checked again here (the text may have been edited by hand): a bad script is rewritten before ElevenLabs.
   let text = await ensureVoiceScript(id, videoSecs);
   // Too many words for this video (the plan may have been made for a longer one): shorten before ElevenLabs.
-  const wps = (MARKETS[r.market] || MARKETS.pl).wordsPerSecond;
+  const wps = (await paced(r.market)).wordsPerSecond;
+  const speed = (await getIntegrations()).voiceSpeed || 1;
   const budget = Math.max(8, Math.round((videoSecs - 0.6) * wps));
   if (!payload.reuse && wordCount(text) > budget * 1.15) text = await shortenVoiceScript(id, text, videoSecs, budget).catch(() => text);
   const n = Date.now().toString(36);
@@ -400,7 +408,7 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
     await setRemake(id, { voice_path: voiceRel, voice_words: words });
     // Still longer than the video even sped up 1.15x: shorten to fit what was measured and read it again (once).
     const spoken = await duration(abs(voiceRel));
-    const room = Math.max(1, videoSecs - 0.4) * 1.15;
+    const room = Math.max(1, videoSecs - 0.4) * Math.max(1.15, speed + 0.1);
     if (attempt > 0 || spoken <= room) break;
     const fewer = Math.max(8, Math.floor(wordCount(text) * (room / spoken) * 0.9));
     const shorter = await shortenVoiceScript(id, text, videoSecs, fewer).catch(() => text);
@@ -409,7 +417,7 @@ export async function remakeVoice(id: string, payload: { reuse?: boolean } = {})
   }
 
   const mixed = `remakes/${id}/mixed_${n}.mp4`;
-  const fit = await addVoiceOver(abs(base), abs(voiceRel), abs(mixed));
+  const fit = await addVoiceOver(abs(base), abs(voiceRel), abs(mixed), 0.25, speed);
   // Always one final encode at 1080x1920 (full HD), with the captions burned in when they are on.
   const finalRel = `remakes/${id}/final_${n}.mp4`;
   const withCaptions = r.captions && words?.words.length;

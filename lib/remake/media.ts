@@ -88,11 +88,13 @@ export async function hasAudio(file: string): Promise<boolean> {
  * Put the voice-over on the video: the voice starts after a short pause, is sped up a little (max 1.15x)
  * if it is longer than the video, and the video's own natural sounds stay underneath at a low volume.
  */
-export async function addVoiceOver(video: string, voice: string, output: string, natureVolume = 0.25) {
+export async function addVoiceOver(video: string, voice: string, output: string, natureVolume = 0.25, speed = 1) {
   const vDur = await duration(video);
   const sDur = await duration(voice);
   const room = Math.max(1, vDur - 0.4);
-  const tempo = sDur > room ? Math.min(1.15, sDur / room) : 1;
+  // The voice is read at `speed` (fast like viral reels), and a bit faster still if it does not fit.
+  const maxTempo = Math.max(1.15, speed + 0.1);
+  const tempo = Math.min(maxTempo, Math.max(speed, sDur / room));
   const voiceChain = `[1:a]aresample=44100,${tempo > 1.001 ? `atempo=${tempo.toFixed(3)},` : ""}adelay=200|200,apad[v]`;
   const args = ["-y", "-i", video, "-i", voice];
   const keepSounds = await hasAudio(video);
@@ -101,7 +103,7 @@ export async function addVoiceOver(video: string, voice: string, output: string,
     : `${voiceChain};[v]anull[out]`;
   args.push("-filter_complex", filter, "-map", "0:v", "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", vDur.toFixed(2), output);
   await run("ffmpeg", args);
-  return { videoSeconds: vDur, speechSeconds: sDur, tempo, tooLong: sDur / 1.15 > room };
+  return { videoSeconds: vDur, speechSeconds: sDur, tempo, tooLong: sDur / maxTempo > room };
 }
 
 /**

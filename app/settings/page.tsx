@@ -17,7 +17,7 @@ interface S {
   brainFallbackModels: string; brainProvider: "fal" | "kie"; falBrainModel: string;
   voices: { name: string; id: string; market: string }[];
   defaultVoice: Record<string, string>;
-  ttsProvider?: "kie" | "fal"; kieTtsModel?: string;
+  ttsProvider?: "kie" | "fal"; kieTtsModel?: string; voiceSpeed?: number;
   wpSites: { id: string; name: string; url: string; username: string; appPassword: string; hasPassword?: boolean; markets: string[]; category: string; status: "draft" | "publish"; imageInContent: boolean; mode: "plugin" | "rest"; siteKey?: string }[];
   captionsDefault: { on: boolean; pos: "top" | "middle" | "bottom" };
   prices: { brainInputPerM: number; brainOutputPerM: number; imageUsd: number; videoPerSecondUsd: number };
@@ -146,6 +146,10 @@ function VoicesBox({ s, setS }: { s: S; setS: (s: S) => void }) {
           <select value={s.ttsProvider || "kie"} onChange={(e) => setS({ ...s, ttsProvider: e.target.value as "kie" | "fal" })}>
             <option value="kie">kie.ai (cheaper) · fal.ai as backup</option>
             <option value="fal">fal.ai · kie.ai as backup</option>
+          </select></div>
+        <div className="field"><label>Voice speed (viral reels talk fast)</label>
+          <select value={String(s.voiceSpeed ?? 1.15)} onChange={(e) => setS({ ...s, voiceSpeed: Number(e.target.value) })}>
+            {[1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3].map((v) => <option key={v} value={v}>{v === 1 ? "1× normal" : `${v}×`}{v === 1.15 ? " (recommended)" : ""}</option>)}
           </select></div>
         <div className="field"><label>kie.ai voice model</label>
           <input type="text" value={s.kieTtsModel || "elevenlabs/text-to-speech-v4"} onChange={(e) => setS({ ...s, kieTtsModel: e.target.value })} placeholder="elevenlabs/text-to-speech-v4" /></div>
