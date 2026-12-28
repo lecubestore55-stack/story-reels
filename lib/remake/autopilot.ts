@@ -57,9 +57,11 @@ async function eligiblePages(r: { market: string; source_hash: string | null; ow
 }
 
 /** WordPress site for this country that the remake's owner may use. */
-async function pickSite(s: Integrations, r: RemakeRow) {
+async function pickSite(s: Integrations, r: RemakeRow, chosen?: string | null) {
   const owner = r.owner_id === "admin" ? { role: "admin", uid: "admin" } : { role: "agent", uid: r.owner_id };
-  return usableSites(owner as any, s.wpSites).find((w) => w.markets.includes(r.market)) || null;
+  const sites = usableSites(owner as any, s.wpSites);
+  // The campaign's site, if it chose one (and the owner may still use it); else the first site of the country.
+  return (chosen && sites.find((w) => w.id === chosen)) || sites.find((w) => w.markets.includes(r.market)) || null;
 }
 
 /** Look at one running remake and start what is missing. */
@@ -105,7 +107,7 @@ async function advance(s: Integrations, id: string) {
   if (!p.website_recipe) return attempt(r, "website recipe", () => enqueueRemake("remake_recipe", id).then(() => {}));
 
   if (cfg.website) {
-    const site = await pickSite(s, r);
+    const site = await pickSite(s, r, cfg.site);
     if (site && r.wp?.state !== "done") {
       if (r.wp?.state === "queued") {
         if (Date.now() - new Date(r.wp.at).getTime() > 2 * 3600_000) return stop(id, `The site ${site.name} did not pick up the recipe for 2 hours: check its plugin.`);

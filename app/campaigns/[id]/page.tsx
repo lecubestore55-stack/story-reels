@@ -4,10 +4,10 @@
 import { use, useEffect, useRef, useState } from "react";
 import { Flag, api, kfmt, money, postJson } from "../../ui";
 import { useT } from "../../i18n";
-import { CampaignForm, Progress, STATUS, type Cfg, type ModelOpt, type PageOpt, type Stats } from "../form";
+import { CampaignForm, Progress, STATUS, type Cfg, type ModelOpt, type PageOpt, type SiteOpt, type Stats } from "../form";
 
 interface Reel { id: string; title: string; dish: string | null; status: string; autopilot: string | null; auto_note: string | null; error: string | null; created_at: string; reference_url: string | null; source_url: string | null; posts: { page: string; status: string; at: string | null; plays: number | null }[] | null }
-interface Data { campaign: { id: string; name: string; market: string; status: string; note: string | null; owner: string; config: Cfg; created_at: string }; stats: Stats; reels: Reel[]; pages: PageOpt[]; imageModels: ModelOpt[] }
+interface Data { campaign: { id: string; name: string; market: string; status: string; note: string | null; owner: string; config: Cfg; created_at: string }; stats: Stats; reels: Reel[]; pages: PageOpt[]; imageModels: ModelOpt[]; sites?: SiteOpt[] }
 
 const REEL: Record<string, { icon: string; label: string }> = {
   waiting: { icon: "⏳", label: "Waiting" }, running: { icon: "⚙️", label: "In progress" }, done: { icon: "✅", label: "Ready" }, stopped: { icon: "⛔", label: "Stopped" },
@@ -139,7 +139,7 @@ export default function CampaignPage({ params }: { params: Promise<{ id: string 
         <div className="panel">
           <div className="panel-head"><h2>⚙️ {t("Settings")}</h2><button className="primary small" disabled={!dirty} onClick={save}>💾 {t("Save")}</button></div>
           <div className="field"><label>{t("Name")}</label><input type="text" value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} /></div>
-          <CampaignForm cfg={cfg} set={(x) => { setCfg(x); setDirty(true); }} pages={d.pages} models={d.imageModels} />
+          <CampaignForm cfg={cfg} set={(x) => { setCfg(x); setDirty(true); }} pages={d.pages} models={d.imageModels} sites={d.sites || []} market={c.market} />
           <p className="muted small">{t("The new settings count for the reels that have not started yet.")}</p>
           <div className="row between" style={{ marginTop: 10 }}>
             <button className="primary" disabled={!dirty} onClick={save}>💾 {t("Save")}</button>

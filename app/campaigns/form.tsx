@@ -8,17 +8,18 @@ export interface Cfg {
   pages: string[]; times: string[]; perPage: number; from: number; to: number; tz: string; parallel: number; startAt: string | null;
   imageModel: string | null; voice: "elevenlabs" | "in_model"; seconds: number | null; captions: boolean; captionsPos: "top" | "middle" | "bottom";
   music: boolean | null; fx: boolean | null; hook: boolean;
-  facebook: boolean; posting: "page" | "auto" | "hand"; website: boolean; linkViews: number | null;
+  facebook: boolean; posting: "page" | "auto" | "hand"; website: boolean; site?: string | null; linkViews: number | null;
   budgetDay: number; budgetTotal: number;
 }
 export interface PageOpt { id: string; name: string; market: string; paused: boolean; agent?: string | null }
 export interface ModelOpt { id: string; label: string; note: string }
+export interface SiteOpt { id: string; name: string; url: string; markets: string[] }
 
 const triVal = (v: boolean | null) => (v === null ? "" : v ? "on" : "off");
 const triOf = (s: string) => (s === "on" ? true : s === "off" ? false : null);
 const localInput = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
 
-export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: Cfg) => void; pages: PageOpt[]; models: ModelOpt[] }) {
+export function CampaignForm({ cfg, set, pages, models, sites = [], market }: { cfg: Cfg; set: (c: Cfg) => void; pages: PageOpt[]; models: ModelOpt[]; sites?: SiteOpt[]; market?: string }) {
   const t = useT();
   const up = (x: Partial<Cfg>) => set({ ...cfg, ...x });
   const togglePage = (id: string) => up({ pages: cfg.pages.includes(id) ? cfg.pages.filter((p) => p !== id) : [...cfg.pages, id] });
@@ -118,7 +119,16 @@ export function CampaignForm({ cfg, set, pages, models }: { cfg: Cfg; set: (c: C
               <option value="off">{t("Don't schedule on Facebook")}</option>
             </select></div>
           <div className="field"><label>{t("Recipe link after (views)")}</label><input type="number" min={0} step={1000} placeholder={t("Page goal")} value={cfg.linkViews ?? ""} onChange={(e) => up({ linkViews: e.target.value ? Number(e.target.value) : null })} /></div>
-          <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={cfg.website} onChange={(e) => up({ website: e.target.checked })} /> {t("Publish the recipe on WordPress")}</label></div>
+          <div className="field"><label>🌐 {t("Recipe website (WordPress)")}</label>
+            <select value={cfg.website ? cfg.site || "" : "off"} onChange={(e) => up(e.target.value === "off" ? { website: false } : { website: true, site: e.target.value || null })}>
+              <option value="">{t("The site of the country")}{(() => { const d = sites.find((w) => market && w.markets.includes(market)); return d ? ` (${d.name})` : ""; })()}</option>
+              {[...sites].sort((x, y) => Number(!!market && y.markets.includes(market)) - Number(!!market && x.markets.includes(market))).map((w) => (
+                <option key={w.id} value={w.id}>{w.name} · {w.url.replace(/^https?:\/\//, "")}{market && !w.markets.includes(market) ? ` (${t("other country")})` : ""}</option>
+              ))}
+              <option value="off">{t("Don't publish on a website")}</option>
+            </select>
+            {cfg.website && !sites.length && <span className="muted small">{t("No WordPress site yet: add one in Settings.")}</span>}
+          </div>
         </div>
         {cfg.posting === "auto" && cfg.facebook && <p className="muted small" style={{ margin: 0 }}>{t("Pages not connected yet stay in To post until the admin connects them.")}</p>}
       </section>

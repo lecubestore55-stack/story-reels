@@ -4,7 +4,7 @@ import { fail, json, route } from "@/lib/http";
 import { currentUser } from "@/lib/currentUser";
 import { getIntegrations } from "@/lib/settings";
 import { IMAGE_MODELS } from "@/lib/ai/imageModels";
-import { campaignStats, createCampaign, defaultConfig, ownerPages } from "@/lib/remake/campaigns";
+import { ownerSites, campaignStats, createCampaign, defaultConfig, ownerPages } from "@/lib/remake/campaigns";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +22,7 @@ export const GET = route(async (req: Request) => {
     defaults: await defaultConfig(),
     pages: await ownerPages(u.uid),
     imageModels: IMAGE_MODELS.map((m) => ({ id: m.id, label: m.label, note: m.note })),
+    sites: await ownerSites(u.uid),
   });
 });
 

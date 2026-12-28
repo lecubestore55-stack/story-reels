@@ -4,7 +4,7 @@ import { fail, json, route } from "@/lib/http";
 import { currentUser } from "@/lib/currentUser";
 import { fileUrl } from "@/lib/storage";
 import { IMAGE_MODELS } from "@/lib/ai/imageModels";
-import { campaignStats, canSee, cleanConfig, getCampaign, ownerPages } from "@/lib/remake/campaigns";
+import { ownerSites, campaignStats, canSee, cleanConfig, getCampaign, ownerPages } from "@/lib/remake/campaigns";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +32,7 @@ export const GET = route(async (req: Request, { params }: Ctx) => {
     reels: reels.map((r) => ({ ...r, reference_url: r.reference_path ? fileUrl(r.reference_path) : null, reference_path: undefined })),
     pages: await ownerPages(c.owner_id, c.market),
     imageModels: IMAGE_MODELS.map((m) => ({ id: m.id, label: m.label, note: m.note })),
+    sites: await ownerSites(c.owner_id),
   });
 });
 

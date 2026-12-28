@@ -26,6 +26,7 @@ export interface CampaignConfig {
   facebook: boolean;           // schedule on a Facebook page
   posting: "page" | "auto" | "hand";   // page = each page's own mode, auto = the Meta app publishes, hand = agent posts it
   website: boolean;            // publish the recipe on WordPress
+  site: string | null;         // WordPress site id (null = the first site of the country)
   linkViews: number | null;    // add the recipe link after X views (null = the page's goal)
   // Budget (estimated costs, USD, 0 = no limit)
   budgetDay: number; budgetTotal: number;
@@ -40,7 +41,7 @@ export async function defaultConfig(): Promise<CampaignConfig> {
     pages: [], times: [], perPage: a.perPage, from: a.from, to: a.to, tz: a.tz, parallel: a.parallel, startAt: null,
     imageModel: null, voice: "elevenlabs", seconds: null, captions: s.captionsDefault.on, captionsPos: s.captionsDefault.pos,
     music: null, fx: null, hook: true,
-    facebook: a.facebook, posting: "page", website: a.website, linkViews: null,
+    facebook: a.facebook, posting: "page", website: a.website, site: null, linkViews: null,
     budgetDay: a.budgetUsd, budgetTotal: 0,
   };
 }
@@ -64,7 +65,7 @@ export function cleanConfig(input: any, base: CampaignConfig): CampaignConfig {
     captions: !!c.captions, captionsPos: pos,
     music: tri(c.music), fx: tri(c.fx), hook: c.hook !== false,
     facebook: c.facebook !== false, posting: ["page", "auto", "hand"].includes(c.posting) ? c.posting : "page",
-    website: c.website !== false, linkViews: c.linkViews ? int(c.linkViews, 100, 100_000_000, 10000) : null,
+    website: c.website !== false, site: c.site ? String(c.site).slice(0, 80) : null, linkViews: c.linkViews ? int(c.linkViews, 100, 100_000_000, 10000) : null,
     budgetDay: Math.max(0, Number(c.budgetDay) || 0), budgetTotal: Math.max(0, Number(c.budgetTotal) || 0),
   };
 }
@@ -181,4 +182,11 @@ export async function nextTimeSlot(c: CampaignConfig, pageIds: string[], leadMin
     }
   }
   return null;
+}
+
+/** WordPress sites the campaign owner may use (no passwords): admin = all, agent = his own. */
+export async function ownerSites(owner: string) {
+  const s = await getIntegrations();
+  const u = { role: owner === "admin" ? "admin" : "agent", uid: owner } as any;
+  return s.wpSites.filter((w: any) => u.role === "admin" || w.ownerId === u.uid).map((w: any) => ({ id: w.id, name: w.name, url: w.url, markets: w.markets || [] }));
 }

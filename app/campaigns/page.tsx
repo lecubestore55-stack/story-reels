@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { Flag, api, kfmt, money, postJson } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
-import { CampaignForm, Progress, STATUS, type Cfg, type ModelOpt, type PageOpt, type Stats } from "./form";
+import { CampaignForm, Progress, STATUS, type Cfg, type ModelOpt, type PageOpt, type SiteOpt, type Stats } from "./form";
 
 interface Camp { id: string; name: string; market: string; status: string; note: string | null; owner: string; owner_id: string; created_at: string; config: Cfg; stats: Stats | null }
-interface Data { role: string; campaigns: Camp[]; defaults: Cfg; pages: PageOpt[]; imageModels: ModelOpt[] }
+interface Data { role: string; campaigns: Camp[]; defaults: Cfg; pages: PageOpt[]; imageModels: ModelOpt[]; sites?: SiteOpt[] }
 
 export default function Campaigns() {
   const t = useT();
@@ -74,7 +74,7 @@ export default function Campaigns() {
             </div>
             <p className="muted small" style={{ margin: 0 }}>{t("You can add more reels later on the campaign page.")}</p>
           </section>
-          <CampaignForm cfg={cfg} set={setCfg} pages={d.pages.filter((p) => p.market === market)} models={d.imageModels} />
+          <CampaignForm cfg={cfg} set={setCfg} pages={d.pages.filter((p) => p.market === market)} models={d.imageModels} sites={d.sites || []} market={market} />
           <div className="row" style={{ gap: 10, marginTop: 14 }}>
             <button className="primary big" disabled={busy || !name.trim()} onClick={() => create(true)}>🚀 {t("Launch the campaign")}{linkCount + files.length ? ` (${linkCount + files.length})` : ""}</button>
             <button className="btn" disabled={busy || !name.trim()} onClick={() => create(false)}>{t("Save without launching")}</button>
