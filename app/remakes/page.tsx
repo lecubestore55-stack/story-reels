@@ -23,16 +23,38 @@ export default function RemakesPage() {
   const [camp, setCamp] = useState("");
   const [lastCamp, setLastCamp] = useState("");
   useEffect(() => { api<{ campaigns: any[] }>("/api/campaigns").then((d) => setCamps(d.campaigns.filter((c) => c.status !== "done"))).catch(() => {}); }, []);
+  // Links already imported in this country: offer to make them again (duplicate) instead of stopping.
+  const [dupLinks, setDupLinks] = useState<{ fd: FormData; urls: string[] } | null>(null);
+  const dupAgain = async (where: "auto" | "one") => {
+    if (!dupLinks) return;
+    const fd = new FormData();
+    dupLinks.fd.forEach((v, k) => { if (k !== "urls" && k !== "video" && typeof v === "string") fd.append(k, v); });
+    fd.set("urls", dupLinks.urls.join("\n")); fd.set("duplicate", "on");
+    setBusy(true);
+    try {
+      const r = await api<{ id: string; ids: string[] }>("/api/remakes", { method: "POST", body: fd });
+      setDupLinks(null);
+      if (where === "one") { window.location.href = `/remakes/${r.id}`; return; }
+      setAutoMsg({ cls: "ok", text: t("{n} reels will be made again (duplicate).", { n: r.ids.length }) });
+    } catch (err: any) { setAutoMsg({ cls: "bad", text: err.message }); }
+    finally { setBusy(false); }
+  };
+  const linksOf = (fd: FormData) => String(fd.get("urls") || "").split(/[\s,]+/).filter((x) => /^https?:\/\//.test(x));
   async function uploadAuto(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    setBusy(true); setAutoMsg(null);
+    const fd = new FormData(form);
+    setBusy(true); setAutoMsg(null); setDupLinks(null);
     try {
-      const r = await api<{ ids: string[] }>("/api/remakes", { method: "POST", body: new FormData(form) });
+      const r = await api<{ ids: string[] }>("/api/remakes", { method: "POST", body: fd });
       const sk = (r as any).skipped?.length || 0;
+      if (sk) setDupLinks({ fd, urls: (r as any).skipped });
       setAutoMsg({ cls: "ok", text: t("{n} videos added to the campaign. Follow them on the campaign page.", { n: r.ids.length }) + (sk ? ` ${t("{n} links were already imported and were skipped.", { n: sk })}` : "") });
       form.reset(); setAutoFiles([]); setAutoLinks(""); setLastCamp((r as any).campaign || "");
-    } catch (err: any) { setAutoMsg({ cls: "bad", text: err.message }); }
+    } catch (err: any) {
+      setAutoMsg({ cls: "bad", text: err.message });
+      if (/already imported/i.test(err.message)) setDupLinks({ fd, urls: linksOf(fd) });
+    }
     finally { setBusy(false); }
   }
   const [captionsOn, setCaptionsOn] = useState<boolean | null>(null);
@@ -40,11 +62,15 @@ export default function RemakesPage() {
 
   async function upload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true); setMsg("");
+    setBusy(true); setMsg(""); setDupLinks(null);
+    const fd = new FormData(e.currentTarget);
     try {
-      const r = await api<{ id: string }>("/api/remakes", { method: "POST", body: new FormData(e.currentTarget) });
+      const r = await api<{ id: string }>("/api/remakes", { method: "POST", body: fd });
       window.location.href = `/remakes/${r.id}`;
-    } catch (err: any) { setMsg(err.message); setBusy(false); }
+    } catch (err: any) {
+      setMsg(err.message); setBusy(false);
+      if (/already imported/i.test(err.message)) setDupLinks({ fd, urls: linksOf(fd) });
+    }
   }
 
   return (
@@ -82,7 +108,8 @@ export default function RemakesPage() {
           {!camp && <div className="field" style={{ margin: 0, minWidth: 220 }}><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>}
           <button className="primary big" disabled={busy || !(autoFiles.length || linkCount)}>{busy ? t("Uploading…") : t("Add to the campaign")}{autoFiles.length + linkCount > 0 ? ` (${autoFiles.length + linkCount})` : ""}</button>
         </div>
-        {autoMsg && <div className={`alert ${autoMsg.cls}`} style={{ marginTop: 12, marginBottom: 0 }}>{autoMsg.text} {autoMsg.cls === "ok" && lastCamp && <a href={`/campaigns/${lastCamp}`}>🚀 {t("Open the campaign")}</a>}</div>}
+        {autoMsg && <div className={`alert ${autoMsg.cls}`} style={{ marginTop: 12, marginBottom: 0 }}>{autoMsg.text} {autoMsg.cls === "ok" && lastCamp && <a href={`/campaigns/${lastCamp}`}>🚀 {t("Open the campaign")}</a>}
+          {dupLinks && !msg && <div style={{ marginTop: 8 }}><button type="button" className="primary small" disabled={busy} onClick={() => dupAgain("auto")}>⧉ {t("Make them again (duplicate, {n})", { n: dupLinks.urls.length })}</button> <span className="muted small">{t("A new remake of the same reel, posted on another page.")}</span></div>}</div>}
       </form>
 
       <form className="panel" onSubmit={upload}>
@@ -115,7 +142,8 @@ export default function RemakesPage() {
             </details>
           </div>
         </div>
-        {msg && <div className="alert bad">{msg}</div>}
+        {msg && <div className="alert bad">{msg}
+          {dupLinks && <div style={{ marginTop: 8 }}><button type="button" className="primary small" disabled={busy} onClick={() => dupAgain("one")}>⧉ {t("Make it again (duplicate)")}</button> <span className="muted small">{t("A new remake of the same reel, posted on another page.")}</span></div>}</div>}
         <button className="primary big" disabled={busy}>{busy ? t("Uploading…") : t("Upload and plan")}</button>
       </form>
 

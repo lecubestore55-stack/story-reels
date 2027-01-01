@@ -57,6 +57,7 @@ export const POST = route(async (req: Request) => {
   const notes = String(form.get("notes") || "").trim() || null;
   // "Stop scrolling!" voice hook: from the campaign, or the checkbox of the form.
   const stopLine = form.get("stop_line") === "on";
+  const dupOk = form.get("duplicate") === "on";
   const recipeText = String(form.get("recipe_text") || "").trim() || null;
   const recipeUrl = String(form.get("recipe_url") || "").trim() || null;
   if (recipeUrl && !/^https?:\/\//i.test(recipeUrl)) return fail("The recipe link must start with http:// or https://");
@@ -83,7 +84,8 @@ export const POST = route(async (req: Request) => {
   // Links: skip the ones already imported FOR THIS COUNTRY (the same reel can be remade for another country), then queue the downloads.
   const skipped: string[] = [];
   for (const url of urls) {
-    if (await one(`SELECT 1 FROM remakes WHERE source_url=$1 AND market=$2`, [url, market])) { skipped.push(url); continue; }
+    // Already in this country: skipped, unless the user chose "make it again" (duplicate = a new remake of the same reel).
+    if (!dupOk && await one(`SELECT 1 FROM remakes WHERE source_url=$1 AND market=$2`, [url, market])) { skipped.push(url); continue; }
     const id = randomUUID();
     const single = videos.length === 0 && urls.length === 1;
     await one(
