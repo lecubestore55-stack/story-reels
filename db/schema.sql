@@ -354,3 +354,6 @@ ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_after_min integer;
 -- Comment templates chosen for this post (ids from Settings → Comment templates; NULL = the default one).
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS comment_tpl text;
 ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_tpl text;
+
+-- Duplicate: a new remake of the same original video, in the same country (a fresh image, video and voice).
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS duplicate_of uuid;

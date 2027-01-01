@@ -284,7 +284,15 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
       <a className="back small" href="/remakes">{t.lang === "ar" ? "→" : "←"} {t("All remakes")}</a>
       <div className="row between" style={{ alignItems: "flex-start" }}>
         <h1 dir="auto">{r.title}</h1>
-        <div className="row" style={{ gap: 8 }}><StageTag stage={stage} /><Badge status={r.status} /></div>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn small" title={t("Make this reel again in the same country: new plan, image, video and voice from the same original video. It goes on another page.")}
+            onClick={async () => {
+              if (!confirm(t("Make this reel again in {country}? Everything is made new (plan, image, video, voice), and it will be posted on another page.", { country: r.market.toUpperCase() }))) return;
+              try { const d = await api<{ id: string }>(`/api/remakes/${r.id}/duplicate`, { method: "POST" }); window.location.href = `/remakes/${d.id}`; }
+              catch (e: any) { alert(e.message); }
+            }}>⧉ {t("Duplicate")}</button>
+          <StageTag stage={stage} /><Badge status={r.status} />
+        </div>
       </div>
       <TagsBar r={r} patch={patch} />
       {r.autopilot ? (
