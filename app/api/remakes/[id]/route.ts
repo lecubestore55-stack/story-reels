@@ -92,6 +92,7 @@ export const PATCH = route(async (req: Request, { params }: Ctx) => {
   if (b.tags !== undefined) fields.tags = cleanTags(b.tags);
   if (typeof b.captions === "boolean") fields.captions = b.captions;
   if (typeof b.hook_first === "boolean") fields.hook_first = b.hook_first;
+  if (typeof b.stop_line === "boolean") fields.stop_line = b.stop_line;
   if (typeof b.sound_music === "boolean") fields.sound_music = b.sound_music;
   if (typeof b.sound_fx === "boolean") fields.sound_fx = b.sound_fx;
   if (b.captions_pos === "top" || b.captions_pos === "middle" || b.captions_pos === "bottom") fields.captions_pos = b.captions_pos;

@@ -388,6 +388,10 @@ export default function RemakePage({ params }: { params: Promise<{ id: string }>
                 <input type="checkbox" checked={r.hook_first !== false} disabled={busy} onChange={(e) => rerender({ hook_first: e.target.checked })} />
                 <span>🔥 {t("Start with the finished dish (hook)")}</span>
               </label>}
+              {r.voice_mode !== "in_model" && <label className="hook-opt" title={t("The voice opens with these words. Changing it makes the voice again.")}>
+                <input type="checkbox" checked={!!r.stop_line} disabled={busy} onChange={async (e) => { await patch({ stop_line: e.target.checked }); if (r.plan) run("voice"); }} />
+                <span>🛑 {t("The voice starts with \"Stop scrolling!\"")}</span>
+              </label>}
               <div className="seg" role="group" aria-label={t("Captions")}>
                 <button className={!r.captions ? "on" : ""} disabled={busy} onClick={() => rerender({ captions: false })}>{t("No captions")}</button>
                 {(["top", "middle", "bottom"] as const).map((pos) => (

@@ -100,6 +100,7 @@ export default function RemakesPage() {
         <div className="grid g4" style={{ marginTop: 16 }}>
           <div className="field"><label>{t("Country")}</label><select name="market" defaultValue="pl">{MARKET_KEYS.map((k) => <option key={k} value={k}>{MARKETS[k].flag} {MARKETS[k].label} ({MARKETS[k].language})</option>)}</select></div>
           <div className="field"><label>{t("Captions")}</label><select name="captions" value={captionsOn === false ? "off" : "on"} onChange={(e) => setCaptionsOn(e.target.value === "on")}><option value="on">{t("Show captions")}</option><option value="off">{t("No captions")}</option></select></div>
+          <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" name="stop_line" /> 🛑 {t("The voice starts with \"Stop scrolling!\"")}</label></div>
           <div className="field"><label>{t("Name (optional)")}</label><input type="text" dir="auto" name="title" placeholder={t("e.g. Caramel cheesecake bars")} /></div>
           <div className="field"><label>{t("Length (s, max 30)")}</label><input type="number" name="target_seconds" min={3} max={30} placeholder={t("same")} /></div>
         </div>

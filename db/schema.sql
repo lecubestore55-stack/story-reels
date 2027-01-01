@@ -357,3 +357,6 @@ ALTER TABLE remake_posts ADD COLUMN IF NOT EXISTS link_tpl text;
 
 -- Duplicate: a new remake of the same original video, in the same country (a fresh image, video and voice).
 ALTER TABLE remakes ADD COLUMN IF NOT EXISTS duplicate_of uuid;
+
+-- Voice hook: the voice starts with "Stop scrolling!" (in the country's language).
+ALTER TABLE remakes ADD COLUMN IF NOT EXISTS stop_line boolean NOT NULL DEFAULT false;

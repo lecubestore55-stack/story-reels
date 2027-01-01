@@ -22,6 +22,7 @@ export interface CampaignConfig {
   captions: boolean; captionsPos: "top" | "middle" | "bottom";
   music: boolean | null; fx: boolean | null;   // null = Settings → Music
   hook: boolean;
+  stopLine: boolean;           // the voice starts with "Stop scrolling!"
   // Posting
   facebook: boolean;           // schedule on a Facebook page
   posting: "page" | "auto" | "hand";   // page = each page's own mode, auto = the Meta app publishes, hand = agent posts it
@@ -42,7 +43,7 @@ export async function defaultConfig(): Promise<CampaignConfig> {
   return {
     pages: [], times: [], perPage: a.perPage, from: a.from, to: a.to, tz: a.tz, parallel: a.parallel, startAt: null,
     imageModel: null, voice: "elevenlabs", seconds: null, captions: s.captionsDefault.on, captionsPos: s.captionsDefault.pos,
-    music: null, fx: null, hook: true,
+    music: null, fx: null, hook: true, stopLine: false,
     facebook: a.facebook, posting: "page", website: a.website, site: null, linkViews: null, linkAfterMin: null, commentTpl: null, linkTpl: null,
     budgetDay: a.budgetUsd, budgetTotal: 0,
   };
@@ -65,7 +66,7 @@ export function cleanConfig(input: any, base: CampaignConfig): CampaignConfig {
     voice: c.voice === "in_model" ? "in_model" : "elevenlabs",
     seconds: c.seconds ? int(c.seconds, 5, 30, 15) : null,
     captions: !!c.captions, captionsPos: pos,
-    music: tri(c.music), fx: tri(c.fx), hook: c.hook !== false,
+    music: tri(c.music), fx: tri(c.fx), hook: c.hook !== false, stopLine: !!c.stopLine,
     facebook: c.facebook !== false, posting: ["page", "auto", "hand"].includes(c.posting) ? c.posting : "page",
     website: c.website !== false, site: c.site ? String(c.site).slice(0, 80) : null, linkViews: c.linkViews ? int(c.linkViews, 100, 100_000_000, 10000) : null,
     linkAfterMin: c.linkAfterMin ? int(c.linkAfterMin, 1, 1440, 5) : null,
@@ -140,7 +141,7 @@ export async function campaignStats(ids: string[], tz: string) {
 export function reelFields(c: CampaignConfig) {
   return {
     voice_mode: c.voice, image_model: c.imageModel, target_seconds: c.seconds, captions: c.captions, captions_pos: c.captionsPos,
-    sound_music: c.music, sound_fx: c.fx, hook_first: c.hook,
+    sound_music: c.music, sound_fx: c.fx, hook_first: c.hook, stop_line: c.stopLine,
   };
 }
 

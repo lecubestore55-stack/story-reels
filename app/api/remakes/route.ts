@@ -55,6 +55,8 @@ export const POST = route(async (req: Request) => {
   const secs = Number(form.get("target_seconds") || 0);
   const voice = form.get("voice_mode") === "in_model" ? "in_model" : form.get("voice_mode") === "elevenlabs" || auto ? "elevenlabs" : "in_model";
   const notes = String(form.get("notes") || "").trim() || null;
+  // "Stop scrolling!" voice hook: from the campaign, or the checkbox of the form.
+  const stopLine = form.get("stop_line") === "on";
   const recipeText = String(form.get("recipe_text") || "").trim() || null;
   const recipeUrl = String(form.get("recipe_url") || "").trim() || null;
   if (recipeUrl && !/^https?:\/\//i.test(recipeUrl)) return fail("The recipe link must start with http:// or https://");
@@ -70,10 +72,10 @@ export const POST = route(async (req: Request) => {
     const hash = createHash("sha256").update(buf).digest("hex");
     const title = (videos.length === 1 && String(form.get("title") || "").trim()) || video.name.replace(/\.[^.]+$/, "").slice(0, 80);
     await one(
-      `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, source_hash, autopilot, campaign_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+      `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, source_hash, autopilot, campaign_id, stop_line)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
       [id, title, rel, notes, market, secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid,
-       videos.length === 1 ? recipeText : null, videos.length === 1 ? recipeUrl : null, captions, cd.pos, hash, auto ? "waiting" : null, campaignId],
+       videos.length === 1 ? recipeText : null, videos.length === 1 ? recipeUrl : null, captions, cd.pos, hash, auto ? "waiting" : null, campaignId, stopLine],
     );
     if (!auto) await enqueueRemake("remake_analyze", id);
     ids.push(id);
@@ -85,10 +87,10 @@ export const POST = route(async (req: Request) => {
     const id = randomUUID();
     const single = videos.length === 0 && urls.length === 1;
     await one(
-      `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, autopilot, source_url, import_state, status, campaign_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending','importing',$15) RETURNING id`,
+      `INSERT INTO remakes(id, title, source_path, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url, captions, captions_pos, autopilot, source_url, import_state, status, campaign_id, stop_line)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending','importing',$15,$16) RETURNING id`,
       [id, (single && String(form.get("title") || "").trim()) || `Reel ${url.match(/(\d{6,})/)?.[1] || ids.length + 1}`, `remakes/${id}/source.mp4`, notes, market,
-       secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, single ? recipeText : null, single ? recipeUrl : null, captions, cd.pos, auto ? "waiting" : null, url, campaignId],
+       secs > 0 ? Math.min(30, Math.round(secs)) : null, voice, u.uid, single ? recipeText : null, single ? recipeUrl : null, captions, cd.pos, auto ? "waiting" : null, url, campaignId, stopLine],
     );
     await enqueueRemake("remake_import", id);
     ids.push(id);

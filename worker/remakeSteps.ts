@@ -81,7 +81,8 @@ export async function ensureVoiceScript(id: string, videoSeconds?: number): Prom
   const secs = Math.round(videoSeconds || r.plan?.target_seconds || r.target_seconds || 15);
   const have = voiceTextOf(r.plan);
   // A script is used only if it passes the check (no stage directions, right language, length, CTA at the end).
-  let problems = voiceProblems(r.plan?.voice_script, r.plan?.voice_text, m, secs);
+  const mustStart = r.stop_line ? m.stop : null;
+  let problems = voiceProblems(r.plan?.voice_script, r.plan?.voice_text, m, secs, { mustStart });
   if (have && !problems.length) {
     if (!(r.plan as any)?.voice_check?.ok) await setRemake(id, { plan: { ...r.plan, voice_check: { ok: true, at: new Date().toISOString() } } });
     return have;
@@ -92,15 +93,16 @@ export async function ensureVoiceScript(id: string, videoSeconds?: number): Prom
     `TARGET LANGUAGE: ${m.language}. Market: ${m.label}.`,
     `Video length: ${secs} s. Word budget: about ${words} words in total, never more.`,
     `CTA to end with: "${m.cta}"`,
+    mustStart ? `HOOK LINE: the voice MUST start with exactly "${mustStart}" as its first words, then the rest of the hook line.` : "",
     `Plan: ${JSON.stringify({ dish: r.plan?.dish, hook: r.plan?.hook, secret: r.plan?.secret, summary: r.plan?.summary, scene_map: r.plan?.scene_map })}`,
-  ].join("\n\n");
+  ].filter(Boolean).join("\n\n");
   const bad = have ? `\n\nThe current voice-over is WRONG and must be rewritten:\n${have}\nProblems:\n- ${problems.join("\n- ")}` : "";
   for (let i = 0; i < 3; i++) {
     const retry = i ? `\n\nYour last answer was still wrong:\n- ${problems.join("\n- ")}\nFix every point. Only words to be read aloud, in ${m.language}.` : "";
     const { data, usage } = await brainJson(s, { system: VOICE_SCRIPT_SYSTEM, intro: intro + bad + retry, groups: [], maxTokens: 1500, parse: (d) => VoiceScriptSchema.parse(d) });
     await logUsage({ userId: r.owner_id, remakeId: id, kind: "plan", provider: "brain", model: usage.model, costUsd: usage.costUsd });
     const text = voiceTextOf(data);
-    problems = voiceProblems(data.voice_script, data.voice_text, m, secs);
+    problems = voiceProblems(data.voice_script, data.voice_text, m, secs, { mustStart });
     if (text && !problems.length) {
       const fresh = await getRemake(id);
       await setRemake(id, { plan: { ...fresh.plan, voice_script: data.voice_script, voice_text: data.voice_text || text, voice_check: { ok: true, fixed: !!have, at: new Date().toISOString() } } });
@@ -164,6 +166,7 @@ export async function remakeAnalyze(id: string) {
     await recipeContext(r),
     // Stop-scroll hook in the video itself (finished dish 0-3 s, then the recipe, then the dish again).
     hookInVideo ? STOP_SCROLL_HOOK : "",
+    r.stop_line ? `HOOK LINE: the voice script (voice_script and voice_text) MUST start with exactly "${m.stop}" as its first words over the hook shot.` : "",
     "Frames of the ORIGINAL video follow, as grids.",
   ].filter(Boolean).join("\n\n");
   const { data: plan, usage } = await brainJson(s, { system: REMAKE_SYSTEM, intro, groups: [{ label: "ORIGINAL video", grids }], parse: (d) => RemakePlanSchema.parse(d) });
@@ -176,7 +179,7 @@ export async function remakeAnalyze(id: string) {
   // (the Autopilot tries the plan again, then stops for a human check) instead of making a reel with a broken voice.
   if (r.voice_mode === "elevenlabs") await ensureVoiceScript(id, target);
   else {
-    const problems = voiceProblems(plan.voice_script, plan.voice_text, m, target);
+    const problems = voiceProblems(plan.voice_script, plan.voice_text, m, target, { mustStart: r.stop_line ? m.stop : null });
     if (problems.length) {
       await setRemake(id, { status: "failed", error: `The voice in the video prompt did not pass the check: ${problems.join(" ")} Click Re-plan with Claude.` });
       throw new Error(`voice check: ${problems.join(" ")}`);

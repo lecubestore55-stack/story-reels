@@ -10,7 +10,7 @@ const words = (s: string) => norm(s).split(" ").filter(Boolean);
 export interface VoiceLine { start: number; end: number; on_screen?: string; text: string }
 
 /** The problems of a voice script, in plain words for the model and the user ([] = good). */
-export function voiceProblems(lines: VoiceLine[] | undefined, text: string | undefined, m: Market, seconds: number): string[] {
+export function voiceProblems(lines: VoiceLine[] | undefined, text: string | undefined, m: Market, seconds: number, opts: { mustStart?: string | null } = {}): string[] {
   const out: string[] = [];
   const ls = (lines || []).filter((l) => l && typeof l.text === "string");
   const full = String(text || ls.map((l) => l.text).join(" ")).replace(/\s+/g, " ").trim();
@@ -36,6 +36,11 @@ export function voiceProblems(lines: VoiceLine[] | undefined, text: string | und
   const cta = words(m.cta).filter((x) => x.length > 2);
   const tail = new Set(words(ls.length ? ls.slice(-2).map((l) => l.text).join(" ") : full.split(/\s+/).slice(-14).join(" ")));
   if (cta.length && cta.filter((x) => tail.has(x)).length < Math.ceil(cta.length * 0.6)) out.push(`The end must be the CTA "${m.cta}" (or very close to it).`);
+  // Chosen hook: the voice opens with the exact words ("Stop scrolling!").
+  if (opts.mustStart) {
+    const want = words(opts.mustStart), first = words(full).slice(0, want.length + 1);
+    if (want.some((x) => !first.includes(x))) out.push(`The voice must START with exactly "${opts.mustStart}" (first words of the first line).`);
+  }
   // Timing: lines inside the video, in order.
   if (ls.some((l) => !(Number(l.end) > Number(l.start)))) out.push("Some lines have an end time before their start.");
   if (ls.length && Math.max(...ls.map((l) => Number(l.end) || 0)) > seconds + 1.5) out.push(`Lines go past the end of the video (${Math.round(seconds)} s).`);

@@ -31,10 +31,10 @@ export const POST = route(async (req: Request, { params }: Ctx) => {
   const inCampaign = !!r.campaign_id;
   await one(
     `INSERT INTO remakes(id, title, source_path, source_url, source_hash, notes, market, target_seconds, voice_mode, owner_id, recipe_text, recipe_url,
-                         captions, captions_pos, hook_first, sound_music, sound_fx, campaign_id, autopilot, import_state, duplicate_of)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'done',$20) RETURNING id`,
+                         captions, captions_pos, hook_first, sound_music, sound_fx, campaign_id, autopilot, import_state, duplicate_of, stop_line)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'done',$20,$21) RETURNING id`,
     [nid, title, rel, r.source_url, r.source_hash, r.notes, r.market, r.target_seconds, r.voice_mode, r.owner_id, r.recipe_text, r.recipe_url,
-     r.captions, r.captions_pos, r.hook_first, r.sound_music, r.sound_fx, r.campaign_id, inCampaign ? "waiting" : null, r.duplicate_of || r.id]);
+     r.captions, r.captions_pos, r.hook_first, r.sound_music, r.sound_fx, r.campaign_id, inCampaign ? "waiting" : null, r.duplicate_of || r.id, !!r.stop_line]);
   if (!inCampaign) await enqueueRemake("remake_analyze", nid);
   return json({ id: nid, campaign: r.campaign_id }, 201);
 });

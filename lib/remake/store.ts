@@ -30,6 +30,7 @@ export interface RemakeRow {
   captions: boolean;
   captions_pos: "top" | "middle" | "bottom";
   hook_first: boolean;
+  stop_line: boolean;
   sound_music: boolean | null;
   sound_fx: boolean | null;
   final_sound: { music: string | null; intro: string | null; outro: string | null } | null;

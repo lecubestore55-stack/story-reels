@@ -660,6 +660,8 @@ export const DICT: Record<string, [string, string]> = {
   "Duplicate": ["Dupliquer", "دوبلي"],
   "Make this reel again in the same country: new plan, image, video and voice from the same original video. It goes on another page.": ["Refaire ce reel dans le même pays : nouveau plan, image, vidéo et voix depuis la même vidéo originale. Il ira sur une autre page.", "عاود صاوب هاد الريل ف نفس البلاد: بلان، صورة، فيديو وصوت جداد من نفس الفيديو الأصلي. غادي يتنشر ف صفحة أخرى."],
   "Make this reel again in {country}? Everything is made new (plan, image, video, voice), and it will be posted on another page.": ["Refaire ce reel en {country} ? Tout est refait (plan, image, vidéo, voix), et il sera publié sur une autre page.", "تعاود تصاوب هاد الريل ف {country}؟ كلشي كيتصاوب جديد (بلان، صورة، فيديو، صوت)، وغادي يتنشر ف صفحة أخرى."],
+  "The voice starts with \"Stop scrolling!\"": ["La voix commence par « Arrête de scroller ! »", "الصوت كيبدا ب «حبس السكرول!»"],
+  "The voice opens with these words. Changing it makes the voice again.": ["La voix commence par ces mots. Le changer refait la voix.", "الصوت كيبدا بهاد الكلمات. إلا بدلتيها كيتعاود الصوت."],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

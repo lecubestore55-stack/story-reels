@@ -7,7 +7,7 @@ import { useT } from "../i18n";
 export interface Cfg {
   pages: string[]; times: string[]; perPage: number; from: number; to: number; tz: string; parallel: number; startAt: string | null;
   imageModel: string | null; voice: "elevenlabs" | "in_model"; seconds: number | null; captions: boolean; captionsPos: "top" | "middle" | "bottom";
-  music: boolean | null; fx: boolean | null; hook: boolean;
+  music: boolean | null; fx: boolean | null; hook: boolean; stopLine?: boolean;
   facebook: boolean; posting: "page" | "auto" | "hand"; website: boolean; site?: string | null; linkViews: number | null; linkAfterMin?: number | null; commentTpl?: string | null; linkTpl?: string | null;
   budgetDay: number; budgetTotal: number;
 }
@@ -106,6 +106,7 @@ export function CampaignForm({ cfg, set, pages, models, sites = [], market, temp
           <div className="field"><label>🔊 {t("Start and end sounds")}</label>
             <select value={triVal(cfg.fx)} onChange={(e) => up({ fx: triOf(e.target.value) })}><option value="">{t("Settings default")}</option><option value="on">{t("On")}</option><option value="off">{t("Off")}</option></select></div>
           <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={cfg.hook} onChange={(e) => up({ hook: e.target.checked })} /> {t("Stop-scroll hook: finished dish 0-3 s, then the recipe")}</label></div>
+          <div className="field"><label>&nbsp;</label><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={!!cfg.stopLine} onChange={(e) => up({ stopLine: e.target.checked })} /> 🛑 {t("The voice starts with \"Stop scrolling!\"")}</label></div>
         </div>
       </section>
 
