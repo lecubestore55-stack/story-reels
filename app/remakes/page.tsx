@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Flag, api, usePolling } from "../ui";
+import { Badge, Flag, api, kfmt, usePolling } from "../ui";
 import { useT } from "../i18n";
 import { MARKETS, MARKET_KEYS } from "@/lib/remake/markets";
 
-interface Row { id: string; title: string; status: string; error: string | null; market: string; dish: string | null; owner: string | null; source_url: string; video_url: string | null; reference_url: string | null }
+interface Row { id: string; title: string; status: string; error: string | null; market: string; dish: string | null; owner: string | null; source_url: string; video_url: string | null; reference_url: string | null; posts?: { page: string; status: string; url: string | null; at: string | null; plays: number | null }[] | null }
 
 const RUNNING = ["importing", "uploaded", "analyzing", "image_generating", "video_generating", "reviewing"];
 
@@ -155,7 +155,19 @@ export default function RemakesPage() {
             {r.video_url ? <video className="media vert" src={r.video_url} preload="metadata" muted playsInline />
               : r.reference_url ? <img className="media vert" src={r.reference_url} alt="" />
               : <video className="media vert" src={r.source_url} preload="metadata" muted playsInline />}
-            <span className="title" dir="auto">{r.title}</span>
+            <span className="title" dir="auto">{r.dish || r.title}</span>
+            {/* Where it is posted: page name, state and a button to open the reel on Facebook. */}
+            <div className="card-posts">
+              {(r.posts || []).length ? (r.posts || []).map((x: any, i: number) => (
+                <div key={i} className="card-post">
+                  <span className="small" title={x.at ? new Date(x.at).toLocaleString() : ""}>
+                    {["published", "manual"].includes(x.status) ? "✅" : x.status === "failed" ? "⚠️" : "🕓"} <b>{x.page}</b>
+                    <span className="muted"> · {["published", "manual"].includes(x.status) ? t("posted") : x.status === "failed" ? t("failed") : t("scheduled")}{x.plays ? ` · ${kfmt(x.plays)} ${t("views")}` : ""}</span>
+                  </span>
+                  {x.url && <button type="button" className="btn small" onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(x.url, "_blank", "noopener"); }}>▶ {t("Open the reel")}</button>}
+                </div>
+              )) : <span className="muted small">⏳ {t("Not posted yet")}</span>}
+            </div>
             <div className="row between"><Badge status={r.status} /><span className="muted small"><Flag m={r.market} size={16} /> {(MARKETS as any)[r.market]?.label || r.market}{r.owner ? ` · ${r.owner}` : ""}</span></div>
             {r.error && <p className="small" style={{ color: "var(--bad)" }}>{r.error}</p>}
           </a>

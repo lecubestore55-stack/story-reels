@@ -820,3 +820,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 
 .one-page-alert { margin-top: 12px; padding: 16px 18px; font-size: 15px; border-width: 2px; }
 .one-page-alert b { display: block; font-size: 17px; margin-bottom: 4px; }
+
+.card-posts { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+.card-post { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: var(--panel-2); border-radius: 8px; padding: 4px 8px; }
+.card-post .btn.small { padding: 2px 8px; font-size: 12px; }

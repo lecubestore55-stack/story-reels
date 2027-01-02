@@ -666,6 +666,7 @@ export const DICT: Record<string, [string, string]> = {
   "Make them again (duplicate, {n})": ["Les refaire (dupliquer, {n})", "عاودهم (دوبلي، {n})"],
   "Make it again (duplicate)": ["Le refaire (dupliquer)", "عاودو (دوبلي)"],
   "A new remake of the same reel, posted on another page.": ["Un nouveau remake du même reel, publié sur une autre page.", "ريميك جديد لنفس الريل، كيتنشر ف صفحة أخرى."],
+  "Not posted yet": ["Pas encore publié", "مازال ما تنشر"],
   "Theme (optional)": ["Thème (facultatif)", "الموضوع (اختياري)"],
   "e.g. no-bake desserts": ["ex. desserts sans cuisson", "مثال: حلويات بلا فرن"],
   "{d} of {n} pages ready": ["{d} sur {n} pages prêtes", "{d} من {n} صفحات واجدين"],

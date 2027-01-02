@@ -18,7 +18,10 @@ export const GET = route(async (req: Request) => {
   if (new URL(req.url).searchParams.get("defaults")) return json({ captions: (await getIntegrations()).captionsDefault });
   const rows = await q(
     `SELECT r.id, r.title, r.status, r.error, r.market, r.source_path, r.video_path, r.reference_path, r.plan->>'dish' AS dish, r.created_at,
-            r.owner_id, COALESCE(us.username, CASE WHEN r.owner_id='admin' THEN 'admin' END) AS owner
+            r.owner_id, COALESCE(us.username, CASE WHEN r.owner_id='admin' THEN 'admin' END) AS owner,
+            (SELECT json_agg(json_build_object('page', x.page_name, 'status', x.status, 'url', x.reel_url, 'at', COALESCE(x.posted_at, x.scheduled_at), 'plays', x.plays)
+                             ORDER BY COALESCE(x.posted_at, x.scheduled_at))
+               FROM remake_posts x WHERE x.remake_id = r.id AND x.status NOT IN ('cancelled','removed')) AS posts
        FROM remakes r LEFT JOIN users us ON us.id::text = r.owner_id
       WHERE ($1 = 'admin' OR r.owner_id = $2)
       ORDER BY r.created_at DESC LIMIT 300`,
