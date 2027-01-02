@@ -29,7 +29,27 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * OpenAI-style ({choices:[{message:{content}}]}), or kie.ai's own wrapper ({code, msg, data}).
  * A kie error sent with HTTP 200 (no credits, unknown model…) is turned into a real error.
  */
-function replyText(msg: any): string {
+export function replyText(msg: any): string {
+  // Some gateways (kie.ai) send the message as a JSON string, or as a server-sent-events stream: read it.
+  if (typeof msg === "string") {
+    const raw = msg.trim();
+    try { return replyText(JSON.parse(raw)); } catch (e: any) { if (!(e instanceof SyntaxError)) throw e; }
+    if (/^(event:|data:)/m.test(raw)) {
+      let text = "";
+      for (const line of raw.split(/\r?\n/)) {
+        if (!line.startsWith("data:")) continue;
+        try {
+          const d = JSON.parse(line.slice(5).trim());
+          if (d?.delta?.type === "text_delta") text += d.delta.text || "";
+          else if (d?.content_block?.type === "text") text += d.content_block.text || "";
+          else if (d?.choices?.[0]?.delta?.content) text += d.choices[0].delta.content;
+        } catch { /* not JSON (e.g. [DONE]) */ }
+      }
+      if (text) return text;
+    }
+    if (raw && !raw.startsWith("{")) return raw;
+  }
+  if (typeof msg?.data === "string" && !msg?.content) { try { return replyText(JSON.parse(msg.data)); } catch { /* keep going */ } }
   const m = msg?.data && !msg?.content ? msg.data : msg;
   if (Array.isArray(m?.content)) return m.content.filter((b: any) => b?.type === "text" || typeof b?.text === "string").map((b: any) => b.text).join("\n");
   if (typeof m?.content === "string") return m.content;
@@ -102,7 +122,10 @@ async function create(s: Integrations, params: { system?: string; content: any[]
           messages: [{ role: "user", content: params.content }],
         }, { timeout: 240_000 });
         const text = replyText(msg);
-        return { msg, model, text };
+        // A JSON string reply: parse it too, so the tokens (cost) are counted.
+        let parsed: any = msg;
+        if (typeof msg === "string") { try { parsed = JSON.parse(msg); } catch { parsed = {}; } }
+        return { msg: parsed, model, text };
       } catch (e: any) {
         last = e;
         if (!retryable(e)) break; // wrong model name, bad request, auth: try the next model
