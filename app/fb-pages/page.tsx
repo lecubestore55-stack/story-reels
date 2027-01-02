@@ -164,6 +164,12 @@ export default function FbPages() {
                   </li>
                 </ol>
               )}
+              {k === "wait" && (
+                <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <button className="btn small" onClick={() => save(p.id, { post_mode: "manual" })}>✋ {t("Post it by hand meanwhile")}</button>
+                  <span className="muted small">{t("You post the reels yourself on Facebook and paste their link in the platform.")}</span>
+                </div>
+              )}
 
               {k !== "wait" && (
                 <div className="fbp-mode" role="group" aria-label={t("Posting")}>

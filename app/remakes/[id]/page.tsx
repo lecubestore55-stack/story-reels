@@ -181,6 +181,18 @@ function PostedOn({ r, onChange }: { r: any; onChange: () => void }) {
                 </option>;
               })}
             </select>
+            {free.some((p) => p.locked) && (
+              <div className="manual-switch small">
+                {free.filter((p) => p.locked).slice(0, 4).map((p) => (
+                  <span key={p.id}>🔒 <b>{p.name}</b> {t("not connected")} ·{" "}
+                    <button type="button" className="link" onClick={async () => {
+                      if (!confirm(t("Post \"{name}\" by hand? You post the reel yourself on Facebook and paste its link here. The admin can still connect it later.", { name: p.name }))) return;
+                      try { await postJson(`/api/pages/${p.id}`, { post_mode: "manual" }, "PATCH"); setPageId(p.id); onChange(); } catch (e: any) { alert(e.message); }
+                    }}>✋ {t("Post it by hand")}</button>
+                  </span>
+                ))}
+              </div>
+            )}
             {sameCountry.length > 0 && notUsed.length > sameCountry.length && (
               <label className="small muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
                 <input type="checkbox" checked={otherCountries} onChange={(e) => setOtherCountries(e.target.checked)} /> {t("Show other countries")}
